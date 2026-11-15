@@ -1,0 +1,390 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<title>Project Proposal: Smart Meter Electricity Theft & Consumption Anomaly Watchdog</title>
+<style>
+  @page {
+    size: A4 portrait;
+    margin: 12mm 14mm 12mm 14mm;
+  }
+  * {
+    box-sizing: border-box;
+    margin: 0;
+    padding: 0;
+  }
+  body {
+    font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+    color: #1e293b;
+    background-color: #ffffff;
+    line-height: 1.4;
+    font-size: 8.8pt;
+  }
+
+  .header {
+    border-bottom: 2px solid #2563eb;
+    padding-bottom: 8px;
+    margin-bottom: 12px;
+    display: flex;
+    justify-content: space-between;
+    align-items: flex-end;
+  }
+  .header-left h1 {
+    font-size: 15pt;
+    color: #0f172a;
+    font-weight: 800;
+    letter-spacing: -0.3px;
+    line-height: 1.2;
+  }
+  .header-left p {
+    font-size: 8.5pt;
+    color: #2563eb;
+    font-weight: 600;
+    margin-top: 2px;
+  }
+  .header-right {
+    text-align: right;
+    font-size: 8pt;
+    color: #475569;
+    line-height: 1.35;
+  }
+  .header-right strong {
+    color: #0f172a;
+  }
+
+  .section {
+    margin-bottom: 11px;
+    page-break-inside: avoid;
+  }
+  .section-title {
+    font-size: 9.5pt;
+    font-weight: 700;
+    color: #0f172a;
+    text-transform: uppercase;
+    letter-spacing: 0.5px;
+    margin-bottom: 5px;
+    display: flex;
+    align-items: center;
+    border-bottom: 1px solid #e2e8f0;
+    padding-bottom: 3px;
+  }
+  .section-title .badge {
+    background-color: #2563eb;
+    color: #ffffff;
+    font-size: 7.5pt;
+    padding: 1px 6px;
+    border-radius: 3px;
+    margin-right: 6px;
+    font-weight: 700;
+  }
+
+  .card {
+    background-color: #f8fafc;
+    border: 1px solid #e2e8f0;
+    border-radius: 5px;
+    padding: 7px 10px;
+    margin-bottom: 6px;
+  }
+
+  .grid-2 {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 8px;
+  }
+
+  ul.bullet-list {
+    margin-left: 15px;
+    margin-top: 3px;
+  }
+  ul.bullet-list li {
+    margin-bottom: 2px;
+    color: #334155;
+  }
+  ul.bullet-list li strong {
+    color: #0f172a;
+  }
+
+  table.styled-table {
+    width: 100%;
+    border-collapse: collapse;
+    margin-top: 4px;
+    font-size: 8pt;
+  }
+  table.styled-table th {
+    background-color: #f1f5f9;
+    color: #0f172a;
+    font-weight: 700;
+    text-align: left;
+    padding: 4px 6px;
+    border: 1px solid #cbd5e1;
+  }
+  table.styled-table td {
+    padding: 4px 6px;
+    border: 1px solid #e2e8f0;
+    color: #334155;
+  }
+  table.styled-table tr:nth-child(even) {
+    background-color: #f8fafc;
+  }
+
+  .tag-green {
+    background-color: #dcfce7;
+    color: #15803d;
+    padding: 1px 5px;
+    border-radius: 3px;
+    font-weight: 600;
+    font-size: 7.5pt;
+  }
+  .tag-purple {
+    background-color: #f3e8ff;
+    color: #7e22ce;
+    padding: 1px 5px;
+    border-radius: 3px;
+    font-weight: 600;
+    font-size: 7.5pt;
+  }
+  .tag-amber {
+    background-color: #fef3c7;
+    color: #b45309;
+    padding: 1px 5px;
+    border-radius: 3px;
+    font-weight: 600;
+    font-size: 7.5pt;
+  }
+
+  .highlight-box {
+    background-color: #eff6ff;
+    border-left: 4px solid #2563eb;
+    padding: 6px 10px;
+    border-radius: 4px;
+    font-size: 8.2pt;
+    color: #1e3a8a;
+    margin-top: 4px;
+  }
+
+  .footer {
+    border-top: 1px solid #e2e8f0;
+    padding-top: 4px;
+    margin-top: 8px;
+    font-size: 7.5pt;
+    color: #64748b;
+    display: flex;
+    justify-content: space-between;
+  }
+  .page-break {
+    page-break-before: always;
+  }
+</style>
+</head>
+<body>
+
+  <!-- ================= PAGE 1 ================= -->
+  <div class="header">
+    <div class="header-left">
+      <h1>Smart Meter Electricity Theft & Anomaly Watchdog</h1>
+      <p>A Semi-Supervised Machine Learning System for Grid Integrity & Audit Optimization</p>
+    </div>
+    <div class="header-right">
+      <strong>ESI-SBA | ML Mini-Project</strong><br>
+      Supervisor: <strong>Dr. N. DIF</strong> • Team: <strong>4 Students</strong>
+    </div>
+  </div>
+
+  <!-- SECTION 1: THE PROBLEMS -->
+  <div class="section">
+    <div class="section-title"><span class="badge">1</span> The Problems We Are Solving</div>
+    <div class="grid-2">
+      <div class="card">
+        <strong style="color: #0f172a;">1.1 The Operational Bottleneck</strong>
+        <ul class="bullet-list">
+          <li><strong>Massive Data, Zero Verification:</strong> Smart meters stream millions of daily readings, but utilities have no direct insight into which meters are manipulated.</li>
+          <li><strong>Prohibitive Field Audit Costs:</strong> Sending technicians for physical door-to-door audits is expensive, slow, and covers only ~10% of subscribers.</li>
+          <li><strong>The "Vacation vs. Theft" False Alarm Trap:</strong> Innocent citizens traveling or on summer holiday also show sharp consumption drops; naive models trigger false accusations.</li>
+        </ul>
+      </div>
+
+      <div class="card">
+        <strong style="color: #0f172a;">1.2 Critical Non-Financial Disasters</strong>
+        <ul class="bullet-list">
+          <li><strong>Transformer Overloads & Summer Blackouts:</strong> Bypassed households run excessive loads (heavy ACs) without measurement, overloading and exploding neighborhood transformers.</li>
+          <li><strong>Lethal Fire & Electrocution Hazards:</strong> Amateur bypass wiring removes circuit breakers and grounding, causing residential fires and electrocutions.</li>
+          <li><strong>Severe Under-Voltage (Sous-tension):</strong> Uncontrolled line taps cause voltage drops, destroying innocent neighbors' appliances.</li>
+        </ul>
+      </div>
+    </div>
+  </div>
+
+  <!-- SECTION 2: THE DATA WE NEED -->
+  <div class="section">
+    <div class="section-title"><span class="badge">2</span> The Data We Need</div>
+    <div class="card">
+      <div class="grid-2">
+        <div>
+          <strong>Primary Dataset: SGCC Benchmark Dataset</strong>
+          <ul class="bullet-list">
+            <li><strong>Scale:</strong> 42,372 electricity customers over 1,035 consecutive days.</li>
+            <li><strong>Input Matrix ($X$):</strong> Daily consumption time-series ($kWh$).</li>
+            <li><strong>Target Label ($y$):</strong> Binary indicator ($0$ = Honest, $1$ = Theft).</li>
+            <li><strong>Format:</strong> Tabular CSV (ready for fast Pandas and Scikit-Learn workflows).</li>
+          </ul>
+        </div>
+        <div>
+          <strong>Semi-Supervised Label Masking Setup</strong>
+          <ul class="bullet-list">
+            <li><strong>Test Partition (20%):</strong> Kept strictly hidden with ground truth to evaluate real-world performance.</li>
+            <li><strong>Labeled Set (10% of Train):</strong> Verified audits with known labels ($y \in \{0, 1\}$).</li>
+            <li><strong>Unlabeled Set (90% of Train):</strong> Labels intentionally masked ($y = -1$) to simulate uninspected meters across the grid.</li>
+          </ul>
+        </div>
+      </div>
+      <div class="highlight-box">
+        <strong>Engineered Domain Features:</strong> Drop Persistence Ratio (months vs. days), Intra-day Activity Variance (detects living occupancy), Peak-to-Off-Peak Ratio, and Recovery Index (filters out temporary vacations).
+      </div>
+    </div>
+  </div>
+
+  <!-- SECTION 3: METHODS WE WILL USE -->
+  <div class="section">
+    <div class="section-title"><span class="badge">3</span> Methods & Technical Workflow</div>
+    <table class="styled-table">
+      <thead>
+        <tr>
+          <th>Stage</th>
+          <th>Techniques & Algorithms</th>
+          <th>Purpose & Expected Output</th>
+        </tr>
+      </thead>
+      <tbody>
+        <tr>
+          <td><strong>1. Preprocessing</strong></td>
+          <td>Linear Interpolation, Median Imputation, RobustScaler</td>
+          <td>Fix sensor drops, handle missing days, eliminate extreme outlier distortion.</td>
+        </tr>
+        <tr>
+          <td><strong>2. Feature Extraction</strong></td>
+          <td>Rolling Variance, Drop Magnitude, Seasonality Trends</td>
+          <td>Transform 1D time-series into high-signal behavioral vectors distinguishing fraud from travel.</td>
+        </tr>
+        <tr>
+          <td><strong>3. Baseline Model</strong></td>
+          <td>Supervised Random Forest / Logistic Regression (10% Labels Only)</td>
+          <td>Establishes the minimum benchmark when discarding the 90% uninspected meters.</td>
+        </tr>
+        <tr>
+          <td><strong>4. Semi-Supervised</strong></td>
+          <td><strong>Self-Training</strong> (Pseudo-labeling) & <strong>Label Spreading</strong> (Graph Diffusion)</td>
+          <td>Propagates known audit signatures across the entire unverified customer graph ($10\% + 90\%$).</td>
+        </tr>
+        <tr>
+          <td><strong>5. Evaluation</strong></td>
+          <td>Precision, Recall, F1-Score, ROC-AUC curve on held-out test set</td>
+          <td>Demonstrates the empirical performance leap achieved by leveraging unlabeled data.</td>
+        </tr>
+      </tbody>
+    </table>
+  </div>
+
+  <div class="footer">
+    <span>Page 1 of 2</span>
+    <span>Project Summary: Smart Meter Anomaly Watchdog | ESI-SBA 2026/2027</span>
+  </div>
+
+  <!-- ================= PAGE 2 ================= -->
+  <div class="page-break"></div>
+
+  <div class="header">
+    <div class="header-left">
+      <h1>Smart Meter Electricity Theft & Anomaly Watchdog</h1>
+      <p>Objectives, Deployment Architecture & National Strategic Value for Algeria</p>
+    </div>
+    <div class="header-right">
+      <strong>Machine Learning Mini-Project</strong><br>
+      ESI-SBA — Dr. N. DIF
+    </div>
+  </div>
+
+  <!-- SECTION 4: GOALS TO ACHIEVE -->
+  <div class="section">
+    <div class="section-title"><span class="badge">4</span> Goals We Want to Achieve</div>
+    <div class="grid-2">
+      <div class="card">
+        <strong style="color: #0f172a;">4.1 Academic & Technical Goals</strong>
+        <ul class="bullet-list">
+          <li><strong>Full Syllabus Compliance:</strong> Formulate an end-to-end semi-supervised machine learning pipeline using 100% Classical ML (zero heavy GPU dependence).</li>
+          <li><strong>Empirical Proof of Concept:</strong> Mathematically prove that Semi-Supervised Label Spreading outperforms pure Supervised learning by at least <strong>+15% in F1-score</strong>.</li>
+          <li><strong>Robustness to False Positives:</strong> Successfully classify short-term holiday/travel consumption dips without false fraud accusations.</li>
+        </ul>
+      </div>
+
+      <div class="card">
+        <strong style="color: #0f172a;">4.2 Deployment & Practical Goals</strong>
+        <ul class="bullet-list">
+          <li><strong>Interactive Streamlit Web Dashboard:</strong> Build a clean, operational web application for grid engineers to inspect suspicious meters.</li>
+          <li><strong>Theft Risk Gauge:</strong> Output calibrated probability tiers (<span class="tag-green">Low</span>, <span class="tag-amber">Medium/Watchlist</span>, <span class="tag-purple">High Risk</span>).</li>
+          <li><strong>Automated Inspection Ticket:</strong> Provide an actionable one-click audit report with estimated unbilled kWh loss and anomaly start date.</li>
+        </ul>
+      </div>
+    </div>
+  </div>
+
+  <!-- SECTION 5: HOW ALGERIA CAN BENEFIT -->
+  <div class="section">
+    <div class="section-title"><span class="badge">5</span> How Algeria (Sonelgaz) Can Benefit from Our Project</div>
+    <div class="card">
+      <table class="styled-table">
+        <thead>
+          <tr>
+            <th style="width: 28%;">Strategic Dimension</th>
+            <th style="width: 72%;">Tangible Impact on Algeria's Grid & Public Infrastructure</th>
+          </tr>
+        </thead>
+        <tbody>
+          <tr>
+            <td><strong>1. Summer Grid Reliability</strong></td>
+            <td>Eliminates surprise overloads on Sonelgaz distribution transformers during July/August heatwaves in Wilayas like Sidi Bel Abbès, Oran, and Biskra, preventing catastrophic district blackouts.</td>
+          </tr>
+          <tr>
+            <td><strong>2. Public Safety & Fire Prevention</strong></td>
+            <td>Detects hazardous amateur wiring that bypasses differential circuit breakers, drastically cutting domestic fire hazards and protecting utility technicians from accidental electrocution.</td>
+          </tr>
+          <tr>
+            <td><strong>3. Power Quality (Sous-tension)</strong></td>
+            <td>Protects honest, paying citizens from heavy voltage drops caused by neighborhood line tapping, safeguarding household appliances (refrigerators, AC compressors) from premature failure.</td>
+          </tr>
+          <tr>
+            <td><strong>4. Energy & Gas Conservation</strong></td>
+            <td>When power cannot be stolen for free, reckless waste ceases. Reducing unmetered consumption directly saves billions of cubic meters of Algeria's precious natural gas burned in power stations.</td>
+          </tr>
+          <tr>
+            <td><strong>5. Field Audit Optimization</strong></td>
+            <td>Transforms Sonelgaz's control operations from random, expensive door-to-door visits into a precision AI-targeted triage, increasing audit success rates from &lt;10% to &gt;80%.</td>
+          </tr>
+        </tbody>
+      </table>
+    </div>
+  </div>
+
+  <!-- PROJECT DELIVERABLES MATRIX -->
+  <div class="section">
+    <div class="section-title"><span class="badge">6</span> Project Deliverables Checklist</div>
+    <div class="card" style="background-color: #f0fdf4; border-color: #bbf7d0;">
+      <div class="grid-2" style="font-size: 8pt; color: #166534;">
+        <div>
+          ✔ <strong>Jupyter Notebook:</strong> Full EDA, missing value handling, feature extraction, and benchmark training.<br>
+          ✔ <strong>Project Report (PDF):</strong> Mathematical theory, before/after preprocessing visuals, and comparative tables.
+        </div>
+        <div>
+          ✔ <strong>Streamlit Web App:</strong> Live meter search, interactive curves, and audit ticket generator.<br>
+          ✔ <strong>Oral Defense Presentation (PPTX):</strong> 4-student slide deck focused on Algerian grid impact.
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <div class="footer">
+    <span>Page 2 of 2</span>
+    <span>Designed for ESI-SBA Academic Mini-Project Defense — Dr. N. DIF</span>
+  </div>
+
+</body>
+</html>

@@ -1,0 +1,618 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<title>Project Roadmap & Execution Masterplan: Smart Meter Watchdog</title>
+<style>
+  @page {
+    size: A4 portrait;
+    margin: 12mm 14mm 12mm 14mm;
+  }
+  * {
+    box-sizing: border-box;
+    margin: 0;
+    padding: 0;
+  }
+  body {
+    font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+    color: #1e293b;
+    background-color: #ffffff;
+    line-height: 1.38;
+    font-size: 8.5pt;
+  }
+
+  .header {
+    border-bottom: 2px solid #2563eb;
+    padding-bottom: 7px;
+    margin-bottom: 10px;
+    display: flex;
+    justify-content: space-between;
+    align-items: flex-end;
+  }
+  .header-left h1 {
+    font-size: 14pt;
+    color: #0f172a;
+    font-weight: 800;
+    letter-spacing: -0.3px;
+    line-height: 1.2;
+  }
+  .header-left p {
+    font-size: 8.2pt;
+    color: #2563eb;
+    font-weight: 600;
+    margin-top: 2px;
+  }
+  .header-right {
+    text-align: right;
+    font-size: 7.8pt;
+    color: #475569;
+    line-height: 1.35;
+  }
+  .header-right strong {
+    color: #0f172a;
+  }
+
+  .section {
+    margin-bottom: 10px;
+    page-break-inside: avoid;
+  }
+  .section-title {
+    font-size: 9.2pt;
+    font-weight: 700;
+    color: #0f172a;
+    text-transform: uppercase;
+    letter-spacing: 0.5px;
+    margin-bottom: 5px;
+    display: flex;
+    align-items: center;
+    border-bottom: 1px solid #e2e8f0;
+    padding-bottom: 3px;
+  }
+  .section-title .badge {
+    background-color: #2563eb;
+    color: #ffffff;
+    font-size: 7.2pt;
+    padding: 1px 6px;
+    border-radius: 3px;
+    margin-right: 6px;
+    font-weight: 700;
+  }
+
+  .card {
+    background-color: #f8fafc;
+    border: 1px solid #e2e8f0;
+    border-radius: 5px;
+    padding: 6px 9px;
+    margin-bottom: 6px;
+  }
+
+  .grid-2 {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 8px;
+  }
+
+  .grid-3 {
+    display: grid;
+    grid-template-columns: 1fr 1fr 1fr;
+    gap: 7px;
+  }
+
+  ul.bullet-list {
+    margin-left: 14px;
+    margin-top: 3px;
+  }
+  ul.bullet-list li {
+    margin-bottom: 2px;
+    color: #334155;
+    line-height: 1.35;
+  }
+  ul.bullet-list li strong {
+    color: #0f172a;
+  }
+
+  table.styled-table {
+    width: 100%;
+    border-collapse: collapse;
+    margin-top: 4px;
+    font-size: 7.8pt;
+  }
+  table.styled-table th {
+    background-color: #f1f5f9;
+    color: #0f172a;
+    font-weight: 700;
+    text-align: left;
+    padding: 4px 6px;
+    border: 1px solid #cbd5e1;
+  }
+  table.styled-table td {
+    padding: 4px 6px;
+    border: 1px solid #e2e8f0;
+    color: #334155;
+    vertical-align: top;
+  }
+  table.styled-table tr:nth-child(even) {
+    background-color: #f8fafc;
+  }
+
+  .tag-green {
+    background-color: #dcfce7;
+    color: #15803d;
+    padding: 1px 5px;
+    border-radius: 3px;
+    font-weight: 600;
+    font-size: 7.2pt;
+  }
+  .tag-purple {
+    background-color: #f3e8ff;
+    color: #7e22ce;
+    padding: 1px 5px;
+    border-radius: 3px;
+    font-weight: 600;
+    font-size: 7.2pt;
+  }
+  .tag-amber {
+    background-color: #fef3c7;
+    color: #b45309;
+    padding: 1px 5px;
+    border-radius: 3px;
+    font-weight: 600;
+    font-size: 7.2pt;
+  }
+  .tag-blue {
+    background-color: #dbeafe;
+    color: #1d4ed8;
+    padding: 1px 5px;
+    border-radius: 3px;
+    font-weight: 600;
+    font-size: 7.2pt;
+  }
+
+  .highlight-box {
+    background-color: #eff6ff;
+    border-left: 3px solid #2563eb;
+    padding: 5px 9px;
+    border-radius: 4px;
+    font-size: 7.9pt;
+    color: #1e3a8a;
+    margin-top: 4px;
+  }
+
+  .footer {
+    border-top: 1px solid #e2e8f0;
+    padding-top: 4px;
+    margin-top: 8px;
+    font-size: 7.2pt;
+    color: #64748b;
+    display: flex;
+    justify-content: space-between;
+  }
+  .page-break {
+    page-break-before: always;
+  }
+  .phase-header {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    margin-bottom: 3px;
+  }
+  .phase-title {
+    font-weight: 700;
+    color: #0f172a;
+    font-size: 8.4pt;
+  }
+</style>
+</head>
+<body>
+
+  <!-- ================= PAGE 1 ================= -->
+  <div class="header">
+    <div class="header-left">
+      <h1>Project Execution Roadmap & Masterplan</h1>
+      <p>Smart Meter Electricity Theft & Consumption Anomaly Watchdog (Semi-Supervised ML)</p>
+    </div>
+    <div class="header-right">
+      <strong>ESI-SBA | Machine Learning</strong><br>
+      Supervisor: <strong>Dr. N. DIF</strong> • Team: <strong>4 Students</strong>
+    </div>
+  </div>
+
+  <!-- SECTION 1: EXECUTIVE WORKFLOW & ARCHITECTURE -->
+  <div class="section">
+    <div class="section-title"><span class="badge">1</span> End-to-End Project Workflow Architecture</div>
+    <div class="card">
+      <table class="styled-table">
+        <thead>
+          <tr>
+            <th style="width: 15%;">Stage</th>
+            <th style="width: 25%;">Core Inputs & Methods</th>
+            <th style="width: 35%;">Key Technical Processes</th>
+            <th style="width: 25%;">Direct Milestone Output</th>
+          </tr>
+        </thead>
+        <tbody>
+          <tr>
+            <td><strong>1. Setup & Ingestion</strong></td>
+            <td>SGCC Dataset (155MB CSV, 42k meters, 1,034 days)</td>
+            <td>Git repo initialization, environment virtualenv, data unpacking, automated sanity checks.</td>
+            <td><span class="tag-blue">Clean Repo & Data Vault</span></td>
+          </tr>
+          <tr>
+            <td><strong>2. Preprocessing & EDA</strong></td>
+            <td>Linear Interpolation, Median Imputation, RobustScaler</td>
+            <td>Missing sensor gap fill, negative value removal, 99.9th percentile capping, before/after visual plotting.</td>
+            <td><span class="tag-green">Clean Time-Series Matrix</span></td>
+          </tr>
+          <tr>
+            <td><strong>3. Feature Engineering</strong></td>
+            <td>Rolling Stats, Vacation Filter, Persistence Ratios</td>
+            <td>Transform 1,034 1D daily readings into 24+ behavioral feature vectors distinguishing theft from travel.</td>
+            <td><span class="tag-purple">Engineered Feature Matrix (X)</span></td>
+          </tr>
+          <tr>
+            <td><strong>4. Semi-Supervised ML</strong></td>
+            <td>Self-Training, Label Spreading (RBF & KNN Graphs)</td>
+            <td>Train on 10% labeled audits + 90% uninspected meters ($y = -1$). Benchmark vs. purely supervised 10%.</td>
+            <td><span class="tag-blue">Calibrated Model Artifacts</span></td>
+          </tr>
+          <tr>
+            <td><strong>5. Evaluation & Audit</strong></td>
+            <td>PR-AUC, F1-Score, Cost/False Alarm Matrix</td>
+            <td>Validate on 20% untouched ground truth. Prove $\ge +15\%$ F1 gain over supervised baseline.</td>
+            <td><span class="tag-green">Comparative Study Tables</span></td>
+          </tr>
+          <tr>
+            <td><strong>6. Deployment & Deliverables</strong></td>
+            <td>Streamlit, Plotly, Report PDF, Defense PPTX</td>
+            <td>Interactive grid dashboard, live meter search, risk gauges, PDF inspection tickets for Sonelgaz.</td>
+            <td><span class="tag-purple">Final Defense Package</span></td>
+          </tr>
+        </tbody>
+      </table>
+    </div>
+  </div>
+
+  <!-- SECTION 2: PHASE-BY-PHASE EXECUTION (PHASES 1 - 3) -->
+  <div class="section">
+    <div class="section-title"><span class="badge">2</span> Detailed Phase-by-Phase Roadmap (Phases 1 to 3)</div>
+    
+    <div class="grid-2">
+      <!-- Phase 1 -->
+      <div class="card">
+        <div class="phase-header">
+          <span class="phase-title">Phase 1: Environment & Repository Infrastructure</span>
+          <span class="tag-blue">Milestone 1</span>
+        </div>
+        <ul class="bullet-list">
+          <li><strong>Git Setup:</strong> Initialize main branch, configure comprehensive <code>.gitignore</code> (exclude 155MB raw CSVs, cache, temp logs).</li>
+          <li><strong>Modular Layout:</strong> Create structured directories: <code>data/</code>, <code>notebooks/</code>, <code>src/</code>, <code>app/</code>, <code>report/</code>, <code>presentation/</code>.</li>
+          <li><strong>Dependency Management:</strong> Configure <code>requirements.txt</code> with pinned versions (Scikit-Learn, Pandas, NumPy, Streamlit, Plotly, PyMuPDF, ReportLab).</li>
+          <li><strong>Fast-Prototyping Track:</strong> Validate pipeline on <code>datasetsmall.csv</code> (3.6MB) before running large-scale executions on full 155MB dataset.</li>
+        </ul>
+      </div>
+
+      <!-- Phase 2 -->
+      <div class="card">
+        <div class="phase-header">
+          <span class="phase-title">Phase 2: Data Preprocessing & Visual Artifacts</span>
+          <span class="tag-green">Milestone 2</span>
+        </div>
+        <ul class="bullet-list">
+          <li><strong>Gaps & Missing Days:</strong> Apply forward/backward fill and linear interpolation for short communication drops (&lt; 7 days); median profile for longer gaps.</li>
+          <li><strong>Noise & Sensor Faults:</strong> Eliminate negative readings ($kWh &lt; 0$) and clip extreme sensor spikes at the 99.9th percentile.</li>
+          <li><strong>Scaling:</strong> Use <code>RobustScaler</code> to prevent rogue industrial meters from skewing normalization.</li>
+          <li><strong>Mandatory Report Deliverable:</strong> Save high-resolution comparative figures showing consumption curves <strong>Before vs. After</strong> preprocessing.</li>
+        </ul>
+      </div>
+    </div>
+
+    <!-- Phase 3 -->
+    <div class="card" style="margin-top: 6px;">
+      <div class="phase-header">
+        <span class="phase-title">Phase 3: Domain Feature Engineering ("Theft vs. Vacation" Antidote)</span>
+        <span class="tag-purple">Milestone 3</span>
+      </div>
+      <div class="grid-3" style="margin-top: 4px;">
+        <div>
+          <strong style="color: #0f172a;">1. Consumption Volatility</strong>
+          <ul class="bullet-list">
+            <li>Mean, Median, Standard Deviation.</li>
+            <li>Rolling 7-day and 30-day volatility.</li>
+            <li>Skewness and interquartile dispersion.</li>
+          </ul>
+        </div>
+        <div>
+          <strong style="color: #0f172a;">2. The Vacation Filter</strong>
+          <ul class="bullet-list">
+            <li><strong>Drop Persistence Ratio:</strong> 15-day dip (holiday) vs. 6-month continuous suppression (bypass).</li>
+            <li><strong>Intra-day Activity Variance:</strong> Inhabited fraud shows variance; vacant homes show zero variance.</li>
+          </ul>
+        </div>
+        <div>
+          <strong style="color: #0f172a;">3. Trend & Recovery Index</strong>
+          <ul class="bullet-list">
+            <li><strong>Recovery Index:</strong> Rebound to normal consumption levels post-dip.</li>
+            <li><strong>Summer Peak Ratio:</strong> Detects unmetered AC loads during Algerian heatwaves.</li>
+          </ul>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <div class="footer">
+    <span>Page 1 of 3</span>
+    <span>Project Roadmap: Smart Meter Anomaly Watchdog | ESI-SBA 2026/2027</span>
+  </div>
+
+  <!-- ================= PAGE 2 ================= -->
+  <div class="page-break"></div>
+
+  <div class="header">
+    <div class="header-left">
+      <h1>Project Execution Roadmap & Masterplan</h1>
+      <p>Semi-Supervised Modeling, Benchmark Protocols & Streamlit Deployment</p>
+    </div>
+    <div class="header-right">
+      <strong>Machine Learning Mini-Project</strong><br>
+      ESI-SBA — Dr. N. DIF
+    </div>
+  </div>
+
+  <!-- SECTION 3: PHASES 4 TO 6 -->
+  <div class="section">
+    <div class="section-title"><span class="badge">3</span> Modeling, Benchmarking & Deployment (Phases 4 to 6)</div>
+
+    <div class="grid-2">
+      <!-- Phase 4 -->
+      <div class="card">
+        <div class="phase-header">
+          <span class="phase-title">Phase 4: Semi-Supervised Data Partitioning</span>
+          <span class="tag-amber">Milestone 4</span>
+        </div>
+        <ul class="bullet-list">
+          <li><strong>Strict Test Partition (20%):</strong> Held-out untouched test set with authentic labels ($y \in \{0, 1\}$) to guarantee unbiased academic scoring.</li>
+          <li><strong>Train Partition (80%):</strong>
+            <ul style="margin-left: 12px; margin-top: 2px;">
+              <li><strong>Labeled Subset (10%):</strong> Simulates verified door-to-door technician audits.</li>
+              <li><strong>Unlabeled Subset (90%):</strong> Intentionally mask labels ($y = -1$) to model uninspected smart meters across the Sonelgaz grid.</li>
+            </ul>
+          </li>
+          <li><strong>Stratification:</strong> Maintain identical fraud-to-honest proportions (~9% theft) across splits.</li>
+        </ul>
+      </div>
+
+      <!-- Phase 5 -->
+      <div class="card">
+        <div class="phase-header">
+          <span class="phase-title">Phase 5: Model Training & Comparative Study</span>
+          <span class="tag-purple">Milestone 5</span>
+        </div>
+        <ul class="bullet-list">
+          <li><strong>Baseline (10% Labels Only):</strong> Supervised Random Forest & LightGBM discarding the 90% uninspected meters.</li>
+          <li><strong>Semi-Supervised Method A:</strong> <code>SelfTrainingClassifier</code> with iterative high-confidence thresholding ($\tau > 0.85$).</li>
+          <li><strong>Semi-Supervised Method B:</strong> <code>LabelSpreading</code> via graph diffusion (tuning clamping factor $\alpha$ & RBF/KNN graph parameters).</li>
+          <li><strong>Evaluation Standard:</strong> Compute Precision, Recall, F1-Score, ROC-AUC, and PR-AUC. Demonstrate $>15\%$ F1 boost from unlabeled data.</li>
+        </ul>
+      </div>
+    </div>
+
+    <!-- Phase 6 -->
+    <div class="card" style="margin-top: 6px;">
+      <div class="phase-header">
+        <span class="phase-title">Phase 6: Interactive Streamlit Web Application Deployment</span>
+        <span class="tag-green">Milestone 6</span>
+      </div>
+      <div class="grid-2">
+        <div>
+          <strong style="color: #0f172a;">Application Features & Functionality</strong>
+          <ul class="bullet-list">
+            <li><strong>Live Meter Lookup:</strong> Search by Consumer ID (<code>CONS_NO</code>) or upload CSV with new meter logs.</li>
+            <li><strong>Visual Risk Gauge:</strong> Real-time calibrated fraud probability scale (<span class="tag-green">Low &lt;30%</span>, <span class="tag-amber">Watchlist 30-70%</span>, <span class="tag-purple">High Risk &gt;70%</span>).</li>
+            <li><strong>Interactive Time-Series Inspector:</strong> Plotly chart showing daily consumption curve, 30-day moving average, and highlighted anomaly start dates.</li>
+          </ul>
+        </div>
+        <div>
+          <strong style="color: #0f172a;">Audit Optimization & Field Integration</strong>
+          <ul class="bullet-list">
+            <li><strong>Vacation vs. Theft Indicator:</strong> Contextual badge showing whether drop is transient or permanent.</li>
+            <li><strong>Sonelgaz Inspection Ticket:</strong> One-click exportable summary showing estimated unbilled kWh loss, meter ID, GPS coordinates, and inspection checklist.</li>
+            <li><strong>Batch Screening Mode:</strong> Priority ranking table sorting uninspected meters by theft likelihood.</li>
+          </ul>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- SECTION 4: DELIVERABLES CHECKLIST -->
+  <div class="section">
+    <div class="section-title"><span class="badge">4</span> Required Deliverables Checklist (ESI-SBA Syllabus)</div>
+    <table class="styled-table">
+      <thead>
+        <tr>
+          <th style="width: 22%;">Deliverable</th>
+          <th style="width: 48%;">Content & Academic Requirements</th>
+          <th style="width: 15%;">Format</th>
+          <th style="width: 15%;">Status</th>
+        </tr>
+      </thead>
+      <tbody>
+        <tr>
+          <td><strong>1. Codebase & Notebooks</strong></td>
+          <td>Fully documented Jupyter notebooks covering complete pipeline: EDA, missing value handling, feature extraction, baseline, and semi-supervised models.</td>
+          <td><code>.ipynb</code> / <code>.py</code></td>
+          <td><span class="tag-blue">Ready to Run</span></td>
+        </tr>
+        <tr>
+          <td><strong>2. Academic Report</strong></td>
+          <td>Theoretical foundations of Semi-Supervised Learning (graph diffusion / self-training), before/after preprocessing figures, comparative results, and model choice criteria.</td>
+          <td><code>PDF</code> (Moodle)</td>
+          <td><span class="tag-amber">In Progress</span></td>
+        </tr>
+        <tr>
+          <td><strong>3. Deployed Web App</strong></td>
+          <td>Interactive Streamlit app allowing real-time prediction and visualization of new smart meter samples introduced by the user.</td>
+          <td><code>Streamlit Web</code></td>
+          <td><span class="tag-green">Phase 6 Target</span></td>
+        </tr>
+        <tr>
+          <td><strong>4. Presentation Deck</strong></td>
+          <td>16-slide PowerPoint presentation tailored for 4 students, structured around technical results, live app demo, and Algerian grid impact (Sonelgaz).</td>
+          <td><code>PPTX</code></td>
+          <td><span class="tag-purple">Final Defense</span></td>
+        </tr>
+      </tbody>
+    </table>
+  </div>
+
+  <div class="footer">
+    <span>Page 2 of 3</span>
+    <span>Project Roadmap: Smart Meter Anomaly Watchdog | ESI-SBA 2026/2027</span>
+  </div>
+
+  <!-- ================= PAGE 3 ================= -->
+  <div class="page-break"></div>
+
+  <div class="header">
+    <div class="header-left">
+      <h1>Project Execution Roadmap & Masterplan</h1>
+      <p>Team Work Breakdown, Risk Management & Strategic Timeline</p>
+    </div>
+    <div class="header-right">
+      <strong>Machine Learning Mini-Project</strong><br>
+      ESI-SBA — Dr. N. DIF
+    </div>
+  </div>
+
+  <!-- SECTION 5: TEAM WORK BREAKDOWN STRUCTURE (WBS FOR 4 STUDENTS) -->
+  <div class="section">
+    <div class="section-title"><span class="badge">5</span> Team Work Breakdown Structure (4-Student Ownership)</div>
+    <div class="grid-2">
+      <div class="card">
+        <strong style="color: #2563eb;">Student 1 — Lead Machine Learning Engineer</strong>
+        <ul class="bullet-list">
+          <li>Implement <code>SelfTrainingClassifier</code> and <code>LabelSpreading</code> pipelines in Scikit-Learn.</li>
+          <li>Tune graph diffusion hyperparameters: $\alpha$ (clamping factor) and $\gamma$ / $k$ neighbors.</li>
+          <li>Run comparative benchmark against supervised baseline; log F1-score and ROC-AUC curves.</li>
+          <li><strong>Report Section:</strong> Mathematical theory behind semi-supervised algorithms and graph Laplacian.</li>
+        </ul>
+      </div>
+
+      <div class="card">
+        <strong style="color: #2563eb;">Student 2 — Data Engineering & Feature Specialist</strong>
+        <ul class="bullet-list">
+          <li>Build time-series cleaning pipeline (linear interpolation, zero-drop detection, <code>RobustScaler</code>).</li>
+          <li>Engineer the <strong>Vacation Filter</strong>: drop persistence, intra-day variance, and recovery indices.</li>
+          <li>Produce high-resolution Before vs. After preprocessing visual charts for the report.</li>
+          <li><strong>Report Section:</strong> Data architecture, sensor noise handling, and feature extraction logic.</li>
+        </ul>
+      </div>
+
+      <div class="card">
+        <strong style="color: #2563eb;">Student 3 — Deployment & Web Application Lead</strong>
+        <ul class="bullet-list">
+          <li>Architect and develop interactive Streamlit web dashboard.</li>
+          <li>Build interactive Plotly time-series visualizer with anomaly highlighting and rolling averages.</li>
+          <li>Implement customer search, theft risk gauge, and downloadable Sonelgaz field audit tickets.</li>
+          <li><strong>Defense Role:</strong> Lead the live software demonstration during the oral defense.</li>
+        </ul>
+      </div>
+
+      <div class="card">
+        <strong style="color: #2563eb;">Student 4 — Benchmarking, Strategy & Report Lead</strong>
+        <ul class="bullet-list">
+          <li>Construct evaluation metrics suite (PR curves, confusion matrices, false alarm cost matrix).</li>
+          <li>Formulate the strategic value case for Algeria (Sonelgaz transformer protection, fire prevention).</li>
+          <li>Lead the compilation and formatting of the final PDF academic report and Moodle submission.</li>
+          <li><strong>Defense Role:</strong> Coordinate oral presentation slide deck (PPTX) and defense timing.</li>
+        </ul>
+      </div>
+    </div>
+  </div>
+
+  <!-- SECTION 6: RISK MANAGEMENT & CONTINGENCIES -->
+  <div class="section">
+    <div class="section-title"><span class="badge">6</span> Technical Risk Management & Contingencies</div>
+    <table class="styled-table">
+      <thead>
+        <tr>
+          <th style="width: 25%;">Identified Challenge</th>
+          <th style="width: 35%;">Potential Impact</th>
+          <th style="width: 40%;">Implemented Mitigation Strategy</th>
+        </tr>
+      </thead>
+      <tbody>
+        <tr>
+          <td><strong>Memory Constraints on Full Graph</strong></td>
+          <td>Constructing an $N \times N$ dense graph on 42k meters can exceed RAM limits.</td>
+          <td>Use sparse k-Nearest Neighbors graph (<code>knn</code> with $k=20$) rather than fully dense RBF kernel; prototype first on <code>datasetsmall.csv</code>.</td>
+        </tr>
+        <tr>
+          <td><strong>Severe Class Imbalance (~9% Theft)</strong></td>
+          <td>Models may default to predicting all 0s, showing high accuracy but zero utility.</td>
+          <td>Never use raw accuracy; optimize strictly on <strong>F1-score</strong> and <strong>PR-AUC</strong>. Calibrate decision thresholds specifically for the minority class.</td>
+        </tr>
+        <tr>
+          <td><strong>Vacation False Alarm Trap</strong></td>
+          <td>Traveling citizens flagged as thieves, destroying credibility.</td>
+          <td>Enforce recovery index check: consumption drops lasting $&lt; 30$ days with zero activity variance are categorized as "Travel/Vacation" rather than fraud.</td>
+        </tr>
+      </tbody>
+    </table>
+  </div>
+
+  <!-- SECTION 7: CHRONOLOGICAL TIMELINE -->
+  <div class="section">
+    <div class="section-title"><span class="badge">7</span> Chronological Execution Timeline</div>
+    <div class="card">
+      <table class="styled-table">
+        <thead>
+          <tr>
+            <th style="width: 14%;">Milestone</th>
+            <th style="width: 28%;">Primary Focus Area</th>
+            <th style="width: 38%;">Key Actions & Targets</th>
+            <th style="width: 20%;">Deliverable</th>
+          </tr>
+        </thead>
+        <tbody>
+          <tr>
+            <td><strong>Week 1</strong></td>
+            <td>Setup & Exploration</td>
+            <td>Repo init, data unzipping, missing value analysis, baseline cleaning script.</td>
+            <td>Notebook 01 + Clean Data</td>
+          </tr>
+          <tr>
+            <td><strong>Week 2</strong></td>
+            <td>Feature Engineering</td>
+            <td>Vacation filter formulation, rolling stats extraction, before/after plots.</td>
+            <td>Notebook 02 + Features Matrix</td>
+          </tr>
+          <tr>
+            <td><strong>Week 3</strong></td>
+            <td>Semi-Supervised Training</td>
+            <td>Baseline 10% vs. Self-Training vs. Label Spreading, hyperparameter sweep.</td>
+            <td>Trained Models + Metrics Log</td>
+          </tr>
+          <tr>
+            <td><strong>Week 4</strong></td>
+            <td>App & Deployment</td>
+            <td>Streamlit frontend, Plotly time-series curves, audit ticket generator.</td>
+            <td>Live Streamlit Web App</td>
+          </tr>
+          <tr>
+            <td><strong>Week 5</strong></td>
+            <td>Final Polish & Defense</td>
+            <td>Final report assembly (PDF), slide deck generation (PPTX), rehearsal.</td>
+            <td>Moodle Submission + Defense</td>
+          </tr>
+        </tbody>
+      </table>
+    </div>
+  </div>
+
+  <div class="footer">
+    <span>Page 3 of 3</span>
+    <span>Designed for ESI-SBA Academic Mini-Project Defense — Dr. N. DIF</span>
+  </div>
+
+</body>
+</html>
