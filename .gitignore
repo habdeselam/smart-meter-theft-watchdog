@@ -4,6 +4,7 @@ __pycache__/
 *$py.class
 
 # Data files & large archives (Do not track in git)
+/data
 data.zip
 data/raw/
 data/processed/
