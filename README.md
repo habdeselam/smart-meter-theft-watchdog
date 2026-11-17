@@ -4,7 +4,7 @@
 **Course:** Machine Learning Mini-Project  
 **Institution:** ESI-SBA (École Supérieure en Informatique 08-Mai-1945, Sidi Bel Abbès)  
 **Supervisor:** Dr. N. DIF  
-**Team:** 4 Students  
+**Team:** 2 Students  
 
 ---
 
@@ -20,7 +20,8 @@ This project delivers an end-to-end **Semi-Supervised Learning (SSL)** solution 
 ---
 
 ## 📑 Core Documentation
-- **Execution Roadmap (PDF):** [`Project_Roadmap_Smart_Meter_Watchdog.pdf`](Project_Roadmap_Smart_Meter_Watchdog.pdf)
+- **Current Roadmap (2 students, 3 weeks):** [`ROADMAP.md`](ROADMAP.md)
+- **Original Roadmap (PDF, 4 students, replaced by `ROADMAP.md`):** [`Project_Roadmap_Smart_Meter_Watchdog.pdf`](Project_Roadmap_Smart_Meter_Watchdog.pdf)
 - **Project Proposal Summary (PDF):** [`Project_Summary_Smart_Meter_Watchdog.pdf`](Project_Summary_Smart_Meter_Watchdog.pdf)
 - **Course Assignment Guidelines (PDF):** [`Mini_Projet.pdf`](Mini_Projet.pdf)
 
@@ -28,7 +29,7 @@ This project delivers an end-to-end **Semi-Supervised Learning (SSL)** solution 
 
 ## 🗂️ Project Architecture & Layout
 ```text
-miniProjet/
+smart-meter-theft-watchdog/
 ├── data/
 │   ├── raw/                 # Unpacked SGCC dataset (gitignored)
 │   └── processed/           # Imputed, scaled, and feature matrices (gitignored)
@@ -46,6 +47,7 @@ miniProjet/
 │   └── utils.py             # Plotly time-series visualizer & audit ticket generator
 ├── report/                  # LaTeX / Markdown report source & before/after figures
 ├── presentation/            # Oral defense slides (PPTX)
+├── ROADMAP.md               # Current plan: 2 students, 3 weeks
 ├── Project_Roadmap_Smart_Meter_Watchdog.pdf
 ├── Project_Summary_Smart_Meter_Watchdog.pdf
 ├── requirements.txt
@@ -54,21 +56,21 @@ miniProjet/
 
 ---
 
-## 👥 Team Work Breakdown (4-Student Ownership)
-| Member | Role | Core Responsibility |
+## 👥 Team Work Breakdown (2 Students, split by method)
+Each student owns one semi-supervised method end to end: data analysis, features, baseline, model, tuning, evaluation, app page and report sections. Full plan, day by day: [`ROADMAP.md`](ROADMAP.md).
+
+| Member | Track | Core Responsibility |
 | :--- | :--- | :--- |
-| **Student 1** | **Lead ML / Semi-Supervised** | Self-Training, Label Spreading (RBF & KNN graphs), hyperparameter sweeps, F1-score optimization. |
-| **Student 2** | **Data & Feature Engineering** | Preprocessing, sensor fault handling, Vacation Filter formulation (persistence & recovery index). |
-| **Student 3** | **Deployment & UI/UX** | Interactive Streamlit web app, customer search, risk gauge, Plotly anomaly curves, PDF ticket generator. |
-| **Student 4** | **Benchmarking, Report & Defense** | Evaluation metrics (PR-AUC, false alarm matrix), final PDF report compilation, Sonelgaz strategic deck (PPTX). |
+| **Student A** | **Self-Training** | Data-quality analysis, cleaning pipeline (`clean()`), level & volatility features, Random Forest baseline, Self-Training, meter inspector app page. |
+| **Student B** | **Label Spreading** | Behaviour analysis, label hiding & metrics (`make_split()`, `evaluate()`), drop & recovery features, kNN baseline, Label Spreading, batch ranking app page. |
 
 ---
 
 ## 🚀 Getting Started
 ```bash
 # 1. Clone repository
-git clone <repo-url>
-cd miniProjet
+git clone https://github.com/habdeselam/smart-meter-theft-watchdog.git
+cd smart-meter-theft-watchdog
 
 # 2. Create virtual environment
 python -m venv .venv
@@ -77,3 +79,17 @@ source .venv/bin/activate  # On Windows: .venv\Scripts\activate
 # 3. Install dependencies
 pip install -r requirements.txt
 ```
+
+---
+
+## 📦 Dataset
+**SGCC dataset** (State Grid Corporation of China): 42,372 customers, one kWh reading per day for 1,034 days (1 Jan 2014 – 31 Oct 2016), with a `FLAG` label (0 = honest, 1 = theft; 3,615 thieves, 8.53%).
+
+The `data/` folder is gitignored, so each of us downloads the data locally:
+1. Download `data.z01`, `data.z02` and `data.zip` from <https://github.com/henryRDlab/ElectricityTheftDetection> into `data/raw/`.
+2. Open `data.zip` with **7-Zip** or **WinRAR** to extract `data.csv` (175 MB). Windows' built-in zip cannot open split archives.
+3. Check: `pd.read_csv("data/raw/data.csv").shape` must be `(42372, 1036)`.
+
+⚠️ The date columns in `data.csv` are sorted as text (`2014/1/1`, `2014/1/10`, …). Re-sort them by date before any time-based work.
+
+**Citation (required by the dataset authors):** Z. Zheng, Y. Yang, X. Niu, H.-N. Dai, Y. Zhou, "Wide and Deep Convolutional Neural Networks for Electricity-Theft Detection to Secure Smart Grids", *IEEE Transactions on Industrial Informatics*, vol. 14, no. 4, pp. 1606–1615, 2018.
