@@ -37,11 +37,15 @@ smart-meter-theft-watchdog/
 │   ├── 01_eda_and_cleaning.ipynb
 │   ├── 02_feature_engineering.ipynb
 │   └── 03_semi_supervised_modeling.ipynb
-├── src/
-│   ├── __init__.py
-│   ├── preprocessing.py     # Linear interpolation, outlier winsorizing, RobustScaler
-│   ├── features.py          # Drop persistence ratio, recovery index, volatility
-│   └── models.py            # SelfTrainingClassifier & LabelSpreading wrappers
+├── src/                     # Shared functions, owner in [brackets]
+│   ├── __init__.py          # Index of the shared functions and their due days
+│   ├── preprocessing.py     # clean(): date order, gap filling, negatives, spikes  [A]
+│   ├── split.py             # make_split(): test / validation / labelled / unlabelled  [B]
+│   ├── evaluation.py        # evaluate(): PR-AUC, F1, ROC-AUC, top-100 hits  [B]
+│   ├── features_level.py    # features_level(): level & volatility features  [A]
+│   ├── features_drop.py     # features_drop(): drop, recovery & seasonality features  [B]
+│   ├── features.py          # build_features(): joins both feature sets  [together]
+│   └── predict.py           # predict(): theft probability per meter  [Day 8 winner]
 ├── app/
 │   ├── app.py               # Streamlit web application
 │   └── utils.py             # Plotly time-series visualizer & audit ticket generator
@@ -89,6 +93,27 @@ The `data/` folder is gitignored, so each of us downloads the data locally:
 1. Download `data.z01`, `data.z02` and `data.zip` from <https://github.com/henryRDlab/ElectricityTheftDetection> into `data/raw/`.
 2. Open `data.zip` with **7-Zip** or **WinRAR** to extract `data.csv` (175 MB). Windows' built-in zip cannot open split archives.
 3. Check: `pd.read_csv("data/raw/data.csv").shape` must be `(42372, 1036)`.
+4. Confirm it is the identical file. In PowerShell, `Get-FileHash data\raw\data.csv -Algorithm SHA256` must print `99F8FD315626B1F729A9A03A97CB52ED097AB4D43E5771E21554C9E0C369B9B7`.
+
+### ✅ Which copy we use: the original, not the Kaggle re-upload
+We use the original `data.csv` published by the dataset's authors. **Do not use the Kaggle upload `bensalem14/sgcc-dataset`** (`data set.csv` + `datasetsmall.csv`). We compared it with the original cell by cell:
+
+| | Original (GitHub) | Kaggle `bensalem14` |
+| :--- | :--- | :--- |
+| Readings and labels | ✅ correct | ✅ the same, rows reordered |
+| Customer IDs (`CONS_NO`) | ✅ correct | ❌ attached to the wrong rows: 6,190 IDs carry a different label |
+| Source | ✅ published by the authors we cite | ⚠️ unofficial re-upload that introduced the ID error |
+| Fits our code | ✅ `clean()` and this README are written for its layout | ❌ different layout: dates first as `1/1/2014`, `CONS_NO` and `FLAG` last |
+| Dates in order | ❌ no, `clean()` re-sorts them | ✅ yes |
+| Download | ⚠️ 3 parts, needs 7-Zip | ✅ one file |
+
+**Why the original:**
+1. **Correct IDs matter for the app.** The meter inspector page searches by `CONS_NO`. With the Kaggle file, an ID shows another customer's readings, and nobody would notice.
+2. **It's the source we cite** (Zheng et al., 2018, below), which is easy to defend at the defense.
+3. **Kaggle's advantages are small.** Re-sorting the dates is already part of `clean()`. The original is also on Kaggle as a single file in `chabdullah31222/sgcc-electricity-theft-detection-dataset`, `sreen28g10/electricity-theft-detection` and `akshatrailaddha/electricity-theft-detection-dataset` (same size; not checked byte for byte, so use the SHA-256 check above).
+4. **Never mix the two files.** With the same seed, `make_split()` would pick different customers, and joining features to labels by `CONS_NO` would mislabel about 6,190 customers.
+
+`datasetsmall.csv` is **not** a sample of the dataset: it holds only 26 days (1–26 Jan 2014), too short for drop and recovery features. For quick tests, take a random sample of customers from the full file.
 
 ⚠️ The date columns in `data.csv` are sorted as text (`2014/1/1`, `2014/1/10`, …). Re-sort them by date before any time-based work.
 
