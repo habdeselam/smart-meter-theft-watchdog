@@ -43,7 +43,7 @@ smart-meter-theft-watchdog/
 │   ├── split.py             # make_split(): test / validation / labelled / unlabelled  [B]
 │   ├── evaluation.py        # evaluate(): PR-AUC, F1, ROC-AUC, top-100 hits  [B]
 │   ├── features_level.py    # features_level(): level & volatility features  [A]
-│   ├── features_drop.py     # features_drop(): drop, recovery & seasonality features  [B]
+│   ├── features_consumption_drop.py  # features_consumption_drop(): drop, recovery & seasonality features  [B]
 │   ├── features.py          # build_features(): joins both feature sets  [together]
 │   └── predict.py           # predict(): theft probability per meter  [Day 8 winner]
 ├── app/

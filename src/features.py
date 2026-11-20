@@ -12,7 +12,7 @@ def build_features(days: pd.DataFrame) -> pd.DataFrame:
 
     Output:
         One row per customer (same index), with all "lvl_" columns from
-        features_level() followed by all "drop_" columns from features_drop().
+        features_level() followed by all "drop_" columns from features_consumption_drop().
         No missing values: if a feature can't be computed for a customer,
         decide together how to fill it.
 

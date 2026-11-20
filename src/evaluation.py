@@ -2,6 +2,7 @@ from __future__ import annotations
 
 import numpy as np
 import pandas as pd
+from sklearn.metrics import auc, f1_score, precision_recall_curve, roc_auc_score
 
 
 # Owner: Student B · due Day 3 · used by: every model, so all results are comparable.
@@ -29,4 +30,43 @@ def evaluate(
     Never report accuracy: a model that calls everyone honest scores 91.5%.
     Only F1 depends on `threshold`; the other three use the probabilities.
     """
-    raise NotImplementedError("Student B: write evaluate() by Day 3")
+    y_true_arr = np.asarray(y_true).astype(int).ravel()
+    y_proba_arr = np.asarray(y_proba).astype(float).ravel()
+
+    if len(y_true_arr) != len(y_proba_arr):
+        raise ValueError(
+            f"Shape mismatch: y_true has {len(y_true_arr)} elements, "
+            f"but y_proba has {len(y_proba_arr)} elements."
+        )
+
+    # If only one class is present in the evaluated sample, AUC metrics are undefined
+    if len(np.unique(y_true_arr)) < 2:
+        pr_auc = float("nan")
+        roc_auc = float("nan")
+    else:
+        # 1. PR-AUC (Precision-Recall curve) - Primary metric for imbalanced fraud
+        precision, recall, _ = precision_recall_curve(y_true_arr, y_proba_arr)
+        pr_auc = float(auc(recall, precision))
+
+        # 2. ROC-AUC
+        roc_auc = float(roc_auc_score(y_true_arr, y_proba_arr))
+
+    # 3. F1 score at the specified decision threshold
+    y_pred = (y_proba_arr >= threshold).astype(int)
+    f1 = float(f1_score(y_true_arr, y_pred, zero_division=0))
+
+    # 4. Top-100 audit hit rate
+    # Take the 100 customers with highest predicted theft probabilities
+    k_top = min(100, len(y_proba_arr))
+    if k_top > 0:
+        top_indices = np.argsort(y_proba_arr)[::-1][:k_top]
+        top100_hits = float(np.mean(y_true_arr[top_indices]))
+    else:
+        top100_hits = 0.0
+
+    return {
+        "pr_auc": round(pr_auc, 4),
+        "f1": round(f1, 4),
+        "roc_auc": round(roc_auc, 4),
+        "top100_hits": round(top100_hits, 4),
+    }
