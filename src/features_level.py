@@ -3,7 +3,7 @@ from __future__ import annotations
 import pandas as pd
 
 
-# Owner: Student A · due Day 5 · combined with features_drop() in build_features().
+# Owner: Student A · due Day 5 · combined with features_consumption_drop() in build_features().
 def features_level(days: pd.DataFrame) -> pd.DataFrame:
     """Level and volatility features: how much a customer uses, and how steadily.
 

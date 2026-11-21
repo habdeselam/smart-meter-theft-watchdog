@@ -6,9 +6,9 @@ inputs and outputs exactly as documented, and neither of us blocks the other.
     preprocessing.clean()            Student A   due Day 3
     split.make_split()               Student B   due Day 3
     evaluation.evaluate()            Student B   due Day 3
-    features_level.features_level()  Student A   due Day 5
-    features_drop.features_drop()    Student B   due Day 5
-    features.build_features()        together    due Day 5
+    features_level.features_level()                        Student A   due Day 5
+    features_consumption_drop.features_consumption_drop()  Student B   due Day 5
+    features.build_features()                              together    due Day 5
     predict.predict()                winner      due Day 8
 
 Using them from a notebook in notebooks/:

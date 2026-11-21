@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 import pandas as pd
+from sklearn.model_selection import train_test_split
 
 
 # Owner: Student B · due Day 3 · used by: both students' training notebooks.
@@ -31,4 +32,36 @@ def make_split(
     For semi-supervised training, unlabelled customers get the label -1
     (scikit-learn's convention for "unknown").
     """
-    raise NotImplementedError("Student B: write make_split() by Day 3")
+    # 1. Stratified split for test set (test_size of total)
+    train_val_idx, test_idx = train_test_split(
+        labels.index,
+        test_size=test_size,
+        random_state=seed,
+        stratify=labels,
+    )
+
+    # 2. Stratified split for validation set (val_size of total)
+    relative_val_size = val_size / (1.0 - test_size)
+    train_idx, val_idx = train_test_split(
+        train_val_idx,
+        test_size=relative_val_size,
+        random_state=seed,
+        stratify=labels.loc[train_val_idx],
+    )
+
+    # 3. Stratified split within training: labelled vs unlabelled
+    train_unlabelled_idx, train_labelled_idx = train_test_split(
+        train_idx,
+        test_size=labelled_fraction,
+        random_state=seed,
+        stratify=labels.loc[train_idx],
+    )
+
+    # Build final Series matching input index
+    split_series = pd.Series(index=labels.index, dtype="object")
+    split_series.loc[test_idx] = "test"
+    split_series.loc[val_idx] = "val"
+    split_series.loc[train_labelled_idx] = "labelled"
+    split_series.loc[train_unlabelled_idx] = "unlabelled"
+
+    return split_series

@@ -50,7 +50,7 @@ sections. The shared foundation code is split evenly too, so neither of us waits
 | --------------------- | -------------------------------------------------------------------------------- | ----------------------------------------------------------------------- |
 | Data analysis         | Data quality: missing values, zeros, negative readings, outliers, the date order | Behaviour: how thieves' consumption differs from honest customers'      |
 | Shared code           | `clean()`, the cleaning pipeline                                                 | `make_split()` (label hiding) and `evaluate()` (metrics)                |
-| Features              | Level and volatility, about 5                                                    | Drop, recovery and seasonality (the "vacation filter"), about 5         |
+| Features              | Level and volatility, about 5                                                    | Consumption drop, recovery and seasonality (the "vacation filter"), about 6 |
 | Baseline (10% labels) | Random Forest                                                                    | k-Nearest Neighbours                                                    |
 | Semi-supervised model | Self-Training built on the Random Forest                                         | Label Spreading on a nearest-neighbours graph                           |
 | Extra experiment      | Own features vs all features                                                     | Random Forest trained on 100% of the labels, as the best possible score |
@@ -79,7 +79,7 @@ the 100% labels experiment and the app's home page.
 **Days 4 and 5**
 
 - **A:** level and volatility features.
-- **B:** drop, recovery and seasonality features.
+- **B:** consumption drop, recovery and seasonality features (`features_consumption_drop.py`).
 - **Day 5, together (about 1 hour):** combine both into `build_features()` and save the feature table.
   **Write down how we'll pick the best model before any results exist**, for example "highest PR-AUC on
   the validation set, F1 breaks ties". If the rule comes first, neither of us can argue for our own model
