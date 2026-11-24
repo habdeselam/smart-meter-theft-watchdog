@@ -32,7 +32,7 @@ This project delivers an end-to-end **Semi-Supervised Learning (SSL)** solution 
 smart-meter-theft-watchdog/
 ├── data/
 │   ├── raw/                 # Unpacked SGCC dataset (gitignored)
-│   └── processed/           # Imputed, scaled, and feature matrices (gitignored)
+│   └── processed/           # features.csv + split.csv, built by notebooks/03_feature_table.ipynb (gitignored)
 ├── notebooks/
 │   ├── 01_eda_and_cleaning.ipynb
 │   ├── 02_feature_engineering.ipynb
@@ -67,6 +67,17 @@ Each student owns one semi-supervised method end to end: data analysis, features
 | :--- | :--- | :--- |
 | **Student A** | **Self-Training** | Data-quality analysis, cleaning pipeline (`clean()`), level & volatility features, Random Forest baseline, Self-Training, meter inspector app page. |
 | **Student B** | **Label Spreading** | Behaviour analysis, label hiding & metrics (`make_split()`, `evaluate()`), drop & recovery features, kNN baseline, Label Spreading, batch ranking app page. |
+
+---
+
+## 🏁 Model Selection Rule (agreed on Day 5, before any model was trained)
+1. The best model has the **highest PR-AUC on the validation set** (`evaluate()["pr_auc"]`).
+2. Ties are broken by **`top100_hits`**, then by **`f1`**.
+3. The F1 threshold is chosen on the **validation set**, never on the test set.
+4. The **test set is used once**, on Day 8, only to report the final numbers of the chosen model.
+5. Every model is trained and scored on **active customers only** (`active == True` in `split.csv`, see below), so all scores are computed on the same population.
+
+The rule was written before any result existed, so neither of us can pick a rule that favours our own model.
 
 ---
 
@@ -116,5 +127,23 @@ We use the original `data.csv` published by the dataset's authors. **Do not use 
 `datasetsmall.csv` is **not** a sample of the dataset: it holds only 26 days (1–26 Jan 2014), too short for drop and recovery features. For quick tests, take a random sample of customers from the full file.
 
 ⚠️ The date columns in `data.csv` are sorted as text (`2014/1/1`, `2014/1/10`, …). Re-sort them by date before any time-based work.
+
+### 🧮 The shared feature table
+Run `notebooks/03_feature_table.ipynb` once after downloading the data. It writes two files to `data/processed/` (gitignored, never committed):
+
+| File | Content |
+| :--- | :--- |
+| `features.csv` | 42,372 customers × the 13 features of `build_features()`, indexed by `CONS_NO` |
+| `split.csv` | `split` (`test` / `val` / `labelled` / `unlabelled`, from `make_split()` with seed 42) and `active` |
+
+Load them in a model notebook, together with the labels from the raw file:
+```python
+features = pd.read_csv("../data/processed/features.csv", index_col="CONS_NO")
+split = pd.read_csv("../data/processed/split.csv", index_col="CONS_NO")
+labels = pd.read_csv("../data/raw/data.csv", usecols=["CONS_NO", "FLAG"], index_col="CONS_NO")["FLAG"]
+train = split["split"].eq("labelled") & split["active"]
+```
+
+**`active` is False for the 2,759 customers who are all zeros after `clean()`** (1.74% thieves). Their rows are identical, so no model can separate them: always filter them out with `split["active"]`, in training and in evaluation. `make_split()` itself is unchanged.
 
 **Citation (required by the dataset authors):** Z. Zheng, Y. Yang, X. Niu, H.-N. Dai, Y. Zhou, "Wide and Deep Convolutional Neural Networks for Electricity-Theft Detection to Secure Smart Grids", *IEEE Transactions on Industrial Informatics*, vol. 14, no. 4, pp. 1606–1615, 2018.

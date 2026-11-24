@@ -4,6 +4,7 @@ Every function here is a contract between Student A and Student B: keep the
 inputs and outputs exactly as documented, and neither of us blocks the other.
 
     preprocessing.clean()            Student A   due Day 3
+    preprocessing.is_active()        Student A   due Day 5
     split.make_split()               Student B   due Day 3
     evaluation.evaluate()            Student B   due Day 3
     features_level.features_level()                        Student A   due Day 5
