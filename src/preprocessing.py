@@ -52,6 +52,25 @@ def clean(df: pd.DataFrame) -> pd.DataFrame:
     return days
 
 
+# Owner: Student A · used by: both students' training notebooks, and the app's all-zero rule.
+def is_active(days: pd.DataFrame) -> pd.Series:
+    """True for customers with at least one reading above 0 after clean().
+
+    Input:
+        The output of clean().
+
+    Output:
+        A boolean Series with the same index.
+
+    The 2,759 inactive customers are rows of zeros after clean(): identical,
+    so no model can separate their thieves from their honest customers (1.74%
+    thieves). Both students train and evaluate only on active customers, so
+    every score is computed on the same population. make_split() is left
+    unchanged: filter its parts with this mask.
+    """
+    return days.gt(0).any(axis=1)
+
+
 def _clean_chunk(chunk: pd.DataFrame) -> pd.DataFrame:
     chunk = chunk.where(chunk >= 0)
 
