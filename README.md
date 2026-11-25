@@ -70,6 +70,39 @@ Each student owns one semi-supervised method end to end: data analysis, features
 
 ---
 
+## 📏 How Models Are Evaluated
+Every model, from either student, is scored the same way, so all results land in one comparable table.
+
+**1. Which customers.** Only active customers (`split["active"]`), in the parts given by `make_split()`:
+
+| Part | Role |
+| :--- | :--- |
+| `labelled` | training, labels visible |
+| `unlabelled` | training for the semi-supervised models only, labels set to `-1` |
+| `val` | **every score and every choice** (settings, threshold, best model) |
+| `test` | closed until Day 8, used once for the final numbers |
+
+**2. Which metrics.** Always `src.evaluation.evaluate(y_true, y_proba, threshold)` on the theft probabilities:
+
+| Metric | Meaning | Role |
+| :--- | :--- | :--- |
+| `pr_auc` | how well thieves are ranked above honest customers (random = the thief rate, about 0.09) | **main metric** |
+| `top100_hits` | share of real thieves among the 100 meters the model flags first: what an inspector visiting 100 meters would find | first tie-breaker |
+| `f1` | balance of precision and recall at the chosen threshold | second tie-breaker |
+| `roc_auc` | ranking quality over all thresholds | reported, not used to choose |
+
+Accuracy is never reported: calling every customer honest already scores 91.5%.
+
+**3. Randomness.** A model with randomness (Random Forest, Self-Training) is trained with 5 seeds (`0` to `4`) and reported as **mean ± std**. With only about 250 labelled thieves, one run can move by several thousandths, so a gap smaller than about 2 std is not a real difference. Deterministic models (kNN, Label Spreading) are run once.
+
+**4. The F1 threshold.** Chosen on `val` as the threshold that maximises F1, then reused unchanged on `test`. F1 measured on `val` is therefore slightly optimistic. `pr_auc`, `top100_hits` and `roc_auc` don't depend on any threshold.
+
+**5. A simple reference.** Every table also scores one feature used alone as a ranking, `lvl_std` (PR-AUC 0.253 on `val`). A model is only useful if it beats it.
+
+**6. Where results go.** One CSV per notebook in `report/results/` (for example `student_a_random_forest_val.csv`), with the columns `model`, `settings`, `pr_auc`, `pr_auc std`, `top100_hits`, `f1 at 0.5`, `roc_auc`, `f1 threshold`. The Day 8 comparison table is built from these files. `*.csv` is gitignored, so add them with `git add -f`.
+
+---
+
 ## 🏁 Model Selection Rule (agreed on Day 5, before any model was trained)
 1. The best model has the **highest PR-AUC on the validation set** (`evaluate()["pr_auc"]`).
 2. Ties are broken by **`top100_hits`**, then by **`f1`**.

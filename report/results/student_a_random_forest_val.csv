@@ -1,0 +1,4 @@
+model,settings,pr_auc,pr_auc std,top100_hits,f1 at 0.5,roc_auc,f1 threshold
+lvl_std alone (reference),-,0.2527,0.0,0.52,0.1772,0.6894,
+"Random Forest, default","min_samples_leaf=1, max_features=sqrt",0.21088,0.002531205246517953,0.39599999999999996,0.2169,0.69512,
+"Random Forest, tuned","min_samples_leaf=50, max_features=sqrt",0.2528,0.0032657311585615892,0.454,0.25917999999999997,0.7061999999999999,0.5586606348803745
