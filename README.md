@@ -1,10 +1,21 @@
 # Smart Meter Electricity Theft & Consumption Anomaly Watchdog
 > **A Semi-Supervised Machine Learning System for Grid Integrity & Field Audit Optimization**
 
+![Python](https://img.shields.io/badge/Python-3.13-3776AB?logo=python&logoColor=white)
+![scikit-learn](https://img.shields.io/badge/scikit--learn-semi--supervised-F7931E?logo=scikitlearn&logoColor=white)
+![Streamlit](https://img.shields.io/badge/Streamlit-app-FF4B4B?logo=streamlit&logoColor=white)
+![License: MIT](https://img.shields.io/badge/License-MIT-257DE0)
+
 **Course:** Machine Learning Mini-Project  
 **Institution:** ESI-SBA (École Supérieure en Informatique 08-Mai-1945, Sidi Bel Abbès)  
 **Supervisor:** Dr. N. DIF  
-**Team:** 2 Students  
+
+| Student | Role | GitHub |
+| :--- | :--- | :--- |
+| **Nefsi Abdelouahab** | Student A · Self-Training track | [@NEFSI-ABDELOUAHAB](https://github.com/NEFSI-ABDELOUAHAB) |
+| **Hathout Abdeslam** | Student B · Label Spreading track | [@habdeselam](https://github.com/habdeselam) |
+
+![Meter inspector](docs/images/meter_inspector_overview.png)
 
 ---
 
@@ -16,6 +27,19 @@ Power distribution networks worldwide—and notably in Algeria under Sonelgaz—
 4. **Prohibitive Field Audit Costs**, where random door-to-door checks yield $<10\%$ detection efficiency.
 
 This project delivers an end-to-end **Semi-Supervised Learning (SSL)** solution (Self-Training and Graph-based Label Spreading) that leverages a small set of verified field audits (~10%) alongside massive uninspected smart meter streams (~90%) to detect theft with high precision while eliminating false alarms triggered by innocent traveling/vacationing citizens.
+
+---
+
+## 🧰 Tech Stack
+| Layer | Tools |
+| :--- | :--- |
+| Language | Python 3.13 |
+| Data processing | pandas, NumPy |
+| Machine learning | scikit-learn: `RandomForestClassifier`, `SelfTrainingClassifier` (Student A), k-NN and `LabelSpreading` (Student B) |
+| Analysis & figures | Jupyter notebooks, Matplotlib, seaborn |
+| Web app | Streamlit (multi-page, custom theme), Plotly (interactive charts) |
+| Data | SGCC smart-meter dataset: 42,372 meters × 1,034 days (see [Dataset](#-dataset)) |
+| Collaboration | Git & GitHub: one branch per task, pull requests into `main` |
 
 ---
 
@@ -33,10 +57,16 @@ smart-meter-theft-watchdog/
 ├── data/
 │   ├── raw/                 # Unpacked SGCC dataset (gitignored)
 │   └── processed/           # features.csv + split.csv, built by notebooks/03_feature_table.ipynb (gitignored)
-├── notebooks/
-│   ├── 01_eda_and_cleaning.ipynb
-│   ├── 02_feature_engineering.ipynb
-│   └── 03_semi_supervised_modeling.ipynb
+├── notebooks/               # Owner in [brackets]
+│   ├── 01_eda_and_cleaning.ipynb          # data quality, before/after cleaning  [A]
+│   ├── 01_split_and_evaluation.ipynb      # make_split() and evaluate()  [B]
+│   ├── 01b_behaviour_analysis.ipynb       # how thieves' consumption differs  [B]
+│   ├── 02_features_level.ipynb            # level & volatility features  [A]
+│   ├── 02_features_consumption_drop.ipynb # drop & recovery features  [B]
+│   ├── 03_feature_table.ipynb             # builds features.csv + split.csv  [together]
+│   ├── 04_random_forest_baseline.ipynb    # Random Forest on 10% labels  [A]
+│   ├── 05_self_training.ipynb             # Self-Training + pseudo-label analysis  [A]
+│   └── 06_features_comparison.ipynb       # feature sets, miss_gap_ratio  [A]
 ├── src/                     # Shared functions, owner in [brackets]
 │   ├── __init__.py          # Index of the shared functions and their due days
 │   ├── preprocessing.py     # clean(): date order, gap filling, negatives, spikes  [A]
@@ -54,12 +84,16 @@ smart-meter-theft-watchdog/
 │   ├── charts.py            # Plotly charts and the shared chart style  [A]
 │   └── pages/
 │       └── 1_Meter_Inspector.py  # Meter inspector page  [A]
-├── report/                  # LaTeX / Markdown report source & before/after figures
+├── report/
+│   ├── figures/             # every figure saved by the notebooks
+│   └── results/             # one validation results CSV per model notebook
+├── docs/images/             # app screenshots used in this README
 ├── presentation/            # Oral defense slides (PPTX)
 ├── ROADMAP.md               # Current plan: 2 students, 3 weeks
 ├── Project_Roadmap_Smart_Meter_Watchdog.pdf
 ├── Project_Summary_Smart_Meter_Watchdog.pdf
 ├── requirements.txt
+├── LICENSE                  # MIT
 └── README.md
 ```
 
@@ -70,8 +104,8 @@ Each student owns one semi-supervised method end to end: data analysis, features
 
 | Member | Track | Core Responsibility |
 | :--- | :--- | :--- |
-| **Student A** | **Self-Training** | Data-quality analysis, cleaning pipeline (`clean()`), level & volatility features, Random Forest baseline, Self-Training, meter inspector app page. |
-| **Student B** | **Label Spreading** | Behaviour analysis, label hiding & metrics (`make_split()`, `evaluate()`), drop & recovery features, kNN baseline, Label Spreading, batch ranking app page. |
+| **Student A** · Nefsi Abdelouahab | **Self-Training** | Data-quality analysis, cleaning pipeline (`clean()`), level & volatility features, Random Forest baseline, Self-Training, meter inspector app page. |
+| **Student B** · Hathout Abdeslam | **Label Spreading** | Behaviour analysis, label hiding & metrics (`make_split()`, `evaluate()`), drop & recovery features, kNN baseline, Label Spreading, batch ranking app page. |
 
 ---
 
@@ -119,6 +153,33 @@ The rule was written before any result existed, so neither of us can pick a rule
 
 ---
 
+## 📊 Results So Far (validation set)
+Student A's experiments are finished; Student B's (k-NN, Label Spreading, 100% labels run) are in progress. The final comparison and the single test-set run happen together on Day 8.
+
+| Model (Student A) | PR-AUC | top100_hits | Notebook |
+| :--- | :--- | ---: | :--- |
+| `lvl_std` alone (reference) | 0.253 | 0.52 | `04` |
+| Random Forest, default | 0.211 ± 0.003 | 0.40 | `04` |
+| **Random Forest, tuned** (`min_samples_leaf=50`) | **0.253 ± 0.003** | 0.45 | `04` |
+| Self-Training, threshold 0.70 / 0.85 | 0.209 / 0.211 | 0.35 / 0.37 | `05` |
+| Self-Training, honest pseudo-labels only | 0.249 ± 0.003 | 0.45 | `05` |
+| Random Forest, `lvl_` features only | 0.235 ± 0.003 | 0.43 | `06` |
+
+**What we learned so far:**
+- With 10% of the labels, the tuned Random Forest only matches the best single feature.
+- Self-Training makes it worse: its pseudo-thieves are wrong 70–75% of the time, and the errors grow from round to round (confirmation bias).
+- Both feature families are needed: removing the `drop_` features costs 0.018 PR-AUC.
+
+| Precision-recall, tuned Random Forest | Self-Training pseudo-labels per round |
+| :---: | :---: |
+| ![PR curve](report/figures/rf_01_pr_curve.png) | ![Pseudo-labels](report/figures/st_01_pseudo_labels_per_round.png) |
+
+**Why a vacation filter is needed** (Student B's behaviour analysis): honest households can drop for a while and recover, while a bypass drops and stays low.
+
+![Behaviour profiles](report/figures/behaviour_01_examples_4_profiles.png)
+
+---
+
 ## 🚀 Getting Started
 ```bash
 # 1. Clone repository
@@ -162,6 +223,10 @@ The "Compared with all meters" section needs `data/processed/features.csv` and `
 3. **Scored:** after Day 8, the probability from `predict()` and its Low / Watchlist / High level from `RISK_CUTOFFS` in `app/utils.py`.
 
 The longest low-use run follows the same rule as `drop_longest_low_run` and `drop_recovery_index` in `src/features_consumption_drop.py` (checked on 500 meters: identical). If that rule changes, update `longest_low_run()` in `app/utils.py` too.
+
+| Month by month & data quality | Compared with all meters & observations |
+| :---: | :---: |
+| ![Month by month](docs/images/meter_inspector_month_and_quality.png) | ![Profile](docs/images/meter_inspector_profile_and_observations.png) |
 
 ### Visual rules
 | Role | Colour | Use |
@@ -229,3 +294,8 @@ train = split["split"].eq("labelled") & split["active"]
 **`active` is False for the 2,759 customers who are all zeros after `clean()`** (1.74% thieves). Their rows are identical, so no model can separate them: always filter them out with `split["active"]`, in training and in evaluation. `make_split()` itself is unchanged.
 
 **Citation (required by the dataset authors):** Z. Zheng, Y. Yang, X. Niu, H.-N. Dai, Y. Zhou, "Wide and Deep Convolutional Neural Networks for Electricity-Theft Detection to Secure Smart Grids", *IEEE Transactions on Industrial Informatics*, vol. 14, no. 4, pp. 1606–1615, 2018.
+
+---
+
+## 📄 License
+Released under the [MIT License](LICENSE), © 2026 Nefsi Abdelouahab and Hathout Abdeslam. The SGCC dataset is not part of this repository and keeps its own terms: cite its authors as above.
