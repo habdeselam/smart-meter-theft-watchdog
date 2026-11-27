@@ -1,0 +1,5 @@
+model,settings,pr_auc,pr_auc std,top100_hits,f1 at 0.5,roc_auc,f1 threshold
+"Random Forest, tuned, lvl_ only (Student A)","min_samples_leaf=50, max_features=sqrt",0.23495999999999997,0.0029039628096792086,0.434,0.23988000000000004,0.6851800000000001,
+"Random Forest, tuned, drop_ only (Student B)","min_samples_leaf=50, max_features=sqrt",0.14212,0.0008043631020876093,0.194,0.21186,0.62726,
+"Random Forest, tuned, all 13 (build_features)","min_samples_leaf=50, max_features=sqrt",0.2528,0.0032657311585615892,0.454,0.25917999999999997,0.7061999999999999,
+"Random Forest, tuned, all 13 + miss_gap_ratio","min_samples_leaf=50, max_features=sqrt",0.24980000000000002,0.0023334523779156126,0.45600000000000007,0.2653,0.71466,
