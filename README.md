@@ -12,8 +12,9 @@
 
 | Student | Role | GitHub |
 | :--- | :--- | :--- |
-| **Nefsi Abdelouahab** | Student A · Self-Training track | [@NEFSI-ABDELOUAHAB](https://github.com/NEFSI-ABDELOUAHAB) |
-| **Hathout Abdeslam** | Student B · Label Spreading track | [@habdeselam](https://github.com/habdeselam) |
+| **Nefsi Abdelouahab** | Self-Training track | [@NEFSI-ABDELOUAHAB](https://github.com/NEFSI-ABDELOUAHAB) |
+| **Hathout Abdeslam** | Label Spreading track | [@habdeselam](https://github.com/habdeselam) |
+| **Kabouchi Imad** | Unsupervised anomaly detection & audit impact track (joined in Week 2) | — |
 
 ![Meter inspector](docs/images/meter_inspector_overview.png)
 
@@ -35,7 +36,7 @@ This project delivers an end-to-end **Semi-Supervised Learning (SSL)** solution 
 | :--- | :--- |
 | Language | Python 3.13 |
 | Data processing | pandas, NumPy |
-| Machine learning | scikit-learn: `RandomForestClassifier`, `SelfTrainingClassifier` (Student A), k-NN and `LabelSpreading` (Student B) |
+| Machine learning | scikit-learn: `RandomForestClassifier`, `SelfTrainingClassifier` (Nefsi Abdelouahab), k-NN and `LabelSpreading` (Hathout Abdeslam), `IsolationForest` and `LocalOutlierFactor` (Kabouchi Imad) |
 | Analysis & figures | Jupyter notebooks, Matplotlib, seaborn |
 | Web app | Streamlit (multi-page, custom theme), Plotly (interactive charts) |
 | Data | SGCC smart-meter dataset: 42,372 meters × 1,034 days (see [Dataset](#-dataset)) |
@@ -44,7 +45,7 @@ This project delivers an end-to-end **Semi-Supervised Learning (SSL)** solution 
 ---
 
 ## 📑 Core Documentation
-- **Current Roadmap (2 students, 3 weeks):** [`ROADMAP.md`](ROADMAP.md)
+- **Current Roadmap (3 students, 3 weeks):** [`ROADMAP.md`](ROADMAP.md)
 - **Original Roadmap (PDF, 4 students, replaced by `ROADMAP.md`):** [`Project_Roadmap_Smart_Meter_Watchdog.pdf`](Project_Roadmap_Smart_Meter_Watchdog.pdf)
 - **Project Proposal Summary (PDF):** [`Project_Summary_Smart_Meter_Watchdog.pdf`](Project_Summary_Smart_Meter_Watchdog.pdf)
 - **Course Assignment Guidelines (PDF):** [`Mini_Projet.pdf`](Mini_Projet.pdf)
@@ -57,39 +58,41 @@ smart-meter-theft-watchdog/
 ├── data/
 │   ├── raw/                 # Unpacked SGCC dataset (gitignored)
 │   └── processed/           # features.csv + split.csv, built by notebooks/03_feature_table.ipynb (gitignored)
-├── notebooks/               # Owner in [brackets]
-│   ├── 01_eda_and_cleaning.ipynb          # data quality, before/after cleaning  [A]
-│   ├── 01_split_and_evaluation.ipynb      # make_split() and evaluate()  [B]
-│   ├── 01b_behaviour_analysis.ipynb       # how thieves' consumption differs  [B]
-│   ├── 02_features_level.ipynb            # level & volatility features  [A]
-│   ├── 02_features_consumption_drop.ipynb # drop & recovery features  [B]
+├── notebooks/               # Owner in [brackets]: [Nefsi] Nefsi Abdelouahab · [Hathout] Hathout Abdeslam · [Kabouchi] Kabouchi Imad
+│   ├── 01_eda_and_cleaning.ipynb          # data quality, before/after cleaning  [Nefsi]
+│   ├── 01_split_and_evaluation.ipynb      # make_split() and evaluate()  [Hathout]
+│   ├── 01b_behaviour_analysis.ipynb       # how thieves' consumption differs  [Hathout]
+│   ├── 02_features_level.ipynb            # level & volatility features  [Nefsi]
+│   ├── 02_features_consumption_drop.ipynb # drop & recovery features  [Hathout]
 │   ├── 03_feature_table.ipynb             # builds features.csv + split.csv  [together]
-│   ├── 04_random_forest_baseline.ipynb    # Random Forest on 10% labels  [A]
-│   ├── 05_self_training.ipynb             # Self-Training + pseudo-label analysis  [A]
-│   └── 06_features_comparison.ipynb       # feature sets, miss_gap_ratio  [A]
-├── src/                     # Shared functions, owner in [brackets]
+│   ├── 04_random_forest_baseline.ipynb    # Random Forest on 10% labels  [Nefsi]
+│   ├── 05_self_training.ipynb             # Self-Training + pseudo-label analysis  [Nefsi]
+│   ├── 06_features_comparison.ipynb       # feature sets, miss_gap_ratio  [Nefsi]
+│   ├── 07_anomaly_detection.ipynb         # Isolation Forest & LOF, no labels  [Kabouchi, planned]
+│   └── 08_audit_impact.ipynb              # inspection budget, vacation false alarms  [Kabouchi, planned]
+├── src/                     # Shared functions, owner in [brackets] as above
 │   ├── __init__.py          # Index of the shared functions and their due days
-│   ├── preprocessing.py     # clean(): date order, gap filling, negatives, spikes  [A]
-│   ├── split.py             # make_split(): test / validation / labelled / unlabelled  [B]
-│   ├── evaluation.py        # evaluate(): PR-AUC, F1, ROC-AUC, top-100 hits  [B]
-│   ├── features_level.py    # features_level(): level & volatility features  [A]
-│   ├── features_consumption_drop.py  # features_consumption_drop(): drop, recovery & seasonality features  [B]
+│   ├── preprocessing.py     # clean(): date order, gap filling, negatives, spikes  [Nefsi]
+│   ├── split.py             # make_split(): test / validation / labelled / unlabelled  [Hathout]
+│   ├── evaluation.py        # evaluate(): PR-AUC, F1, ROC-AUC, top-100 hits  [Hathout]
+│   ├── features_level.py    # features_level(): level & volatility features  [Nefsi]
+│   ├── features_consumption_drop.py  # features_consumption_drop(): drop, recovery & seasonality features  [Hathout]
 │   ├── features.py          # build_features(): joins both feature sets  [together]
 │   └── predict.py           # predict(): theft probability per meter  [Day 8 winner]
 ├── .streamlit/
 │   └── config.toml          # App theme: colours, borders, radius (see "The app" below)
 ├── app/
-│   ├── app.py               # Streamlit home page  [B, Days 9–10]
-│   ├── utils.py             # Per-meter computations: gaps, quality, what clean() changed, low-use run, monthly profile, percentiles, observations, risk level  [A]
-│   ├── charts.py            # Plotly charts and the shared chart style  [A]
+│   ├── app.py               # Streamlit home page  [Hathout, Days 9–10]
+│   ├── utils.py             # Per-meter computations: gaps, quality, what clean() changed, low-use run, monthly profile, percentiles, observations, risk level  [Nefsi]
+│   ├── charts.py            # Plotly charts and the shared chart style  [Nefsi]
 │   └── pages/
-│       └── 1_Meter_Inspector.py  # Meter inspector page  [A]
+│       └── 1_Meter_Inspector.py  # Meter inspector page  [Nefsi]
 ├── report/
 │   ├── figures/             # every figure saved by the notebooks
 │   └── results/             # one validation results CSV per model notebook
 ├── docs/images/             # app screenshots used in this README
 ├── presentation/            # Oral defense slides (PPTX)
-├── ROADMAP.md               # Current plan: 2 students, 3 weeks
+├── ROADMAP.md               # Current plan: 3 students, 3 weeks
 ├── Project_Roadmap_Smart_Meter_Watchdog.pdf
 ├── Project_Summary_Smart_Meter_Watchdog.pdf
 ├── requirements.txt
@@ -99,18 +102,19 @@ smart-meter-theft-watchdog/
 
 ---
 
-## 👥 Team Work Breakdown (2 Students, split by method)
-Each student owns one semi-supervised method end to end: data analysis, features, baseline, model, tuning, evaluation, app page and report sections. Full plan, day by day: [`ROADMAP.md`](ROADMAP.md).
+## 👥 Team Work Breakdown (3 students, split by method)
+Each student owns one method end to end: data analysis, features, baseline, model, tuning, evaluation, app work and report sections. Kabouchi Imad joined in Week 2: no existing task was moved, and his tasks fill the gaps nobody owned. Full plan, day by day: [`ROADMAP.md`](ROADMAP.md).
 
 | Member | Track | Core Responsibility |
 | :--- | :--- | :--- |
-| **Student A** · Nefsi Abdelouahab | **Self-Training** | Data-quality analysis, cleaning pipeline (`clean()`), level & volatility features, Random Forest baseline, Self-Training, meter inspector app page. |
-| **Student B** · Hathout Abdeslam | **Label Spreading** | Behaviour analysis, label hiding & metrics (`make_split()`, `evaluate()`), drop & recovery features, kNN baseline, Label Spreading, batch ranking app page. |
+| **Nefsi Abdelouahab** | **Self-Training** | Data-quality analysis, cleaning pipeline (`clean()`), level & volatility features, Random Forest baseline, Self-Training, meter inspector app page. |
+| **Hathout Abdeslam** | **Label Spreading** | Behaviour analysis, label hiding & metrics (`make_split()`, `evaluate()`), drop & recovery features, kNN baseline, Label Spreading, 100%-labels run, batch ranking page and home page. |
+| **Kabouchi Imad** | **Anomaly detection & audit impact** | Isolation Forest and Local Outlier Factor trained with **no labels** (answers "do we need labels at all?"), audit-impact analysis (thieves found per inspection budget, false alarms on vacation-like honest meters), optional inspection ticket (PDF) in the app. |
 
 ---
 
 ## 📏 How Models Are Evaluated
-Every model, from either student, is scored the same way, so all results land in one comparable table.
+Every model, from any student, is scored the same way, so all results land in one comparable table.
 
 **1. Which customers.** Only active customers (`split["active"]`), in the parts given by `make_split()`:
 
@@ -138,7 +142,7 @@ Accuracy is never reported: calling every customer honest already scores 91.5%.
 
 **5. A simple reference.** Every table also scores one feature used alone as a ranking, `lvl_std` (PR-AUC 0.253 on `val`). A model is only useful if it beats it.
 
-**6. Where results go.** One CSV per notebook in `report/results/` (for example `student_a_random_forest_val.csv`), with the columns `model`, `settings`, `pr_auc`, `pr_auc std`, `top100_hits`, `f1 at 0.5`, `roc_auc`, `f1 threshold`. The Day 8 comparison table is built from these files. `*.csv` is gitignored, so add them with `git add -f`.
+**6. Where results go.** One CSV per notebook in `report/results/` (for example `student_a_random_forest_val.csv`; the file prefixes `student_a_` / `student_b_` / `student_c_` stand for Nefsi Abdelouahab / Hathout Abdeslam / Kabouchi Imad), with the columns `model`, `settings`, `pr_auc`, `pr_auc std`, `top100_hits`, `f1 at 0.5`, `roc_auc`, `f1 threshold`. The Day 8 comparison table is built from these files. `*.csv` is gitignored, so add them with `git add -f`.
 
 ---
 
@@ -154,9 +158,9 @@ The rule was written before any result existed, so neither of us can pick a rule
 ---
 
 ## 📊 Results So Far (validation set)
-Student A's experiments are finished; Student B's (k-NN, Label Spreading, 100% labels run) are in progress. The final comparison and the single test-set run happen together on Day 8.
+Nefsi Abdelouahab's experiments are finished; Hathout Abdeslam's (k-NN, Label Spreading, 100% labels run) and Kabouchi Imad's (anomaly detection) are in progress. The final comparison and the single test-set run happen together on Day 8.
 
-| Model (Student A) | PR-AUC | top100_hits | Notebook |
+| Model (Nefsi Abdelouahab) | PR-AUC | top100_hits | Notebook |
 | :--- | :--- | ---: | :--- |
 | `lvl_std` alone (reference) | 0.253 | 0.52 | `04` |
 | Random Forest, default | 0.211 ± 0.003 | 0.40 | `04` |
@@ -174,7 +178,7 @@ Student A's experiments are finished; Student B's (k-NN, Label Spreading, 100% l
 | :---: | :---: |
 | ![PR curve](report/figures/rf_01_pr_curve.png) | ![Pseudo-labels](report/figures/st_01_pseudo_labels_per_round.png) |
 
-**Why a vacation filter is needed** (Student B's behaviour analysis): honest households can drop for a while and recover, while a bypass drops and stays low.
+**Why a vacation filter is needed** (Hathout Abdeslam's behaviour analysis): honest households can drop for a while and recover, while a bypass drops and stays low.
 
 ![Behaviour profiles](report/figures/behaviour_01_examples_4_profiles.png)
 
@@ -201,7 +205,7 @@ streamlit run app/pages/1_Meter_Inspector.py
 
 ## 🖥️ The app
 
-### Meter inspector (Student A)
+### Meter inspector (Nefsi Abdelouahab)
 Pick one meter in the sidebar (search a `CONS_NO`, upload a CSV in the `data.csv` format, or click an example), then read the page from top to bottom:
 
 | Section | What it shows |
