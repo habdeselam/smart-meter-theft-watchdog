@@ -3,7 +3,9 @@ from __future__ import annotations
 import numpy as np
 import pandas as pd
 
-RISK_CUTOFFS: dict[str, float] | None = None
+# From notebooks/10_final_model.ipynb, on the validation set: Watchlist from the F1 threshold (17.7% thieves,
+# 2x the average), High from the 100th highest probability, the top-100 audit list (45.5% thieves).
+RISK_CUTOFFS: dict[str, float] | None = {"Watchlist": 0.559, "High": 0.795}
 MIN_MEASURED_SHARE = 0.5
 FEATURE_LABELS = {
     "lvl_mean": "Mean daily kWh",

@@ -1,9 +1,26 @@
 from __future__ import annotations
 
+from functools import lru_cache
+from pathlib import Path
+
+import joblib
 import pandas as pd
 
+from src.features import build_features
+from src.preprocessing import clean
 
-# Owner: whoever's model wins on Day 8 · due Day 8 · used by: both app pages.
+MODEL_PATH = Path(__file__).resolve().parents[1] / "models" / "random_forest.joblib"
+
+
+@lru_cache(maxsize=1)
+def load_model() -> dict:
+    """The saved model bundle: the model, its feature order, its F1 threshold and risk cut-offs."""
+    if not MODEL_PATH.exists():
+        raise FileNotFoundError(f"{MODEL_PATH} not found: run notebooks/10_final_model.ipynb once to train and save it.")
+    return joblib.load(MODEL_PATH)
+
+
+# Owner: Nefsi Abdelouahab (draft: kept only if the tuned Random Forest wins on Day 8) · used by: the app pages.
 def predict(df: pd.DataFrame) -> pd.Series:
     """Theft probability for each meter, using the winning model.
 
@@ -16,11 +33,16 @@ def predict(df: pd.DataFrame) -> pd.Series:
         `FLAG` is ignored even if present.
 
     Steps: clean() -> build_features() -> the saved model's predict_proba.
-    Save the scaler TOGETHER with the model (one scikit-learn Pipeline), so
-    new meters get exactly the same scaling as the training data. kNN and
-    Label Spreading give wrong results without it.
+    The model is the tuned Random Forest of notebook 04, trained and saved by
+    notebooks/10_final_model.ipynb. A Random Forest needs no scaling, so
+    nothing else is saved with it. Meters that are all zeros after clean()
+    still get a probability, but no model can tell them apart: check
+    is_active() before trusting their score.
 
-    Both app pages call only this function, so it doesn't matter whose model
+    Every app page calls only this function, so it doesn't matter whose model
     won: the pages never change.
     """
-    raise NotImplementedError("Day 8 winner: write predict()")
+    bundle = load_model()
+    features = build_features(clean(df))[bundle["features"]]
+    probability = bundle["model"].predict_proba(features)[:, 1]
+    return pd.Series(probability, index=features.index, name="theft_probability")

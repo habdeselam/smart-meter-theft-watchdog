@@ -70,7 +70,8 @@ smart-meter-theft-watchdog/
 │   ├── 06_features_comparison.ipynb       # feature sets, miss_gap_ratio  [Nefsi]
 │   ├── 07_anomaly_detection.ipynb         # Isolation Forest & LOF, no labels  [Kabouchi, planned]
 │   ├── 08_audit_impact.ipynb              # inspection budget, vacation false alarms  [Kabouchi, planned]
-│   └── 09_model_comparison.ipynb          # Day 8: one comparison table, applies the selection rule  [together]
+│   ├── 09_model_comparison.ipynb          # Day 8: one comparison table, applies the selection rule  [together]
+│   └── 10_final_model.ipynb               # Day 8: trains and saves the final tuned Random Forest, risk cut-offs  [Nefsi]
 ├── src/                     # Shared functions, owner in [brackets] as above
 │   ├── __init__.py          # Index of the shared functions and their due days
 │   ├── preprocessing.py     # clean(): date order, gap filling, negatives, spikes  [Nefsi]
@@ -79,7 +80,7 @@ smart-meter-theft-watchdog/
 │   ├── features_level.py    # features_level(): level & volatility features  [Nefsi]
 │   ├── features_consumption_drop.py  # features_consumption_drop(): drop, recovery & seasonality features  [Hathout]
 │   ├── features.py          # build_features(): joins both feature sets  [together]
-│   └── predict.py           # predict(): theft probability per meter  [Day 8 winner]
+│   └── predict.py           # predict(): clean() -> build_features() -> the saved model  [Nefsi, as the Day 8 winner]
 ├── .streamlit/
 │   └── config.toml          # App theme: colours, borders, radius (see "The app" below)
 ├── app/
@@ -88,6 +89,8 @@ smart-meter-theft-watchdog/
 │   ├── charts.py            # Plotly charts and the shared chart style  [Nefsi]
 │   └── pages/
 │       └── 1_Meter_Inspector.py  # Meter inspector page  [Nefsi]
+├── models/
+│   └── random_forest.joblib # the final model, its feature order, F1 threshold and risk cut-offs (notebook 10)
 ├── report/
 │   ├── figures/             # every figure saved by the notebooks
 │   └── results/             # one validation results CSV per model notebook
@@ -232,9 +235,19 @@ Pick one meter in the sidebar (search a `CONS_NO`, upload a CSV in the `data.csv
 The "Compared with all meters" section needs `data/processed/features.csv` and `split.csv` (run `notebooks/03_feature_table.ipynb` once). Without them it says so, and the rest of the page still works. The reference median ticks for labelled thieves and honest customers are left out until Day 8, so nothing on the page reads like a prediction.
 
 **Theft risk has three states, and none of them invents a number:**
-1. **Not connected:** `predict()` isn't written yet (Day 8).
+1. **Not connected:** `predict()` isn't available, or `models/random_forest.joblib` is missing (run `notebooks/10_final_model.ipynb` once).
 2. **Not scorable:** the meter is all zeros after `clean()`, so no model can score it.
-3. **Scored:** after Day 8, the probability from `predict()` and its Low / Watchlist / High level from `RISK_CUTOFFS` in `app/utils.py`.
+3. **Scored:** the probability from `predict()` (the tuned Random Forest) and its level from `RISK_CUTOFFS` in `app/utils.py`.
+
+**The risk levels**, chosen on the validation set in `notebooks/10_final_model.ipynb`:
+
+| Level | Theft probability | Validation meters | Of them, thieves |
+| :--- | :--- | ---: | ---: |
+| Low | below 0.559 | 80% | 6% (below the 9% average) |
+| Watchlist | from 0.559, the F1 threshold | 17% | 18% (2× the average) |
+| High | from 0.795, the 100 highest validation scores (the top-100 audit list) | 2.5% | 46% (5× the average) |
+
+Below the F1 threshold, no probability band holds more thieves than an average meter, so the Watchlist starts there. The 2,716 meters of the `labelled` part were used to train the model: their score is in-sample and looks more confident than it would on a new meter. The four example meters of the sidebar are not among them.
 
 The longest low-use run follows the same rule as `drop_longest_low_run` and `drop_recovery_index` in `src/features_consumption_drop.py` (checked on 500 meters: identical). If that rule changes, update `longest_low_run()` in `app/utils.py` too.
 

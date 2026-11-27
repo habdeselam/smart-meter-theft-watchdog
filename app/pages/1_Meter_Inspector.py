@@ -8,7 +8,7 @@ import pandas as pd
 import streamlit as st
 
 from app.charts import availability_chart, consumption_chart, monthly_chart, profile_chart
-from app.utils import (MIN_MEASURED_SHARE, cleaning_steps, feature_percentiles, longest_low_run, measured_days,
+from app.utils import (MIN_MEASURED_SHARE, RISK_CUTOFFS, cleaning_steps, feature_percentiles, longest_low_run, measured_days,
                        meter_quality, monthly_profile, observations, raw_readings, risk_level)
 from src.features import build_features
 from src.predict import predict
@@ -157,6 +157,10 @@ def risk_card(meter: pd.DataFrame, active: bool) -> None:
             st.badge("Not connected", icon=":material/hourglass_empty:", color="gray")
             st.caption("Risk scoring connects on Day 8, when the winning model's `predict()` is written. No score is shown until then.")
             return
+        except FileNotFoundError:
+            st.badge("Not connected", icon=":material/hourglass_empty:", color="gray")
+            st.caption("The saved model is missing: run `notebooks/10_final_model.ipynb` once to train and save it.")
+            return
         st.metric("Theft probability", f"{probability:.2f}")
         level = risk_level(probability)
         if level is None:
@@ -164,6 +168,8 @@ def risk_card(meter: pd.DataFrame, active: bool) -> None:
         else:
             icon, color = LEVELS[level]
             st.badge(level, icon=icon, color=color)
+            st.caption(f"Watchlist from {RISK_CUTOFFS['Watchlist']:.2f}, High from {RISK_CUTOFFS['High']:.2f}. On the validation set, "
+                       "6% of Low meters, 18% of Watchlist meters and 46% of High meters were thieves.")
 
 
 def activity_card(active: bool, quality: dict) -> None:
