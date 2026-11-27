@@ -46,9 +46,14 @@ smart-meter-theft-watchdog/
 │   ├── features_consumption_drop.py  # features_consumption_drop(): drop, recovery & seasonality features  [B]
 │   ├── features.py          # build_features(): joins both feature sets  [together]
 │   └── predict.py           # predict(): theft probability per meter  [Day 8 winner]
+├── .streamlit/
+│   └── config.toml          # App theme: colours, borders, radius (see "The app" below)
 ├── app/
-│   ├── app.py               # Streamlit web application
-│   └── utils.py             # Plotly time-series visualizer & audit ticket generator
+│   ├── app.py               # Streamlit home page  [B, Days 9–10]
+│   ├── utils.py             # Per-meter computations: gaps, quality summary, what clean() changed, low-use run, risk level  [A]
+│   ├── charts.py            # Plotly charts and the shared chart style  [A]
+│   └── pages/
+│       └── 1_Meter_Inspector.py  # Meter inspector page  [A]
 ├── report/                  # LaTeX / Markdown report source & before/after figures
 ├── presentation/            # Oral defense slides (PPTX)
 ├── ROADMAP.md               # Current plan: 2 students, 3 weeks
@@ -126,7 +131,45 @@ source .venv/bin/activate  # On Windows: .venv\Scripts\activate
 
 # 3. Install dependencies
 pip install -r requirements.txt
+
+# 4. Run the app (needs data/raw/data.csv, see Dataset below)
+streamlit run app/pages/1_Meter_Inspector.py
 ```
+
+---
+
+## 🖥️ The app
+
+### Meter inspector (Student A)
+Pick one meter in the sidebar (search a `CONS_NO`, upload a CSV in the `data.csv` format, or click an example), then read the page from top to bottom:
+
+| Section | What it shows |
+| :--- | :--- |
+| **Header** | The meter ID, its period, and the dataset label when the file has one (for checking only, the model never sees it) |
+| **Status row** | **Theft risk** (see below), **Activity** (`is_active()`), and **Measured days**: the share of days with a real reading |
+| **Consumption over time** | Daily kWh: measured days as a solid line, days filled by `clean()` as a dotted line over grey bands, the 30-day mean (measured days only), capped spikes (hover for the raw value) and the longest low-use run of 7 days or more, with its recovery |
+| **Data quality** | Missing readings, longest gap, first reading, negative readings, capped spikes and zero days, plus a table of what `clean()` changed, rule by rule |
+
+**Theft risk has three states, and none of them invents a number:**
+1. **Not connected:** `predict()` isn't written yet (Day 8).
+2. **Not scorable:** the meter is all zeros after `clean()`, so no model can score it.
+3. **Scored:** after Day 8, the probability from `predict()` and its Low / Watchlist / High level from `RISK_CUTOFFS` in `app/utils.py`.
+
+The longest low-use run follows the same rule as `drop_longest_low_run` and `drop_recovery_index` in `src/features_consumption_drop.py` (checked on 500 meters: identical). If that rule changes, update `longest_low_run()` in `app/utils.py` too.
+
+**Planned next (step 2):** monthly consumption by year, a data-availability heatmap, the meter's 13 features compared with all active meters, short factual observations, and a download of the cleaned readings.
+
+### Visual rules
+| Role | Colour | Use |
+| :--- | :--- | :--- |
+| Page / cards / sidebar | `#F5F7FA` / `#FFFFFF` / `#FFFFFF` | backgrounds |
+| Text / secondary text | `#1B2330` / `#5F6B7A` | text |
+| Accent, consumption | `#257DE0` | buttons, the consumption line |
+| Trend / filled values | `#0E3D7E` / `#84B9F3` | 30-day mean / values filled by `clean()` |
+| Attention | `#F47230` | capped spikes, low-use run, data-quality issues |
+| Risk Low / Watchlist / High | `#0AAC23` / `#FBB315` / `#DC3C3D` | **reserved for the risk level**, always with an icon and a label |
+
+The theme lives in `.streamlit/config.toml`, and the chart colours in `COLORS` in `app/charts.py`. A new page should reuse both, so the app keeps one look.
 
 ---
 

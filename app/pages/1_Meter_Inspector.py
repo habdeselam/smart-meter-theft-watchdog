@@ -7,11 +7,25 @@ sys.path.append(str(ROOT))
 import pandas as pd
 import streamlit as st
 
-from app.utils import consumption_chart, meter_quality, raw_readings, risk_level
+from app.charts import consumption_chart
+from app.utils import cleaning_steps, longest_low_run, meter_quality, raw_readings, risk_level
 from src.predict import predict
 from src.preprocessing import clean, is_active
 
 DATA_PATH = ROOT / "data" / "raw" / "data.csv"
+EXAMPLES = {
+    "Capped spikes": "0387DD8A07E07FDA6271170F86AD9151",
+    "Long low-use run": "369006719ADC2204345D5A156D19821D",
+    "Steady meter": "D45916596D0D56B472CA147689FBE005",
+    "No consumption": "01D6177B5D4FFE0CABA9EF17DAFC2B84",
+}
+LEVELS = {
+    "Low": (":material/check_circle:", "green"),
+    "Watchlist": (":material/warning:", "yellow"),
+    "High": (":material/error:", "red"),
+}
+MIN_LOW_RUN_DAYS = 7
+CARD_STYLE = "<style>[class*='st-key-card'] { background-color: #FFFFFF; }</style>"
 
 
 @st.cache_resource(show_spinner="Loading the 42,372 meters of data.csv...")
@@ -19,11 +33,37 @@ def load_dataset() -> pd.DataFrame:
     return pd.read_csv(DATA_PATH).set_index("CONS_NO")
 
 
+@st.cache_data(show_spinner=False)
+def analyse(meter: pd.DataFrame) -> dict[str, object]:
+    raw = raw_readings(meter).iloc[0]
+    cleaned_days = clean(meter)
+    cleaned = cleaned_days.iloc[0]
+    low_run = longest_low_run(cleaned)
+    return {
+        "raw": raw,
+        "cleaned": cleaned,
+        "active": bool(is_active(cleaned_days).iloc[0]),
+        "quality": meter_quality(raw, cleaned),
+        "steps": cleaning_steps(raw, cleaned),
+        "low run": low_run if low_run is not None and low_run["days"] >= MIN_LOW_RUN_DAYS else None,
+    }
+
+
+def card(name: str, height: str = "content"):
+    return st.container(border=True, key=f"card-{name}", height=height)
+
+
+def pick_example() -> None:
+    if st.session_state["example"]:
+        st.session_state["meter_id"] = EXAMPLES[st.session_state["example"]]
+
+
 def meter_from_dataset() -> pd.DataFrame | None:
     if not DATA_PATH.exists():
         st.error(f"`{DATA_PATH.relative_to(ROOT)}` not found. Download the data first (README, Dataset).")
         return None
-    meter_id = st.text_input("Meter ID (`CONS_NO`)", placeholder="e.g. 0387DD8A07E07FDA6271170F86AD9151").strip()
+    meter_id = st.text_input("Meter ID", key="meter_id", placeholder="32-character CONS_NO").strip()
+    st.pills("Examples", list(EXAMPLES), key="example", on_change=pick_example)
     if not meter_id:
         return None
     dataset = load_dataset()
@@ -34,7 +74,8 @@ def meter_from_dataset() -> pd.DataFrame | None:
 
 
 def meter_from_upload() -> pd.DataFrame | None:
-    uploaded = st.file_uploader("CSV in the data.csv format (`CONS_NO`, optional `FLAG`, one column per day)", type="csv")
+    uploaded = st.file_uploader("CSV in the data.csv format", type="csv",
+                                help="`CONS_NO`, optional `FLAG`, then one column per day named like 2014/1/1.")
     if uploaded is None:
         return None
     meters = pd.read_csv(uploaded)
@@ -42,57 +83,166 @@ def meter_from_upload() -> pd.DataFrame | None:
         st.error("The file has no `CONS_NO` column.")
         return None
     date_columns = meters.columns.drop(["CONS_NO", "FLAG"], errors="ignore")
-    if pd.to_datetime(date_columns, format="%Y/%m/%d", errors="coerce").isna().any():
+    if date_columns.empty or pd.to_datetime(date_columns, format="%Y/%m/%d", errors="coerce").isna().any():
         st.error('Every column other than `CONS_NO` and `FLAG` must be a date like "2014/1/1".')
         return None
     meter_id = st.selectbox("Meter", meters["CONS_NO"]) if len(meters) > 1 else meters["CONS_NO"].iloc[0]
-    return meters[meters["CONS_NO"].eq(meter_id)]
+    return meters[meters["CONS_NO"].eq(meter_id)].reset_index(drop=True)
 
 
-def show_risk(meter: pd.DataFrame) -> None:
-    try:
-        probability = float(predict(meter).iloc[0])
-    except NotImplementedError:
-        st.info("Risk level not available yet: `predict()` is written on Day 8 by the owner of the winning model.")
-        return
-    level = risk_level(probability)
-    st.metric("Theft probability", f"{probability:.2f}")
-    if level is None:
-        st.caption("Low / Watchlist / High cut-offs are set on Day 8 from the winning model's validation probabilities.")
-    else:
-        st.metric("Risk level", level)
+def sidebar() -> pd.DataFrame | None:
+    with st.sidebar:
+        st.markdown("### :material/bolt: Theft Watchdog")
+        st.caption("Meter inspector")
+        source = st.segmented_control("Meter source", ["Search", "Upload"], default="Search", required=True)
+        meter = meter_from_dataset() if source == "Search" else meter_from_upload()
+        st.divider()
+        st.caption("**About the data** · SGCC smart meters · one kWh reading per day, 2014-01-01 to 2016-10-31 · 42,372 meters")
+    return meter
 
 
-st.set_page_config(page_title="Meter inspector", layout="wide")
+def empty_state() -> None:
+    with card("welcome"):
+        st.markdown("#### Inspect one meter")
+        st.markdown(
+            "Search a meter ID or upload its readings in the sidebar, or start from an example. The page shows:\n"
+            "- :material/verified: **its status**: theft risk once the model is connected, and whether it consumes at all\n"
+            "- :material/show_chart: **its consumption over time**, with every value `clean()` filled clearly marked\n"
+            "- :material/rule: **its data quality**: gaps, negative readings, capped spikes, and what `clean()` changed"
+        )
+
+
+def meter_period(meter: pd.DataFrame) -> str:
+    dates = pd.to_datetime(meter.columns.drop(["CONS_NO", "FLAG"], errors="ignore"), format="%Y/%m/%d")
+    return f"{dates.min():%Y-%m-%d} → {dates.max():%Y-%m-%d}"
+
+
+def header(meter: pd.DataFrame, quality: dict) -> None:
+    with card("header"):
+        left, right = st.columns([3, 1], vertical_alignment="center")
+        left.caption("METER")
+        left.markdown(f"### `{meter['CONS_NO'].iloc[0]}`")
+        left.caption(f"{meter_period(meter)} · {quality['days']:,} calendar days")
+        if "FLAG" in meter.columns and pd.notna(meter["FLAG"].iloc[0]):
+            label = "theft" if meter["FLAG"].iloc[0] == 1 else "honest"
+            right.badge(f"Dataset label: {label}", icon=":material/label:", color="gray",
+                        help="The verified label stored in the file. Shown for checking only: the model never sees it.")
+
+
+def risk_card(meter: pd.DataFrame, active: bool) -> None:
+    with card("risk", height="stretch"):
+        st.markdown("**Theft risk**")
+        if not active:
+            st.badge("Not scorable", icon=":material/block:", color="gray")
+            st.caption("Every reading is 0 or missing after cleaning, so no model can tell this meter apart from other empty meters. Check it on site.")
+            return
+        try:
+            probability = float(predict(meter).iloc[0])
+        except NotImplementedError:
+            st.badge("Not connected", icon=":material/hourglass_empty:", color="gray")
+            st.caption("Risk scoring connects on Day 8, when the winning model's `predict()` is written. No score is shown until then.")
+            return
+        st.metric("Theft probability", f"{probability:.2f}")
+        level = risk_level(probability)
+        if level is None:
+            st.caption("The Low / Watchlist / High cut-offs are set on Day 8 from the winning model's validation probabilities.")
+        else:
+            icon, color = LEVELS[level]
+            st.badge(level, icon=icon, color=color)
+
+
+def activity_card(active: bool, quality: dict) -> None:
+    with card("activity", height="stretch"):
+        st.markdown("**Activity**")
+        if active:
+            st.badge("Consuming", icon=":material/bolt:", color="blue")
+            st.caption(f"{quality['days'] - quality['zero days']:,} days above 0 kWh after cleaning.")
+        else:
+            st.badge("No consumption", icon=":material/power_off:", color="gray")
+            st.caption("No reading above 0 kWh on any day.")
+
+
+def coverage_card(quality: dict) -> None:
+    with card("coverage", height="stretch"):
+        st.markdown("**Measured days**")
+        st.markdown(f"#### {quality['coverage']:.1%}")
+        st.progress(quality["coverage"])
+        st.caption(f"{quality['measured']:,} of {quality['days']:,} days have a real reading. The rest was filled by `clean()`.")
+
+
+def consumption_section(analysis: dict) -> None:
+    st.markdown("#### :material/show_chart: Consumption over time")
+    with card("consumption"):
+        st.plotly_chart(consumption_chart(analysis["raw"], analysis["cleaned"], analysis["low run"]), width="stretch", theme=None)
+        notes = ["Grey bands: no real reading, filled by `clean()` (dotted line).", "Hover a capped spike for its raw value."]
+        low_run = analysis["low run"]
+        if low_run is not None:
+            text = (f"Longest low-use run: **{low_run['days']} days** ({low_run['start']:%Y-%m-%d} → {low_run['end']:%Y-%m-%d}), "
+                    f"below 25% of the meter's baseline of {low_run['baseline']:,.1f} kWh")
+            if low_run["recovery"] is not None:
+                text += f"; the 60 days after it average **{low_run['recovery']:.0%}** of the 60 days before"
+            notes.insert(0, text + ".")
+        st.caption(" ".join(notes))
+
+
+def share(part: int, whole: int) -> str:
+    return "<1%" if 0 < part / whole < 0.01 else f"{part / whole:.0%}"
+
+
+def quality_tile(column, label: str, value: str, note: str, attention: bool) -> None:
+    icon = ":orange[:material/error:]" if attention else ":gray[:material/check_circle:]"
+    with column, card(f"tile-{label}"):
+        st.metric(f"{icon} {label}", value)
+        st.caption(note)
+
+
+def quality_section(analysis: dict) -> None:
+    quality = analysis["quality"]
+    days, longest, first = quality["days"], quality["longest gap"], quality["first reading"]
+    st.markdown("#### :material/rule: Data quality")
+    tiles = list(st.columns(3)) + list(st.columns(3))
+    quality_tile(tiles[0], "Missing readings", f"{quality['missing']:,}",
+                 f"{share(quality['missing'], days)} of the calendar", quality["missing"] > 0)
+    quality_tile(tiles[1], "Longest gap", (f"{longest[2]:,} days" if longest[2] > 1 else "1 day") if longest else "none",
+                 f"{longest[0]:%Y-%m-%d} → {longest[1]:%Y-%m-%d}" if longest else "Every day has a real reading", longest is not None)
+    quality_tile(tiles[2], "First reading", f"{first:%Y-%m-%d}" if first is not None else "none",
+                 f"{quality['late days']:,} days after the calendar starts" if first is not None else "The meter never sent a real reading",
+                 first is None or quality["late days"] > 0)
+    quality_tile(tiles[3], "Negative readings", f"{quality['negative']:,}", "Impossible values, treated as gaps", quality["negative"] > 0)
+    quality_tile(tiles[4], "Capped spikes", f"{quality['capped']:,}", "Readings above the meter's own cap", quality["capped"] > 0)
+    quality_tile(tiles[5], "Zero days", f"{quality['zero days']:,}",
+                 f"{share(quality['zero days'], days)} of the days after cleaning", quality["zero days"] > 0)
+
+    with card("steps"):
+        st.markdown("**What `clean()` changed**")
+        st.dataframe(
+            analysis["steps"], hide_index=True, width="stretch",
+            column_config={
+                "Days": st.column_config.NumberColumn(format="%d"),
+                "Share of days": st.column_config.ProgressColumn(format="percent", min_value=0, max_value=1),
+            },
+        )
+        st.caption("Each rule uses this meter's own readings only. Negative readings are also counted in the gap rows, "
+                   "because `clean()` turns them into gaps first.")
+
+
+st.set_page_config(page_title="Meter inspector", page_icon=":material/bolt:", layout="wide")
+st.html(CARD_STYLE)
 st.title("Meter inspector")
-st.caption("Search one meter or upload its readings: see its theft risk and its daily consumption, raw and after cleaning.")
+st.caption("One meter, end to end: its status, its consumption and the quality of its data.")
 
-source = st.radio("Meter source", ["Search data.csv", "Upload a CSV"], horizontal=True)
-meter = meter_from_dataset() if source == "Search data.csv" else meter_from_upload()
-
-if meter is not None:
-    meter_id = meter["CONS_NO"].iloc[0]
-    raw = raw_readings(meter).iloc[0]
-    cleaned_days = clean(meter)
-    cleaned = cleaned_days.iloc[0]
-    quality = meter_quality(raw, cleaned)
-
-    st.subheader(f"Meter `{meter_id}`")
-    if "FLAG" in meter.columns and pd.notna(meter["FLAG"].iloc[0]):
-        st.caption(f"Label in the file: {'theft' if meter['FLAG'].iloc[0] == 1 else 'honest'} (shown for checking only, never used by the model)")
-
-    if not is_active(cleaned_days).iloc[0]:
-        st.warning("No consumption recorded: every reading is 0 or missing after cleaning. This meter can't be scored, so it should be checked on site.")
-    else:
-        show_risk(meter)
-
-    first = quality["first reading"]
-    columns = st.columns(5)
-    columns[0].metric("Missing readings", f"{quality['missing']} / {quality['days']}")
-    columns[1].metric("Negative readings", quality["negative"])
-    columns[2].metric("Capped spikes", quality["capped"])
-    columns[3].metric("Zero days", quality["zero days"])
-    columns[4].metric("First reading", first.strftime("%Y-%m-%d") if first is not None else "none")
-
-    st.plotly_chart(consumption_chart(raw, cleaned), width="stretch")
-    st.caption("Grey: raw readings, gaps left empty. Blue: after clean() (gaps filled, negatives removed, spikes capped). Red x: capped spikes, hover for the raw value.")
+meter = sidebar()
+if meter is None:
+    empty_state()
+else:
+    analysis = analyse(meter)
+    header(meter, analysis["quality"])
+    status = st.columns([2, 1, 1])
+    with status[0]:
+        risk_card(meter, analysis["active"])
+    with status[1]:
+        activity_card(analysis["active"], analysis["quality"])
+    with status[2]:
+        coverage_card(analysis["quality"])
+    consumption_section(analysis)
+    quality_section(analysis)
