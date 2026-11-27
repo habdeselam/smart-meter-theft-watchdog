@@ -94,7 +94,7 @@ smart-meter-theft-watchdog/
 │   ├── figures/             # every figure of the notebooks and the report
 │   └── results/             # one validation results CSV per model notebook
 ├── docs/images/             # app screenshots used in this README
-├── presentation/            # Oral defense slides (PPTX)
+├── presentation/            # Oral defense slides (PPTX) and each member's defense notes (slides, demo script, Q&A)
 ├── ROADMAP.md               # Current plan: 3 students, 3 weeks
 ├── Project_Roadmap_Smart_Meter_Watchdog.pdf
 ├── Project_Summary_Smart_Meter_Watchdog.pdf
