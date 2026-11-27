@@ -89,7 +89,9 @@ smart-meter-theft-watchdog/
 │   └── pages/
 │       └── 1_Meter_Inspector.py  # Meter inspector page  [Nefsi]
 ├── report/
-│   ├── figures/             # every figure saved by the notebooks
+│   ├── report.md            # the project report (one file, a section per owner)
+│   ├── make_level_figures.py  # regenerates the level-feature figures of the report
+│   ├── figures/             # every figure of the notebooks and the report
 │   └── results/             # one validation results CSV per model notebook
 ├── docs/images/             # app screenshots used in this README
 ├── presentation/            # Oral defense slides (PPTX)
