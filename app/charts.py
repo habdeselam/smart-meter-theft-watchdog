@@ -15,7 +15,105 @@ COLORS = {
     "filled": "#84B9F3",
     "not measured": "#EEF1F5",
     "attention": "#F47230",
+    "track": "#E4E8EE",
 }
+YEAR_RAMP = ["#84B9F3", "#519CED", "#257DE0", "#1B64BE", "#0F4A96"]
+AVAILABILITY_SCALE = [[0.0, "#EEF1F5"], [0.001, "#CCE3FD"], [0.5, "#6AABF1"], [1.0, "#1757AC"]]
+MONTHS = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"]
+
+
+def _ordinal(value: float) -> str:
+    n = int(round(value))
+    suffix = "th" if 10 <= n % 100 <= 20 else {1: "st", 2: "nd", 3: "rd"}.get(n % 10, "th")
+    return f"{n}{suffix}"
+
+
+def _year_colors(years: list[int]) -> dict[int, str]:
+    if len(years) == 1:
+        return {years[0]: COLORS["consumption"]}
+    steps = [round(i * (len(YEAR_RAMP) - 1) / (len(years) - 1)) for i in range(len(years))]
+    return {year: YEAR_RAMP[step] for year, step in zip(years, steps)}
+
+
+# Owner: Student A · used by: the meter inspector page.
+def monthly_chart(monthly: pd.DataFrame, min_measured: float) -> go.Figure:
+    """Mean daily kWh per month, one line per year, light (oldest) to dark (newest).
+
+    Comparing a month with the same month of another year removes the summer
+    peak. Hollow markers: months with less than `min_measured` real readings,
+    so their value is mostly filled by clean().
+    """
+    figure = go.Figure()
+    colors = _year_colors(sorted(monthly["year"].unique()))
+    for year, rows in monthly.groupby("year"):
+        reliable = rows["measured"].ge(min_measured)
+        figure.add_trace(go.Scatter(
+            x=[MONTHS[m - 1] for m in rows["month"]], y=rows["kwh"], mode="lines+markers", name=str(year),
+            legendgroup=str(year), showlegend=False,
+            line={"color": colors[year], "width": 2},
+            marker={"size": 8, "color": [colors[year] if r else COLORS["surface"] for r in reliable],
+                    "line": {"color": colors[year], "width": 2}},
+            customdata=rows["measured"], hovertemplate="%{y:,.1f} kWh/day · %{customdata:.0%} measured",
+        ))
+        figure.add_trace(go.Scatter(
+            x=[None], y=[None], mode="lines+markers", name=str(year), legendgroup=str(year),
+            line={"color": colors[year], "width": 2}, marker={"size": 8, "color": colors[year]},
+        ))
+    apply_style(figure, height=360)
+    figure.update_xaxes(categoryorder="array", categoryarray=MONTHS)
+    figure.update_yaxes(title_text="Mean kWh per day")
+    return figure
+
+
+# Owner: Student A · used by: the meter inspector page.
+def availability_chart(monthly: pd.DataFrame) -> go.Figure:
+    """Share of each month's days with a real reading, years × months. Blank: outside the meter's calendar."""
+    grid = monthly.pivot(index="year", columns="month", values="measured").reindex(columns=range(1, 13))
+    figure = go.Figure(go.Heatmap(
+        z=grid.to_numpy(), x=MONTHS, y=[str(year) for year in grid.index],
+        colorscale=AVAILABILITY_SCALE, zmin=0, zmax=1, xgap=3, ygap=3,
+        colorbar={"title": {"text": "Measured", "side": "right"}, "tickformat": ".0%", "tickvals": [0, 0.5, 1],
+                  "thickness": 10, "outlinewidth": 0},
+        hovertemplate="%{x} %{y}: %{z:.0%} of days measured<extra></extra>",
+    ))
+    apply_style(figure, height=360)
+    figure.update_layout(hovermode="closest")
+    figure.update_yaxes(autorange="reversed", gridcolor=COLORS["surface"], type="category", rangemode="normal")
+    figure.update_xaxes(tickangle=0, tickfont={"size": 10})
+    return figure
+
+
+# Owner: Student A · used by: the meter inspector page.
+def profile_chart(percentiles: pd.DataFrame) -> go.Figure:
+    """One row per feature: a 0-100 track, the median of all meters (grey tick) and this meter (dot).
+
+    Dots at or beyond the 5th / 95th percentile turn orange and carry their
+    percentile as a label. Descriptive only, not a theft score.
+    """
+    rows = percentiles.iloc[::-1]
+    unusual = rows["percentile"].ge(95) | rows["percentile"].le(5)
+    figure = go.Figure()
+    for label in rows["label"]:
+        figure.add_trace(go.Scatter(x=[0, 100], y=[label, label], mode="lines", line={"color": COLORS["track"], "width": 6},
+                                    hoverinfo="skip", showlegend=False))
+    figure.add_trace(go.Scatter(
+        x=[50] * len(rows), y=rows["label"], mode="markers", name="Median of all meters",
+        marker={"symbol": "line-ns", "size": 14, "line": {"color": COLORS["text secondary"], "width": 2}}, hoverinfo="skip",
+    ))
+    figure.add_trace(go.Scatter(
+        x=rows["percentile"], y=rows["label"], mode="markers+text", name="This meter",
+        marker={"size": 12, "color": [COLORS["attention"] if u else COLORS["consumption"] for u in unusual],
+                "line": {"color": COLORS["surface"], "width": 2}},
+        text=[_ordinal(p) if u else "" for p, u in zip(rows["percentile"], unusual)],
+        textposition=["middle left" if p >= 50 else "middle right" for p in rows["percentile"]], textfont={"color": COLORS["text"]},
+        customdata=rows["value"], hovertemplate="%{y}<br>value %{customdata:,.2f} · percentile %{x:.0f}<extra></extra>",
+    ))
+    apply_style(figure, height=40 * len(rows) + 90)
+    figure.update_layout(hovermode="closest", margin={"l": 8, "r": 16, "t": 48, "b": 16})
+    figure.update_xaxes(range=[-4, 104], tickvals=[0, 25, 50, 75, 100], title_text="Percentile among active meters",
+                        showgrid=False)
+    figure.update_yaxes(showgrid=False, rangemode="normal")
+    return figure
 
 
 # Owner: Student A · used by: every chart of the app, so both pages look alike.
@@ -31,7 +129,7 @@ def apply_style(figure: go.Figure, height: int = 420) -> go.Figure:
         hoverlabel={"bgcolor": COLORS["surface"], "font": {"color": COLORS["text"]}},
         legend={"orientation": "h", "x": 0, "y": 1.02, "yanchor": "bottom", "font": {"color": COLORS["text"]}},
     )
-    figure.update_xaxes(showgrid=False, linecolor=COLORS["grid"], ticks="outside", tickcolor=COLORS["grid"])
+    figure.update_xaxes(showgrid=False, linecolor=COLORS["grid"], ticks="outside", tickcolor=COLORS["grid"], automargin=True, title_standoff=8)
     figure.update_yaxes(gridcolor=COLORS["grid"], zeroline=False, rangemode="tozero", automargin=True, title_standoff=12)
     return figure
 

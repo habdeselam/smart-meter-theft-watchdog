@@ -50,7 +50,7 @@ smart-meter-theft-watchdog/
 │   └── config.toml          # App theme: colours, borders, radius (see "The app" below)
 ├── app/
 │   ├── app.py               # Streamlit home page  [B, Days 9–10]
-│   ├── utils.py             # Per-meter computations: gaps, quality summary, what clean() changed, low-use run, risk level  [A]
+│   ├── utils.py             # Per-meter computations: gaps, quality, what clean() changed, low-use run, monthly profile, percentiles, observations, risk level  [A]
 │   ├── charts.py            # Plotly charts and the shared chart style  [A]
 │   └── pages/
 │       └── 1_Meter_Inspector.py  # Meter inspector page  [A]
@@ -147,8 +147,14 @@ Pick one meter in the sidebar (search a `CONS_NO`, upload a CSV in the `data.csv
 | :--- | :--- |
 | **Header** | The meter ID, its period, and the dataset label when the file has one (for checking only, the model never sees it) |
 | **Status row** | **Theft risk** (see below), **Activity** (`is_active()`), and **Measured days**: the share of days with a real reading |
-| **Consumption over time** | Daily kWh: measured days as a solid line, days filled by `clean()` as a dotted line over grey bands, the 30-day mean (measured days only), capped spikes (hover for the raw value) and the longest low-use run of 7 days or more, with its recovery |
+| **Consumption over time** | Daily kWh: measured days as a solid line, days filled by `clean()` as a dotted line over grey bands, the 30-day mean (measured days only), capped spikes (hover for the raw value) and the longest low-use run of 7 days or more |
+| **Month by month** | Mean daily kWh per month, one line per year (light = oldest), so a month is compared with the same month of another year and the summer peak cancels out. Hollow markers: months with less than 50% real readings. Next to it, a heatmap of the share of real readings per month |
 | **Data quality** | Missing readings, longest gap, first reading, negative readings, capped spikes and zero days, plus a table of what `clean()` changed, rule by rule |
+| **Compared with all meters** | The percentile of each of the 13 model features among the active meters of `features.csv` (50 = a typical meter), split into `lvl_` and `drop_` features. Orange beyond the 5th / 95th percentile. Descriptive only, not a theft score |
+| **Observations** | Short facts from fixed rules: late start, gaps of 30 days or more, the longest low-use run and its recovery, a year-over-year change of 20% or more (months at least 50% measured in both years), 10% or more zero days, capped spikes, features beyond the 5th / 95th percentile |
+| **Readings** | The daily raw and cleaned values with each day's status (measured, capped, missing or negative then filled), downloadable as CSV |
+
+The "Compared with all meters" section needs `data/processed/features.csv` and `split.csv` (run `notebooks/03_feature_table.ipynb` once). Without them it says so, and the rest of the page still works. The reference median ticks for labelled thieves and honest customers are left out until Day 8, so nothing on the page reads like a prediction.
 
 **Theft risk has three states, and none of them invents a number:**
 1. **Not connected:** `predict()` isn't written yet (Day 8).
@@ -157,8 +163,6 @@ Pick one meter in the sidebar (search a `CONS_NO`, upload a CSV in the `data.csv
 
 The longest low-use run follows the same rule as `drop_longest_low_run` and `drop_recovery_index` in `src/features_consumption_drop.py` (checked on 500 meters: identical). If that rule changes, update `longest_low_run()` in `app/utils.py` too.
 
-**Planned next (step 2):** monthly consumption by year, a data-availability heatmap, the meter's 13 features compared with all active meters, short factual observations, and a download of the cleaned readings.
-
 ### Visual rules
 | Role | Colour | Use |
 | :--- | :--- | :--- |
@@ -166,7 +170,9 @@ The longest low-use run follows the same rule as `drop_longest_low_run` and `dro
 | Text / secondary text | `#1B2330` / `#5F6B7A` | text |
 | Accent, consumption | `#257DE0` | buttons, the consumption line |
 | Trend / filled values | `#0E3D7E` / `#84B9F3` | 30-day mean / values filled by `clean()` |
-| Attention | `#F47230` | capped spikes, low-use run, data-quality issues |
+| Attention | `#F47230` | capped spikes, low-use run, data-quality issues, features beyond the 5th / 95th percentile |
+| Years, oldest → newest | `#84B9F3` → `#257DE0` → `#0F4A96` | month-by-month lines |
+| Share of real readings | `#EEF1F5` (none), then `#CCE3FD` → `#1757AC` | availability heatmap |
 | Risk Low / Watchlist / High | `#0AAC23` / `#FBB315` / `#DC3C3D` | **reserved for the risk level**, always with an icon and a label |
 
 The theme lives in `.streamlit/config.toml`, and the chart colours in `COLORS` in `app/charts.py`. A new page should reuse both, so the app keeps one look.

@@ -4,6 +4,22 @@ import numpy as np
 import pandas as pd
 
 RISK_CUTOFFS: dict[str, float] | None = None
+MIN_MEASURED_SHARE = 0.5
+FEATURE_LABELS = {
+    "lvl_mean": "Mean daily kWh",
+    "lvl_median": "Median daily kWh",
+    "lvl_std": "Spread of daily readings",
+    "lvl_iqr": "Spread of the middle 50% of days",
+    "lvl_cv": "Spread relative to the mean",
+    "lvl_vol_7d": "Short-term jitter (7 days)",
+    "lvl_vol_30d": "Long-term swings (30 days)",
+    "drop_longest_low_run": "Longest low-use run",
+    "drop_recovery_index": "Recovery after the longest low-use run",
+    "drop_low_day_ratio": "Share of low-use days",
+    "drop_zero_ratio": "Share of near-zero days",
+    "drop_summer_winter_ratio": "Summer / winter ratio",
+    "drop_regime_shift": "Change between the two halves",
+}
 
 
 # Owner: Student A · used by: the meter inspector page.
@@ -131,6 +147,99 @@ def longest_low_run(cleaned: pd.Series) -> dict[str, object] | None:
         if before > 0.5:
             recovery = float(np.clip(after / (before + 1e-4), 0.0, 5.0))
     return {"baseline": baseline, "start": start, "end": end, "days": length, "recovery": recovery}
+
+
+# Owner: Student A · used by: the month-by-month charts of the meter inspector.
+def monthly_profile(raw: pd.Series, cleaned: pd.Series) -> pd.DataFrame:
+    """One row per calendar month of one meter.
+
+    Output columns: `year`, `month`, `kwh` (mean daily kWh after clean()),
+    `measured` (share of the month's days with a real reading) and `days`.
+    """
+    frame = pd.DataFrame({"kwh": cleaned, "measured": measured_days(raw)})
+    profile = frame.groupby([frame.index.year, frame.index.month]).agg(
+        kwh=("kwh", "mean"), measured=("measured", "mean"), days=("kwh", "size"))
+    profile.index.names = ["year", "month"]
+    return profile.reset_index()
+
+
+# Owner: Student A · used by: the "compared with all meters" section of the meter inspector.
+def feature_percentiles(meter_features: pd.Series, reference: pd.DataFrame) -> pd.DataFrame:
+    """Where one meter's 13 features sit among the reference meters, from 0 to 100.
+
+    Input:
+        One row of build_features(), and the build_features() table of the
+        meters to compare with (the active meters of features.csv).
+
+    Output:
+        One row per feature: `feature`, `label`, `family` ("lvl" or "drop"),
+        `value` and `percentile`. Ties count half, so a value shared by many
+        meters (a zero ratio of 0, for example) sits in the middle of its tie.
+        Descriptive only: a high percentile is not a theft score.
+    """
+    rows = []
+    for feature, value in meter_features.items():
+        column = reference[feature]
+        percentile = 100 * (column.lt(value).mean() + 0.5 * column.eq(value).mean())
+        rows.append({
+            "feature": feature,
+            "label": FEATURE_LABELS.get(feature, feature),
+            "family": feature.split("_")[0],
+            "value": float(value),
+            "percentile": float(percentile),
+        })
+    return pd.DataFrame(rows)
+
+
+def _year_over_year(monthly: pd.DataFrame) -> list[str]:
+    reliable = monthly[monthly["measured"].ge(MIN_MEASURED_SHARE)].pivot(index="month", columns="year", values="kwh")
+    notes = []
+    for before, after in zip(reliable.columns[:-1], reliable.columns[1:]):
+        both = reliable[[before, after]].dropna()
+        if len(both) < 3 or both[before].mean() <= 0:
+            continue
+        change = both[after].mean() / both[before].mean() - 1
+        if abs(change) >= 0.2:
+            size = f"**{change + 1:.1f} times** as high" if change >= 1 else f"**{abs(change):.0%} {'lower' if change < 0 else 'higher'}**"
+            notes.append(f"Over the {len(both)} months well measured in both {before} and {after}, consumption is {size} in {after}.")
+    return notes
+
+
+# Owner: Student A · used by: the observations section of the meter inspector.
+def observations(raw: pd.Series, cleaned: pd.Series, quality: dict, low_run: dict | None,
+                 monthly: pd.DataFrame, percentiles: pd.DataFrame | None) -> list[str]:
+    """Short factual sentences about one meter, from fixed rules.
+
+    Each sentence states a measured fact (a date, a count, a ratio, a
+    percentile). None of them is a judgement or a theft score.
+    """
+    notes = []
+    if quality["first reading"] is not None and quality["late days"] > 0:
+        notes.append(f"Readings start on {quality['first reading']:%Y-%m-%d}, **{quality['late days']} days** after the calendar starts.")
+    longest = quality["longest gap"]
+    if longest is not None and longest[2] >= 30:
+        notes.append(f"No real reading for **{longest[2]} days** in a row ({longest[0]:%Y-%m-%d} → {longest[1]:%Y-%m-%d}): "
+                     "the chart shows `clean()`'s filled values there.")
+    if low_run is not None:
+        text = (f"Longest low-use run: **{low_run['days']} days** ({low_run['start']:%Y-%m-%d} → {low_run['end']:%Y-%m-%d}), "
+                f"below 25% of the meter's baseline of {low_run['baseline']:,.1f} kWh")
+        if low_run["recovery"] is not None:
+            text += f"; the 60 days after it average **{low_run['recovery']:.0%}** of the 60 days before"
+        notes.append(text + ".")
+    notes += _year_over_year(monthly)
+    if quality["zero days"] / quality["days"] >= 0.1:
+        notes.append(f"**{quality['zero days'] / quality['days']:.0%}** of the days are exactly 0 kWh after cleaning.")
+    if quality["capped"] > 0:
+        highest = raw[measured_days(raw) & cleaned.lt(raw)].max()
+        notes.append(f"**{quality['capped']}** readings were above the meter's own cap; the highest raw reading was {highest:,.0f} kWh.")
+    if percentiles is not None:
+        if low_run is not None:
+            percentiles = percentiles[~percentiles["feature"].isin(["drop_longest_low_run", "drop_recovery_index"])]
+        for _, row in percentiles[percentiles["percentile"].ge(95)].sort_values("percentile", ascending=False).head(2).iterrows():
+            notes.append(f"{row['label']}: higher than **{row['percentile']:.0f}%** of the active meters.")
+        for _, row in percentiles[percentiles["percentile"].le(5)].sort_values("percentile").head(2).iterrows():
+            notes.append(f"{row['label']}: lower than **{100 - row['percentile']:.0f}%** of the active meters.")
+    return notes
 
 
 # Owner: Student A · cut-offs set on Day 8 from the winning model's validation probabilities.

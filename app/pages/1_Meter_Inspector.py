@@ -7,12 +7,16 @@ sys.path.append(str(ROOT))
 import pandas as pd
 import streamlit as st
 
-from app.charts import consumption_chart
-from app.utils import cleaning_steps, longest_low_run, meter_quality, raw_readings, risk_level
+from app.charts import availability_chart, consumption_chart, monthly_chart, profile_chart
+from app.utils import (MIN_MEASURED_SHARE, cleaning_steps, feature_percentiles, longest_low_run, measured_days,
+                       meter_quality, monthly_profile, observations, raw_readings, risk_level)
+from src.features import build_features
 from src.predict import predict
 from src.preprocessing import clean, is_active
 
 DATA_PATH = ROOT / "data" / "raw" / "data.csv"
+FEATURES_PATH = ROOT / "data" / "processed" / "features.csv"
+SPLIT_PATH = ROOT / "data" / "processed" / "split.csv"
 EXAMPLES = {
     "Capped spikes": "0387DD8A07E07FDA6271170F86AD9151",
     "Long low-use run": "369006719ADC2204345D5A156D19821D",
@@ -33,7 +37,16 @@ def load_dataset() -> pd.DataFrame:
     return pd.read_csv(DATA_PATH).set_index("CONS_NO")
 
 
-@st.cache_data(show_spinner=False)
+@st.cache_resource(show_spinner="Loading the feature table of all meters...")
+def load_reference() -> pd.DataFrame | None:
+    if not (FEATURES_PATH.exists() and SPLIT_PATH.exists()):
+        return None
+    features = pd.read_csv(FEATURES_PATH, index_col="CONS_NO")
+    active = pd.read_csv(SPLIT_PATH, index_col="CONS_NO")["active"]
+    return features[active.reindex(features.index, fill_value=False)]
+
+
+@st.cache_data(show_spinner="Analysing the meter...")
 def analyse(meter: pd.DataFrame) -> dict[str, object]:
     raw = raw_readings(meter).iloc[0]
     cleaned_days = clean(meter)
@@ -46,6 +59,8 @@ def analyse(meter: pd.DataFrame) -> dict[str, object]:
         "quality": meter_quality(raw, cleaned),
         "steps": cleaning_steps(raw, cleaned),
         "low run": low_run if low_run is not None and low_run["days"] >= MIN_LOW_RUN_DAYS else None,
+        "monthly": monthly_profile(raw, cleaned),
+        "features": build_features(cleaned_days).iloc[0],
     }
 
 
@@ -175,14 +190,77 @@ def consumption_section(analysis: dict) -> None:
     with card("consumption"):
         st.plotly_chart(consumption_chart(analysis["raw"], analysis["cleaned"], analysis["low run"]), width="stretch", theme=None)
         notes = ["Grey bands: no real reading, filled by `clean()` (dotted line).", "Hover a capped spike for its raw value."]
-        low_run = analysis["low run"]
-        if low_run is not None:
-            text = (f"Longest low-use run: **{low_run['days']} days** ({low_run['start']:%Y-%m-%d} → {low_run['end']:%Y-%m-%d}), "
-                    f"below 25% of the meter's baseline of {low_run['baseline']:,.1f} kWh")
-            if low_run["recovery"] is not None:
-                text += f"; the 60 days after it average **{low_run['recovery']:.0%}** of the 60 days before"
-            notes.insert(0, text + ".")
+        if analysis["low run"] is not None:
+            notes.append("Orange band: the longest low-use run, detailed under Observations.")
         st.caption(" ".join(notes))
+
+
+def monthly_section(analysis: dict) -> None:
+    monthly = analysis["monthly"]
+    st.markdown("#### :material/calendar_month: Month by month")
+    left, right = st.columns(2)
+    with left, card("monthly", height="stretch"):
+        st.markdown("**Mean daily kWh, one line per year**")
+        if monthly["year"].nunique() < 2:
+            st.info("The readings cover a single year, so there is no other year to compare with.")
+        else:
+            st.plotly_chart(monthly_chart(monthly, MIN_MEASURED_SHARE), width="stretch", theme=None)
+            st.caption(f"Compare a month with the same month of another year: that removes the summer peak. "
+                       f"Hollow markers: months with less than {MIN_MEASURED_SHARE:.0%} real readings, mostly filled by `clean()`.")
+    with right, card("availability", height="stretch"):
+        st.markdown("**When the meter was reporting**")
+        st.plotly_chart(availability_chart(monthly), width="stretch", theme=None)
+        st.caption("Share of each month's days with a real reading. Grey: no real reading that month. Blank: outside the meter's calendar.")
+
+
+def profile_section(analysis: dict, percentiles: pd.DataFrame | None, reference: pd.DataFrame | None) -> None:
+    st.markdown("#### :material/compare_arrows: Compared with all meters")
+    with card("profile"):
+        if not analysis["active"]:
+            st.info("Not available: this meter has no consumption, so its features are all 0 and say nothing about it.")
+            return
+        if percentiles is None:
+            st.info("Not available: `data/processed/features.csv` and `split.csv` are missing. "
+                    "Run `notebooks/03_feature_table.ipynb` once to build them.")
+            return
+        left, right = st.columns(2)
+        with left:
+            st.markdown("**Level & volatility** · `lvl_` features")
+            st.plotly_chart(profile_chart(percentiles[percentiles["family"].eq("lvl")]), width="stretch", theme=None)
+        with right:
+            st.markdown("**Drop & recovery** · `drop_` features")
+            st.plotly_chart(profile_chart(percentiles[percentiles["family"].eq("drop")]), width="stretch", theme=None)
+        st.caption(f"Percentile of each of the 13 model features among the {len(reference):,} active meters of `features.csv` "
+                   "(50 = a typical meter). Orange: at or beyond the 5th or 95th percentile. Descriptive only: an unusual "
+                   "value is not a theft score. The risk comes from `predict()` after Day 8.")
+
+
+def observations_section(notes: list[str]) -> None:
+    st.markdown("#### :material/lightbulb: Observations")
+    with card("observations"):
+        if notes:
+            st.markdown("\n".join(f"- {note}" for note in notes))
+        else:
+            st.markdown("Nothing stands out: no long gap, low-use run, year-over-year change of 20% or more, "
+                        "capped spike or extreme feature.")
+        st.caption("Facts measured on this meter by fixed rules (dates, counts, ratios, percentiles). "
+                   "They describe the data; they don't judge the customer.")
+
+
+def readings_section(meter_id: str, analysis: dict) -> None:
+    raw, cleaned = analysis["raw"], analysis["cleaned"]
+    status = pd.Series("measured", index=raw.index)
+    status[measured_days(raw) & cleaned.lt(raw)] = "capped"
+    status[raw.isna()] = "missing, filled"
+    status[raw.lt(0)] = "negative, filled"
+    readings = pd.DataFrame({"date": raw.index.date, "raw_kwh": raw.to_numpy(), "cleaned_kwh": cleaned.to_numpy(),
+                             "status": status.to_numpy()})
+    with st.expander(":material/table_view: Readings, raw and cleaned"):
+        st.dataframe(readings, hide_index=True, width="stretch", height=320,
+                     column_config={"raw_kwh": st.column_config.NumberColumn("Raw kWh", format="%.2f"),
+                                    "cleaned_kwh": st.column_config.NumberColumn("Cleaned kWh", format="%.2f")})
+        st.download_button(":material/download: Download as CSV", readings.to_csv(index=False),
+                           file_name=f"{meter_id}_readings.csv", mime="text/csv")
 
 
 def share(part: int, whole: int) -> str:
@@ -244,5 +322,12 @@ else:
         activity_card(analysis["active"], analysis["quality"])
     with status[2]:
         coverage_card(analysis["quality"])
+    reference = load_reference()
+    percentiles = feature_percentiles(analysis["features"], reference) if reference is not None and analysis["active"] else None
     consumption_section(analysis)
+    monthly_section(analysis)
     quality_section(analysis)
+    profile_section(analysis, percentiles, reference)
+    observations_section(observations(analysis["raw"], analysis["cleaned"], analysis["quality"], analysis["low run"],
+                                      analysis["monthly"], percentiles))
+    readings_section(meter["CONS_NO"].iloc[0], analysis)
