@@ -69,7 +69,8 @@ smart-meter-theft-watchdog/
 │   ├── 05_self_training.ipynb             # Self-Training + pseudo-label analysis  [Nefsi]
 │   ├── 06_features_comparison.ipynb       # feature sets, miss_gap_ratio  [Nefsi]
 │   ├── 07_anomaly_detection.ipynb         # Isolation Forest & LOF, no labels  [Kabouchi, planned]
-│   └── 08_audit_impact.ipynb              # inspection budget, vacation false alarms  [Kabouchi, planned]
+│   ├── 08_audit_impact.ipynb              # inspection budget, vacation false alarms  [Kabouchi, planned]
+│   └── 09_model_comparison.ipynb          # Day 8: one comparison table, applies the selection rule  [together]
 ├── src/                     # Shared functions, owner in [brackets] as above
 │   ├── __init__.py          # Index of the shared functions and their due days
 │   ├── preprocessing.py     # clean(): date order, gap filling, negatives, spikes  [Nefsi]
@@ -142,7 +143,7 @@ Accuracy is never reported: calling every customer honest already scores 91.5%.
 
 **5. A simple reference.** Every table also scores one feature used alone as a ranking, `lvl_std` (PR-AUC 0.253 on `val`). A model is only useful if it beats it.
 
-**6. Where results go.** One CSV per notebook in `report/results/` (for example `student_a_random_forest_val.csv`; the file prefixes `student_a_` / `student_b_` / `student_c_` stand for Nefsi Abdelouahab / Hathout Abdeslam / Kabouchi Imad), with the columns `model`, `settings`, `pr_auc`, `pr_auc std`, `top100_hits`, `f1 at 0.5`, `roc_auc`, `f1 threshold`. The Day 8 comparison table is built from these files. `*.csv` is gitignored, so add them with `git add -f`.
+**6. Where results go.** One CSV per notebook in `report/results/` (for example `student_a_random_forest_val.csv`; the file prefixes `student_a_` / `student_b_` / `student_c_` stand for Nefsi Abdelouahab / Hathout Abdeslam / Kabouchi Imad), with the columns `model`, `settings`, `pr_auc`, `pr_auc std`, `top100_hits`, `f1 at 0.5`, `roc_auc`, `f1 threshold`. The Day 8 comparison table is built from these files by `notebooks/09_model_comparison.ipynb`. `*.csv` is gitignored, so add them with `git add -f`.
 
 ---
 
@@ -153,7 +154,16 @@ Accuracy is never reported: calling every customer honest already scores 91.5%.
 4. The **test set is used once**, on Day 8, only to report the final numbers of the chosen model.
 5. Every model is trained and scored on **active customers only** (`active == True` in `split.csv`, see below), so all scores are computed on the same population.
 
-The rule was written before any result existed, so neither of us can pick a rule that favours our own model.
+The rule was written before any result existed, so none of us can pick a rule that favours our own model.
+
+**`notebooks/09_model_comparison.ipynb` applies it.** It reads every `report/results/student_*_val.csv`, so rerun it each time a teammate pushes a file; nothing in it needs editing.
+- **What can win:** it separates the **candidates** from the **reference** (`lvl_std` alone) and the **experiments** (the features comparison, the 100%-labels upper bound), which can't win. It merges rows with identical scores (the same model reported in two files).
+- **Two readings of the rule:** the **strict** one (highest mean PR-AUC) and the one **with noise** (models within 2 std of the best are tied, and `top100_hits` then F1 decide). If they disagree, the team decides before the test run.
+- **Tie warning:** it flags any model whose PR-AUC looks good while its ROC-AUC is near 0.5 (tied scores).
+- **Outputs:** `report/results/model_comparison_val.csv` and `report/figures/day8_01_model_comparison.png`.
+- **The Day 8 checklist** is at the end of the notebook.
+
+*Provisional, with only Nefsi Abdelouahab's files in: the tuned Random Forest wins under both readings.*
 
 ---
 
