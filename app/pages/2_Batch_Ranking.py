@@ -2,8 +2,9 @@ import sys
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[2]
-if str(ROOT) not in sys.path:
-    sys.path.append(str(ROOT))
+if str(ROOT) in sys.path:
+    sys.path.remove(str(ROOT))
+sys.path.insert(0, str(ROOT))
 
 import numpy as np
 import pandas as pd
@@ -153,7 +154,7 @@ def render_header(batch_label: str, total_rows: int, result: dict[str, object]) 
         )
         if result["has_labels"]:
             right.badge(
-                "Dataset labels present: evaluation enabled",
+                "Labels present (check only)",
                 icon=":material/label:",
                 color="gray",
                 help="Stored `FLAG` labels are used only to compute audit hit rates after scoring; the model never sees them.",
