@@ -66,8 +66,11 @@ smart-meter-theft-watchdog/
 │   ├── 02_features_consumption_drop.ipynb # drop & recovery features  [Hathout]
 │   ├── 03_feature_table.ipynb             # builds features.csv + split.csv  [together]
 │   ├── 04_random_forest_baseline.ipynb    # Random Forest on 10% labels  [Nefsi]
+│   ├── 04b_knn_baseline.ipynb             # k-NN baseline + tie-inflation audit  [Hathout]
 │   ├── 05_self_training.ipynb             # Self-Training + pseudo-label analysis  [Nefsi]
+│   ├── 05b_label_spreading.ipynb          # Label Spreading k x alpha + transduction audit  [Hathout]
 │   ├── 06_features_comparison.ipynb       # feature sets, miss_gap_ratio  [Nefsi]
+│   ├── 06b_rf_100pct_upper_bound.ipynb    # 100%-labels Random Forest upper bound  [Hathout]
 │   ├── 07_anomaly_detection.ipynb         # Isolation Forest & LOF, no labels  [Kabouchi, planned]
 │   ├── 08_audit_impact.ipynb              # inspection budget, vacation false alarms  [Kabouchi, planned]
 │   └── 09_model_comparison.ipynb          # Day 8: one comparison table, applies the selection rule  [together]
@@ -167,12 +170,12 @@ The rule was written before any result existed, so none of us can pick a rule th
 - **Outputs:** `report/results/model_comparison_val.csv` and `report/figures/day8_01_model_comparison.png`.
 - **The Day 8 checklist** is at the end of the notebook.
 
-*Provisional, with only Nefsi Abdelouahab's files in: the tuned Random Forest wins under both readings.*
+*Provisional, with Nefsi Abdelouahab's and Hathout Abdeslam's files in (Kabouchi Imad pending): `k-NN, tuned` (`PowerTransformer, k=150, weights=distance`) wins under both readings (PR-AUC 0.268, `top100_hits` 0.58).*
 
 ---
 
 ## 📊 Results So Far (validation set)
-Nefsi Abdelouahab's experiments are finished; Hathout Abdeslam's (k-NN, Label Spreading, 100% labels run) and Kabouchi Imad's (anomaly detection) are in progress. The final comparison and the single test-set run happen together on Day 8.
+Nefsi Abdelouahab's and Hathout Abdeslam's experiments are finished; Kabouchi Imad's (anomaly detection) is in progress. The final comparison and the single test-set run happen together on Day 8.
 
 | Model (Nefsi Abdelouahab) | PR-AUC | top100_hits | Notebook |
 | :--- | :--- | ---: | :--- |
@@ -183,14 +186,29 @@ Nefsi Abdelouahab's experiments are finished; Hathout Abdeslam's (k-NN, Label Sp
 | Self-Training, honest pseudo-labels only | 0.249 ± 0.003 | 0.45 | `05` |
 | Random Forest, `lvl_` features only | 0.235 ± 0.003 | 0.43 | `06` |
 
+| Model (Hathout Abdeslam) | PR-AUC | top100_hits | Notebook |
+| :--- | :--- | ---: | :--- |
+| k-NN, default (`StandardScaler, k=5, uniform`) | 0.152 | 0.31 | `04b` |
+| k-NN, tuned (`StandardScaler, k=300, distance`) | 0.255 | 0.57 | `04b` |
+| **k-NN, tuned (`PowerTransformer, k=150, distance`)** | **0.268** | **0.58** | `04b` |
+| Label Spreading, best roadmap (`PowerTransformer, k=20, α=0.8`) | 0.194 | 0.34 | `05b` |
+| Label Spreading, extended `k` (`PowerTransformer, k=100, α=0.5`) | 0.234 | 0.43 | `05b` |
+| Random Forest, 100% labels (tuned, experiment) | 0.320 ± 0.003 | 0.56 | `06b` |
+
 **What we learned so far:**
-- With 10% of the labels, the tuned Random Forest only matches the best single feature.
+- With 10% of the labels, the tuned Random Forest only matches the best single feature, whereas scaling skewed features with `PowerTransformer` and smoothing over `k=150` distance-weighted neighbours lifts k-NN to **0.268 PR-AUC** (**58% Top-100 hits**).
 - Self-Training makes it worse: its pseudo-thieves are wrong 70–75% of the time, and the errors grow from round to round (confirmation bias).
+- Label Spreading also trails its supervised k-NN baseline (0.194 roadmap / 0.234 extended `k` vs 0.268): under 9% thief prevalence and overlapping 13D features, iterative diffusion dilutes minority scores toward the honest prior (74–78% false pseudo-thieves at `k=20`).
 - Both feature families are needed: removing the `drop_` features costs 0.018 PR-AUC.
+- With 100% of training labels (`2,493` thieves), Random Forest reaches **0.320 ± 0.003 PR-AUC**, quantifying the `+0.067` ceiling of label scarcity.
 
 | Precision-recall, tuned Random Forest | Self-Training pseudo-labels per round |
 | :---: | :---: |
 | ![PR curve](report/figures/rf_01_pr_curve.png) | ![Pseudo-labels](report/figures/st_01_pseudo_labels_per_round.png) |
+
+| k-NN tuning across scalers | 10% vs 100% labels learning curve |
+| :---: | :---: |
+| ![k-NN tuning](report/figures/knn_01_tuning_curve.png) | ![RF 100% learning curve](report/figures/rf100_01_learning_curve.png) |
 
 **Why a vacation filter is needed** (Hathout Abdeslam's behaviour analysis): honest households can drop for a while and recover, while a bypass drops and stays low.
 
@@ -249,6 +267,10 @@ The longest low-use run follows the same rule as `drop_longest_low_run` and `dro
 ### Home page & Batch ranking (Hathout Abdeslam)
 - **Home page (`app/app.py`):** Summarizes dataset scale, theft prevalence, engineered features, live `predict()` connection status, and the dynamic validation leaderboard from `report/results/student_*_val.csv`, with direct links to both tool pages.
 - **Batch ranking (`app/pages/2_Batch_Ranking.py`):** Scores a dataset batch (default: Validation set `val`, keeping `test` closed; or 500 / 2,000 / all meters) or an uploaded CSV via `predict()`, excluding all-zero meters (`Not scorable`). Once `predict()` is connected, it displays Top-100 / Top-K audit hit rates, probability distribution, audit efficiency lift curve, a filterable/sortable priority queue with CSV export, and quick links to inspect flagged meters in the Meter Inspector. Before Day 8, it shows `Not connected` with descriptive features only and invents no probabilities.
+
+| Home page & validation leaderboard | Batch ranking (`val` scope) |
+| :---: | :---: |
+| ![Home overview](docs/images/home_overview.png) | ![Batch ranking](docs/images/batch_ranking_overview.png) |
 
 ### Visual rules
 | Role | Colour | Use |
