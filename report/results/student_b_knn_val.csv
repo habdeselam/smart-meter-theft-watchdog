@@ -1,0 +1,4 @@
+model,settings,pr_auc,pr_auc std,top100_hits,f1 at 0.5,roc_auc,f1 threshold
+"k-NN, default","StandardScaler, k=5, weights=uniform",0.1521,0.0,0.31,0.0823,0.571,
+"k-NN, tuned (StandardScaler)","StandardScaler, k=300, weights=distance",0.2545,0.0,0.57,0.0,0.6768,
+"k-NN, tuned","PowerTransformer, k=150, weights=distance",0.2678,0.0,0.58,0.0,0.707,0.1447572976540616

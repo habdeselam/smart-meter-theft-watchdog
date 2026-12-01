@@ -1,0 +1,4 @@
+model,settings,pr_auc,pr_auc std,top100_hits,f1 at 0.5,roc_auc,f1 threshold
+"Random Forest, 100% labels (default)","min_samples_leaf=1, max_features=sqrt",0.30152,0.005722936309273413,0.5799999999999998,0.29832000000000003,0.73858,
+"Random Forest, 100% labels (Day 6 settings)","min_samples_leaf=50, max_features=sqrt",0.30266000000000004,0.001340895223348935,0.5879999999999999,0.28828,0.74508,
+"Random Forest, 100% labels (tuned)","min_samples_leaf=10, max_features=sqrt",0.32026,0.0030021658848238294,0.5639999999999998,0.31921999999999995,0.74942,0.5971003694562275

@@ -1,0 +1,6 @@
+model,settings,pr_auc,pr_auc std,top100_hits,f1 at 0.5,roc_auc,f1 threshold
+"Label Spreading, StandardScaler","StandardScaler, k=30, alpha=0.5",0.151,0.0,0.31,0.0055,0.6131,
+Label Spreading,"PowerTransformer, k=10, alpha=0.8",0.1778,0.0,0.32,0.0109,0.6584,
+Label Spreading,"PowerTransformer, k=20, alpha=0.8",0.1943,0.0,0.34,0.0055,0.6652,
+Label Spreading,"PowerTransformer, k=30, alpha=0.8",0.191,0.0,0.38,0.0,0.6641,
+"Label Spreading, extended k","PowerTransformer, k=100, alpha=0.5",0.2338,0.0,0.43,0.0,0.6753,0.1277207139660722
