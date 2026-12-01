@@ -8,6 +8,7 @@ import pandas as pd
 import streamlit as st
 
 from app.charts import availability_chart, consumption_chart, monthly_chart, profile_chart
+from app.ticket import build_inspection_ticket_pdf
 from app.utils import (MIN_MEASURED_SHARE, cleaning_steps, feature_percentiles, longest_low_run, measured_days,
                        meter_quality, monthly_profile, observations, raw_readings, risk_level)
 from src.features import build_features
@@ -144,19 +145,19 @@ def header(meter: pd.DataFrame, quality: dict) -> None:
                         help="The verified label stored in the file. Shown for checking only: the model never sees it.")
 
 
-def risk_card(meter: pd.DataFrame, active: bool) -> None:
+def risk_card(meter: pd.DataFrame, active: bool) -> float | None:
     with card("risk", height="stretch"):
         st.markdown("**Theft risk**")
         if not active:
             st.badge("Not scorable", icon=":material/block:", color="gray")
             st.caption("Every reading is 0 or missing after cleaning, so no model can tell this meter apart from other empty meters. Check it on site.")
-            return
+            return None
         try:
             probability = float(predict(meter).iloc[0])
         except NotImplementedError:
             st.badge("Not connected", icon=":material/hourglass_empty:", color="gray")
             st.caption("Risk scoring connects on Day 8, when the winning model's `predict()` is written. No score is shown until then.")
-            return
+            return None
         st.metric("Theft probability", f"{probability:.2f}")
         level = risk_level(probability)
         if level is None:
@@ -164,6 +165,7 @@ def risk_card(meter: pd.DataFrame, active: bool) -> None:
         else:
             icon, color = LEVELS[level]
             st.badge(level, icon=icon, color=color)
+        return probability
 
 
 def activity_card(active: bool, quality: dict) -> None:
@@ -317,7 +319,7 @@ else:
     header(meter, analysis["quality"])
     status = st.columns([2, 1, 1])
     with status[0]:
-        risk_card(meter, analysis["active"])
+        probability = risk_card(meter, analysis["active"])
     with status[1]:
         activity_card(analysis["active"], analysis["quality"])
     with status[2]:
@@ -328,6 +330,18 @@ else:
     monthly_section(analysis)
     quality_section(analysis)
     profile_section(analysis, percentiles, reference)
-    observations_section(observations(analysis["raw"], analysis["cleaned"], analysis["quality"], analysis["low run"],
-                                      analysis["monthly"], percentiles))
-    readings_section(meter["CONS_NO"].iloc[0], analysis)
+    notes = observations(analysis["raw"], analysis["cleaned"], analysis["quality"], analysis["low run"],
+                         analysis["monthly"], percentiles)
+    observations_section(notes)
+    meter_id_str = str(meter["CONS_NO"].iloc[0])
+    tier = risk_level(probability) if probability is not None else None
+    pdf_bytes = build_inspection_ticket_pdf(meter_id_str, probability, tier, analysis, notes)
+    st.download_button(
+        "Download inspection ticket (PDF)",
+        data=pdf_bytes,
+        file_name=f"inspection_ticket_{meter_id_str[:12]}.pdf",
+        mime="application/pdf",
+        icon=":material/picture_as_pdf:",
+        key="download-inspection-ticket",
+    )
+    readings_section(meter_id_str, analysis)
