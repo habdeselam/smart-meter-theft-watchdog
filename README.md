@@ -83,11 +83,13 @@ smart-meter-theft-watchdog/
 ├── .streamlit/
 │   └── config.toml          # App theme: colours, borders, radius (see "The app" below)
 ├── app/
-│   ├── app.py               # Streamlit home page  [Hathout, Days 9–10]
+│   ├── app.py               # Streamlit home page  [Hathout]
+│   ├── batch_utils.py       # Validation leaderboard, batch scoring, audit curves & charts  [Hathout]
 │   ├── utils.py             # Per-meter computations: gaps, quality, what clean() changed, low-use run, monthly profile, percentiles, observations, risk level  [Nefsi]
 │   ├── charts.py            # Plotly charts and the shared chart style  [Nefsi]
 │   └── pages/
-│       └── 1_Meter_Inspector.py  # Meter inspector page  [Nefsi]
+│       ├── 1_Meter_Inspector.py  # Meter inspector page  [Nefsi]
+│       └── 2_Batch_Ranking.py    # Batch ranking page  [Hathout]
 ├── report/
 │   ├── report.md            # the project report (one file, a section per owner)
 │   ├── make_level_figures.py  # regenerates the level-feature figures of the report
@@ -210,7 +212,7 @@ source .venv/bin/activate  # On Windows: .venv\Scripts\activate
 pip install -r requirements.txt
 
 # 4. Run the app (needs data/raw/data.csv, see Dataset below)
-streamlit run app/pages/1_Meter_Inspector.py
+streamlit run app/app.py
 ```
 
 ---
@@ -243,6 +245,10 @@ The longest low-use run follows the same rule as `drop_longest_low_run` and `dro
 | Month by month & data quality | Compared with all meters & observations |
 | :---: | :---: |
 | ![Month by month](docs/images/meter_inspector_month_and_quality.png) | ![Profile](docs/images/meter_inspector_profile_and_observations.png) |
+
+### Home page & Batch ranking (Hathout Abdeslam)
+- **Home page (`app/app.py`):** Summarizes dataset scale, theft prevalence, engineered features, live `predict()` connection status, and the dynamic validation leaderboard from `report/results/student_*_val.csv`, with direct links to both tool pages.
+- **Batch ranking (`app/pages/2_Batch_Ranking.py`):** Scores a dataset batch (default: Validation set `val`, keeping `test` closed; or 500 / 2,000 / all meters) or an uploaded CSV via `predict()`, excluding all-zero meters (`Not scorable`). Once `predict()` is connected, it displays Top-100 / Top-K audit hit rates, probability distribution, audit efficiency lift curve, a filterable/sortable priority queue with CSV export, and quick links to inspect flagged meters in the Meter Inspector. Before Day 8, it shows `Not connected` with descriptive features only and invents no probabilities.
 
 ### Visual rules
 | Role | Colour | Use |
