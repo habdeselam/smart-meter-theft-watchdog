@@ -1,0 +1,5 @@
+model,settings,pr_auc,pr_auc std,top100_hits,f1 at 0.5,roc_auc,f1 threshold
+"Isolation Forest, default","n_estimators=100, max_samples=auto, max_features=1.0",0.2245,0.0033,0.436,0.2605,0.6377,
+"Isolation Forest, tuned","n_estimators=200, max_samples=auto, max_features=1.0",0.2259,0.0012,0.434,0.2605,0.6398,0.508
+"Local Outlier Factor, default","StandardScaler, n_neighbors=20, novelty=True",0.13,0.0,0.2,0.0215,0.5947,
+"Local Outlier Factor, tuned","StandardScaler, n_neighbors=100, novelty=True",0.1427,0.0,0.25,0.0366,0.6136,0.14
