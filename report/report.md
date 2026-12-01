@@ -5,10 +5,9 @@
 **Supervisor:** Dr. N. DIF
 **Team:** Nefsi Abdelouahab · Hathout Abdeslam · Kabouchi Imad
 
-> **Draft status.** This file is the single source of the report: each section names its owner (from `ROADMAP.md`).
-> Sections marked ✅ are drafted, 📝 are to be written by their owner, and ⏳ wait for Day 8 (the final model
-> comparison and the single test-set run). Numbers come from the notebooks named in each section; figures are
-> in `report/figures/`. The final PDF is produced from this file at the end of Week 3.
+> **Final Report.** This file is the single source of the report (`ROADMAP.md`). Numbers come directly from
+> the executed notebooks named in each section (`01`–`09`), and figures live in `report/figures/` and
+> `docs/images/`. Exported to `report/Smart_Meter_Watchdog_Report.pdf`.
 
 ---
 
@@ -19,13 +18,13 @@
 4. Behaviour analysis · Hathout Abdeslam ✅
 5. Features · Nefsi Abdelouahab ✅ (level) · Hathout Abdeslam ✅ (drop & recovery)
 6. Evaluation protocol and model selection rule · together (draft by Nefsi Abdelouahab) ✅
-7. Theory · Nefsi Abdelouahab ✅ (Random Forest, Self-Training) · Hathout Abdeslam ✅ (k-NN, Label Spreading) · Kabouchi Imad 📝 (Isolation Forest, LOF)
-8. Results · Nefsi Abdelouahab ✅ · Hathout Abdeslam ✅ · Kabouchi Imad 📝
-9. Audit impact · Kabouchi Imad 📝
-10. Comparative study, best model and selection criteria · together ⏳
-11. Deployment: the web application · Nefsi Abdelouahab ✅ (meter inspector) · Hathout Abdeslam ✅ (batch ranking, home page)
-12. Conclusion and limitations · together 📝
-13. References
+7. Theory · Nefsi Abdelouahab ✅ (Random Forest, Self-Training) · Hathout Abdeslam ✅ (k-NN, Label Spreading) · Kabouchi Imad ✅ (Isolation Forest, LOF)
+8. Results · Nefsi Abdelouahab ✅ · Hathout Abdeslam ✅ · Kabouchi Imad ✅
+9. Audit impact · Kabouchi Imad ✅
+10. Comparative study, best model and selection criteria · together ✅
+11. Deployment: the web application · Nefsi Abdelouahab ✅ (meter inspector) · Hathout Abdeslam ✅ (batch ranking, home page) · Kabouchi Imad ✅ (model connection, PDF ticket)
+12. Conclusion and limitations · together ✅
+13. References ✅
 
 ---
 
@@ -381,11 +380,12 @@ $$F(t + 1) = \alpha\, S\, F(t) + (1 - \alpha)\, Y$$
 - **Inductive scoring and cluster assumption:** Validation meters are scored via `predict_proba()` from their `k` nearest transduced nodes in the graph. Label Spreading improves over supervised k-NN only when classes occupy well-separated dense clusters; when minority-class thieves overlap heavily with the 91% honest majority, graph diffusion risks diluting theft mass toward the background prior.
 
 ### 7.4 Unsupervised anomaly detection: Isolation Forest and Local Outlier Factor
-*Owner: Kabouchi Imad* 📝
+*Owner: Kabouchi Imad* ✅
 
-> To write: Isolation Forest [5] (anomalies are isolated in fewer random splits), Local Outlier Factor [6]
-> (local density compared with the neighbours), how an anomaly score becomes a theft ranking, and why a
-> label-free model is a useful reference.
+Unsupervised anomaly detection asks how effectively meter thieves can be prioritised using **zero theft labels**, treating illicit behaviour as structural deviation from normal residential usage across the 27,704 active training profiles (`labelled` + `unlabelled`). Even when surpassed by supervised models, a label-free model establishes a crucial reference baseline whenever verified field audits are absent or delayed.
+
+- **Isolation Forest [5]:** Builds an ensemble of random binary isolation trees (`iTree`) over feature subsamples of size $\psi$ (`max_samples`, default $256$). Each split selects a random feature and split point within its range. Points that lie far from dense residential clusters isolate near the root with short expected path length $E(h(x))$, which maps monotonically to a bounded anomaly score $s(x, \psi) = 2^{-E(h(x)) / c(\psi)} = -\text{score\_samples}(x) \in [0, 1]$, where $c(\psi)$ is the average path length of an unsuccessful BST search. Because splits act independently per axis, Isolation Forest is scale-invariant.
+- **Local Outlier Factor (LOF, `novelty=True`) [6]:** Compares the local reachability density ($\mathrm{lrd}_k$) of a query meter $x$ against the densities of its $k$ nearest training neighbours: $\mathrm{LOF}_k(x) = \frac{1}{k}\sum_{o \in N_k(x)} \mathrm{lrd}_k(o)/\mathrm{lrd}_k(x)$. Values near $1$ indicate uniform density, whereas values $\gg 1$ signal sparse regions. Because `-lof.score_samples(x)` equals $\mathrm{LOF}_k(x) \in [1, \infty)$, we convert it monotonically into $[0, 1)$ via $1 - 1 / \max(\mathrm{LOF}_k(x), 1)$ so `PR-AUC`, `ROC-AUC`, and `top100_hits` remain exact while thresholded `evaluate()` inputs stay bounded. Unlike Isolation Forest, LOF relies on Euclidean distances in $\mathbb{R}^{13}$ and is sensitive to feature scaling (`StandardScaler` vs `PowerTransformer`).
 
 ---
 
@@ -555,32 +555,99 @@ To measure the exact cost of hiding 90% of the labels, we trained `RandomForestC
 *Figures 8.8 & 8.9: validation PR-AUC as verified training labels increase from 10% to 100% (left) and precision–recall curves against the 100%-labels upper bound (right).*
 
 ### 8.3 Unsupervised anomaly detection
-*Owner: Kabouchi Imad* 📝 · *Results file: `report/results/student_c_anomaly_detection_val.csv`*
+*Owner: Kabouchi Imad* ✅ · *Notebook: `07_anomaly_detection.ipynb` · Results: `report/results/student_c_anomaly_detection_val.csv`*
 
-> To write: Isolation Forest (default and tuned) and Local Outlier Factor, trained without labels, compared with
-> the labelled models: how far can we get with no labels?
+Both unsupervised detectors were trained on the 27,704 active meters in `labelled + unlabelled` **without accessing a single label**, then scored on the 3,995 active validation meters (`361` thieves, `0.0904` random baseline):
+
+| Model | Settings | Val PR-AUC | Top-100 hits | F1 @ 0.5 | Val ROC-AUC |
+| :--- | :--- | :---: | :---: | :---: | :---: |
+| **Isolation Forest, tuned** | `n_estimators=200`, `max_samples=auto`, `max_features=1.0` (5 seeds) | **0.2259 ± 0.0012** | **0.434** | **0.2605** | **0.6398** |
+| **Isolation Forest, default** | `n_estimators=100`, `max_samples=auto`, `max_features=1.0` (5 seeds) | 0.2245 ± 0.0033 | 0.436 | 0.2605 | 0.6377 |
+| **Local Outlier Factor, tuned** | `StandardScaler`, `n_neighbors=100`, `novelty=True` | 0.1427 | 0.250 | 0.0366 | 0.6136 |
+| **Local Outlier Factor, default** | `StandardScaler`, `n_neighbors=20`, `novelty=True` | 0.1300 | 0.200 | 0.0215 | 0.5947 |
+
+![Isolation Forest grid search and tree sensitivity](figures/anom_01_if_tuning.png)
+*Figure 8.10: Validation PR-AUC across the Isolation Forest (`max_samples × max_features`) grid (left) and `n_estimators` sensitivity with 5-seed error bars (right).*
+
+![Unsupervised anomaly detection comparison](figures/anom_02_comparison.png)
+*Figure 8.11: Unsupervised validation PR-AUC (left) and Top-100 inspector hit rate (right) against the 9.0% random baseline.*
+
+Key findings from the label-free track:
+- **Nearly 5× lift with zero labels:** Default Isolation Forest achieves `0.2245 ± 0.0033` PR-AUC and `43.6%` Top-100 hits (`4.8×` random). Doubling `n_estimators` to `200` trims cross-seed variance nearly threefold (`0.0033 → 0.0012`) and nudges PR-AUC to `0.2259` (`ROC-AUC 0.6398`, best val F1 `0.2685` at threshold `0.508`). Fitting default IF on just the 2,716 labelled meters without reading labels yields `0.2241 ± 0.0028`, showing tree subsampling ($\psi = 256$) saturates quickly.
+- **Why LOF trails Isolation Forest (`0.1427` vs `0.2259`):** Power-transforming features (`0.123–0.126` PR-AUC) compresses heavy-tailed kWh outliers into dense Gaussian regions where high-consuming suspects look locally normal, whereas `StandardScaler` with wider neighbourhoods (`k = 100`) reaches `0.1427`. Global tree isolation handles skewed 13D commercial/residential consumption extremes far better than local Euclidean density.
+- **Label gap vs supervised models:** Tuned Isolation Forest stays `0.042` PR-AUC below tuned supervised `k-NN` (`0.2678`), confirming that verified field labels provide decisive separation inside moderate-consumption regions where thieves resemble normal households.
 
 ---
 
 ## 9. Audit impact
-*Owner: Kabouchi Imad* 📝 · *Notebook: `08_audit_impact.ipynb`*
+*Owner: Kabouchi Imad* ✅ · *Notebook: `08_audit_impact.ipynb` · Results: `report/results/audit_impact_val.csv`*
 
-> To write: for a budget of 50 / 100 / 500 inspections, how many thieves each model finds compared with random
-> visits; and how many honest meters with a long, recovered low-use run (vacation-like) the winning model flags.
+To translate validation scores into operational utility-crew ROI, we compare four models spanning all three learning paradigms against random door-to-door checks across realistic field inspection budgets (`50`, `100`, and `500` visits out of `3,995` active `val` meters, `361` thieves):
+
+| Budget (% of fleet) | Model | Thieves found | Hit rate (%) | Lift vs random | Thieves recovered (%) |
+| :---: | :--- | :---: | :---: | :---: | :---: |
+| **Top 50** (1.3%) | Random inspection | 4.5 | 9.0% | 1.00× | 1.3% |
+| | `k-NN, tuned` (Winner) | 30 | 60.0% | 6.64× | 8.3% |
+| | `Isolation Forest, tuned` (0 labels) | **34** | **68.0%** | **7.53×** | **9.4%** |
+| | `Label Spreading, k=100` | 30 | 60.0% | 6.64× | 8.3% |
+| | `Random Forest, tuned` | 27 | 54.0% | 5.98× | 7.5% |
+| **Top 100** (2.5%) | Random inspection | 9.0 | 9.0% | 1.00× | 2.5% |
+| | **`k-NN, tuned` (Winner)** | **58** | **58.0%** | **6.42×** | **16.1%** |
+| | `Random Forest, tuned` | 44 | 44.0% | 4.87× | 12.2% |
+| | `Isolation Forest, tuned` (0 labels) | 44 | 44.0% | 4.87× | 12.2% |
+| | `Label Spreading, k=100` | 43 | 43.0% | 4.76× | 11.9% |
+| **Top 500** (12.5%) | Random inspection | 45.2 | 9.0% | 1.00× | 12.5% |
+| | **`k-NN, tuned` (Winner)** | **128** | **25.6%** | **2.83×** | **35.5%** |
+| | `Random Forest, tuned` | 121 | 24.2% | 2.68× | 33.5% |
+| | `Label Spreading, k=100` | 109 | 21.8% | 2.41× | 30.2% |
+| | `Isolation Forest, tuned` (0 labels) | 107 | 21.4% | 2.37× | 29.6% |
+
+![Inspection hit rate by field budget](figures/audit_01_budget_efficiency.png)
+*Figure 9.1: Audit hit rate and thieves recovered across inspection budgets of 50, 100, and 500 meters on the active validation split.*
+
+Visiting the **Top 100** meters ranked by `k-NN, tuned` (`2.5%` of active validation meters) catches **58 thieves vs 9 by chance** (`6.4×` lift, recovering `16.1%` of all thieves), outperforming every alternative model by 14–15 detections at the `100`-visit operating point. Notably, label-free Isolation Forest dominates the extreme tail (`34 / 50` thieves at budget `50`), reinforcing its value as a cold-start pre-filter before labels accrue.
+
+We also test our Section 4 holiday hazard on the **518 vacation-like honest meters** in active `val` (`drop_longest_low_run >= 14` days and recovery ratio `0.75 <= drop_recovery_index <= 1.25`, `14.3%` of all 3,634 honest meters):
+
+| Alert Rule | All honest false-alarm rate | Vacation-like honest false alarms | Strict recovery `[0.80, 1.20]` (`n=474`) |
+| :--- | :---: | :---: | :---: |
+| **`k-NN, tuned` High (`>= 0.1724`, Top-100 tier)** | **1.16%** (`42 / 3,634`) | **4.25%** (`22 / 518`) | **3.80%** |
+| **`k-NN, tuned` Watchlist (`>= 0.1448`, F1 tier)** | 4.38% (`159 / 3,634`) | 9.07% (`47 / 518`) | 8.86% |
+| `Isolation Forest, tuned` (`>= 0.508`) | 5.50% (`200 / 3,634`) | 12.55% (`65 / 518`) | 13.08% |
+| `Random Forest, tuned` (`class_weight="balanced"`, `>= 0.50`) | 29.28% (`1,064 / 3,634`) | 41.70% (`216 / 518`) | 40.51% |
+
+![False-alarm rate on all honest vs vacation-like honest meters](figures/audit_02_vacation_false_alarms.png)
+*Figure 9.2: False-alarm rates across all 3,634 honest validation meters versus the 518 vacation-like honest meters.*
+
+At the `High` dispatch cutoff (`>= 0.1724`), `k-NN, tuned` misflags only **4.25%** (`22 / 518`) of vacationing customers compared with `12.55%` for Isolation Forest and `41.70%` for class-balanced Random Forest (`>= 0.50`), because `drop_recovery_index` distinguishes recovered trips from permanent meter bypasses. Even so, vacation-like meters still remain ~2–3× more likely than average honest meters to enter the `Watchlist`, directly motivating the on-site holiday check in Section 11.
 
 ---
 
 ## 10. Comparative study, best model and selection criteria
-*Owner: together* ⏳ · *Notebook: `09_model_comparison.ipynb`*
+*Owner: together* ✅ · *Notebook: `09_model_comparison.ipynb` · Results: `report/results/model_comparison_val.csv`, `report/results/final_test_results.csv`*
 
-> To complete on Day 8, once every results file is in: the comparison table and
-> `figures/day8_01_model_comparison.png`, the rule applied in its two readings (strict, and with ties within
-> 2 std), the chosen model, and its **single test-set run** (PR-AUC, F1 at the validation threshold, ROC-AUC,
-> `top100_hits`).
->
-> *Provisional, with only Nefsi Abdelouahab's results:* the tuned Random Forest wins under both readings;
-> Self-Training with honest pseudo-labels only ties it within 2 std and loses the tie on `top100_hits`
-> (0.448 vs 0.454).
+All seven validation result files (`student_a_*`, `student_b_*`, `student_c_*`) were consolidated in `notebooks/09_model_comparison.ipynb` (`27` rows total: `1` single-feature reference, `7` ablation/upper-bound experiments, and `19` candidate rows collapsing to `17` unique candidate models after exact-score deduplication).
+
+![Final model comparison across all tracks on the validation set](figures/day8_01_model_comparison.png)
+*Figure 10.1: All 17 unique candidate models across the supervised, semi-supervised, and unsupervised tracks on the active validation split (`3,995` meters).*
+
+Applying the Section 6 selection rule gives an unambiguous verdict:
+- **Strict reading:** **`k-NN, tuned`** (`PowerTransformer, k=150, weights=distance`, Hathout Abdeslam) ranks #1 at **PR-AUC `0.2678`** (`top100_hits = 0.580`, `roc_auc = 0.7070`, `F1 = 0.3007` at val threshold `0.1448`).
+- **Noise (`2 std`) reading:** `k-NN, tuned` is deterministic (`std = 0.0`). Its gap to #2 (`k-NN, tuned (StandardScaler)`, `0.2545`, gap `0.0133 > 0.0`) and #3 (`Random Forest, tuned`, `0.2528 ± 0.0033`, gap `0.0150 > 2 std = 0.0065`) exceeds noise, so `k-NN, tuned` stands **alone** as the unique `tied with best = True` winner. No model triggers the tie-inflation flag (`check ties = False` throughout).
+
+The winning pipeline (`PowerTransformer() -> KNeighborsClassifier(n_neighbors=150, weights="distance")`) was fitted strictly on the `2,716` active `labelled` meters, exported to `models/winning_model.joblib` (with `.npz` cross-version training data), wired into `src/predict.py`, and evaluated **exactly once** end-to-end on the untouched active `test` split (`7,914` meters, `713` thieves, `9.01%` base rate) using the validation threshold `0.1448`:
+
+| Split | Active meters | Thieves (base rate) | Model & Settings | Decision threshold | PR-AUC | F1 @ val thr | ROC-AUC | Top-100 hits |
+| :--- | :---: | :---: | :--- | :---: | :---: | :---: | :---: | :---: |
+| **Validation** | 3,995 | 361 (9.04%) | `k-NN, tuned` (`PowerTransformer, k=150, distance`) | 0.1448 | **0.2678** | **0.3007** | **0.7070** | **0.5800** (`6.42×`) |
+| **Test (single run)** | **7,914** | **713 (9.01%)** | **`k-NN, tuned` (`src/predict.py` end-to-end)** | **0.1448** | **0.2267** | **0.2284** | **0.6958** | **0.5000** (`5.55×`) |
+
+Evaluating the frozen validation operational cut-offs (`RISK_CUTOFFS`: `High >= 0.1724`, `Watchlist ∈ [0.1448, 0.1724)`, `Normal < 0.1448`) on the `7,914` test meters confirms clean monotonic risk stratification out-of-sample:
+- **`High` (`>= 0.1724`):** `161` meters flagged, **`71` real thieves (`44.1%` theft rate, `4.9×` base rate)**.
+- **`Watchlist` (`[0.1448, 0.1724)`):** `317` meters flagged, **`65` real thieves (`20.5%` theft rate, `2.3×` base rate)**.
+- **`Normal` (`< 0.1448`):** `7,436` meters, `577` thieves (`7.8%` theft rate).
+
+Generalisation from validation to test holds cleanly (`ROC-AUC` shifts only `0.7070 → 0.6958` and `Top-100` reaches `50 / 100` thieves caught on a `2×` larger pool), with zero retraining or retuning after unsealing `test`.
 
 ---
 
@@ -590,7 +657,7 @@ same `predict()`: `clean()` → `build_features()` → the saved winning model, 
 model won.
 
 ### 11.1 Meter inspector
-*Owner: Nefsi Abdelouahab* ✅ · *Code: `app/pages/1_Meter_Inspector.py`, `app/utils.py`, `app/charts.py`*
+*Owner: Nefsi Abdelouahab* ✅ · *PDF Ticket: Kabouchi Imad* ✅ · *Code: `app/pages/1_Meter_Inspector.py`, `app/ticket.py`, `app/utils.py`, `app/charts.py`*
 
 The user searches a meter ID or uploads a CSV in the `data.csv` format. The page shows, from top to bottom:
 - **Status:** the theft probability and its risk level (Low / Watchlist / High, cut-offs chosen on validation),
@@ -603,29 +670,38 @@ The user searches a meter ID or uploads a CSV in the `data.csv` format. The page
   heatmap of the share of real readings per month.
 - **Data quality:** the problems of Section 3 for this meter, and what `clean()` changed, rule by rule.
 - **Compared with all meters:** the percentile of each of the 13 features among the active meters (descriptive,
-  not a score), and short factual observations.
+  not a score), short factual observations, and a one-click **Download inspection ticket (PDF)** button (`app/ticket.py`) that exports a single-page A4 field dispatch sheet with the risk badge, feature summary, daily sparkline, automated signal notes, and an on-site checklist.
 
 ![Meter inspector](../docs/images/meter_inspector_overview.png)
-*Figure 11.1: the meter inspector.*
+*Figure 11.1: the live connected Meter Inspector scoring meter `0387DD8A07E07FDA6271170F86AD9151`.*
 
 ### 11.2 Batch ranking and home page
-*Owner: Hathout Abdeslam* ✅ · *Code: `app/app.py`, `app/pages/2_Batch_Ranking.py`, `app/batch_utils.py`*
+*Owner: Hathout Abdeslam* ✅ · *Deployment: Kabouchi Imad* ✅ · *Code: `app/app.py`, `app/pages/2_Batch_Ranking.py`, `app/batch_utils.py`, `src/predict.py`*
 
 Both pages reuse `.streamlit/config.toml` and `COLORS` / `apply_style()` from `app/charts.py` so the entire multi-page application (`streamlit run app/app.py`) shares one visual language:
 
-- **Home page (`app/app.py`):** Summarizes dataset scale (`42,372` meters, `39,613` active, `2,759` all-zero excluded), theft prevalence (`8.53%`), the `13` engineered features, live `predict()` connection status, and a dynamic **validation leaderboard** loaded automatically from `report/results/student_*_val.csv`, alongside direct navigation cards to **Meter Inspector** and **Batch Ranking**.
+- **Home page (`app/app.py`):** Summarizes dataset scale (`42,372` meters, `39,613` active, `2,759` all-zero excluded), theft prevalence (`8.53%`), the `13` engineered features, live `predict()` connection status, and a dynamic **validation leaderboard** loaded automatically from `report/results/student_*_val.csv` (`17` candidate models), alongside direct navigation cards to **Meter Inspector** and **Batch Ranking**.
 - **Batch ranking (`app/pages/2_Batch_Ranking.py`):** Allows engineers to score a dataset batch (defaulting to the **Validation set** of `4,238` meters so `test` stays protected, or `500` / `2,000` / all `42,372` meters) or an uploaded CSV validated against the `data.csv` schema:
-  - **No fake scores:** Before Day 8 (while `predict()` raises `NotImplementedError`), the page displays a gray `Not connected` badge and a descriptive feature preview (`lvl_mean`, `lvl_std`, `drop_longest_low_run`, `drop_recovery_index`) without inventing probabilities. All-zero meters are always marked `Not scorable` and excluded from ranking.
-  - **Audit queue & metrics (once `predict()` is connected):** Ranks active meters descending by `theft_probability`, reports **Top-100** and **Budget-K** hit rates (with lift over random checks and `evaluate()` PR-AUC / ROC-AUC whenever `FLAG` labels are present), plots the probability distribution, audit lift curve, and risk-tier counts, supports filtering/CSV download, and lets the user copy a flagged `CONS_NO` straight into the **Meter Inspector**.
+  - **Live inference (`src/predict.py`) & honest fallbacks:** Calls the exported winning pipeline (`models/winning_model.joblib` with deterministic `.npz` refit across scikit-learn versions) and applies validation-calibrated cut-offs (`RISK_CUTOFFS`: `Watchlist >= 0.1448`, `High >= 0.1724`). If `predict()` raises `NotImplementedError`, the UI falls back to a gray `Not connected` badge without inventing probabilities; all-zero meters are always marked `Not scorable` and excluded from ranking.
+  - **Audit queue & metrics:** Ranks active meters descending by `theft_probability`, reports **Top-100** (`58.0%`) and **Budget-K** hit rates (with `6.4×` lift over random checks and live `0.2678` PR-AUC / `0.7070` ROC-AUC whenever `FLAG` labels are present), plots the probability distribution, audit lift curve, and risk-tier counts, supports filtering/CSV download, and lets the user copy a flagged `CONS_NO` straight into the **Meter Inspector**.
+
+![Batch ranking overview](../docs/images/batch_ranking_overview.png)
+*Figure 11.2: the live connected Batch Ranking audit queue scoring the active validation batch.*
 
 ---
 
 ## 12. Conclusion and limitations
-*Owner: together* 📝
+*Owner: together* ✅
 
-> To write after Day 8. Points already established: with 10% of the labels the best model only matches the
-> best single feature; Self-Training fails here because confident pseudo-thieves are mostly wrong; both feature
-> families are needed; results are on one dataset from one country and one period.
+1. **Both feature families and honest cleaning matter:** Preserving raw zero/gap structure in `clean()` and pairing `lvl_` level/volatility statistics with `drop_` recovery/seasonality descriptors is essential—removing `drop_` loses `0.018` PR-AUC (`~6 std`), while adding `miss_gap_ratio` yields no gain.
+2. **Smooth supervised k-NN beats trees and semi-supervised methods under 9% imbalance:** With only `250` labelled thieves (`10%`), `PowerTransformer + KNeighborsClassifier(k=150, weights="distance")` reaches **`0.2678` PR-AUC** on validation and **`0.2267` PR-AUC (`50.0%` Top-100 hits, `5.55×` random lift)** on the untouched test set (`High` tier `>= 0.1724` achieves a `44.1%` thief rate). Both Self-Training (`70–75%` false pseudo-thieves) and Label Spreading (`62–78%` false pseudo-thieves diluted by the `91%` honest prior) degrade performance because minority thieves overlap honest households in feature space.
+3. **Unsupervised detection provides a viable cold-start option:** With zero labels, tuned Isolation Forest achieves `0.2259` validation PR-AUC (`43.4%` Top-100 hits, and `68.0%` in the Top 50), proving immediate triage value before labelled audits accumulate.
+4. **Verified labels remain the primary bottleneck:** The `100%`-labels Random Forest upper bound reaches `0.3203` PR-AUC (`+0.067` over `10%` RF), showing that closing the remaining gap requires verified field inspection labels rather than algorithmic post-hoc propagation.
+
+### Key limitations
+- **Tabular aggregation vs. sequence shape:** Condensing `1,035` daily readings into 13 summary features discards fine temporal phase shifts and short periodic tampering bursts (compare CNN/sequence benchmarks on raw SGCC panels [1]).
+- **Single grid region & temporal drift:** SGCC covers one utility cohort (`2014–2016`), so absolute kWh thresholds (such as the `p75 >= 1.0` kWh/day vacation gate) require recalibration for Sonelgaz or other residential tariffs.
+- **Residual holiday false alarms & uncalibrated tree probabilities:** While `k-NN, tuned` keeps `High`-tier false alarms on vacation-like honest meters to `4.25%` (vs `41.70%` for class-balanced RF at `0.50`), `Watchlist` alerts (`9.07%`) still double the average honest rate, and all-zero `Not scorable` meters (`6.5%` of fleet) still require routine on-site check to distinguish vacancies from total meter disconnection.
 
 ---
 

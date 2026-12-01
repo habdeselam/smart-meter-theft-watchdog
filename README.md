@@ -71,9 +71,10 @@ smart-meter-theft-watchdog/
 │   ├── 05b_label_spreading.ipynb          # Label Spreading k x alpha + transduction audit  [Hathout]
 │   ├── 06_features_comparison.ipynb       # feature sets, miss_gap_ratio  [Nefsi]
 │   ├── 06b_rf_100pct_upper_bound.ipynb    # 100%-labels Random Forest upper bound  [Hathout]
-│   ├── 07_anomaly_detection.ipynb         # Isolation Forest & LOF, no labels  [Kabouchi, planned]
-│   ├── 08_audit_impact.ipynb              # inspection budget, vacation false alarms  [Kabouchi, planned]
-│   └── 09_model_comparison.ipynb          # Day 8: one comparison table, applies the selection rule  [together]
+│   ├── 07_anomaly_detection.ipynb         # Isolation Forest & LOF, no labels  [Kabouchi]
+│   ├── 08_audit_impact.ipynb              # inspection budget, vacation false alarms  [Kabouchi]
+│   └── 09_model_comparison.ipynb          # final 17-model comparison, selection rule & single test run  [together]
+├── models/                  # Exported winning model pipeline (.joblib + cross-version .npz + metadata)
 ├── src/                     # Shared functions, owner in [brackets] as above
 │   ├── __init__.py          # Index of the shared functions and their due days
 │   ├── preprocessing.py     # clean(): date order, gap filling, negatives, spikes  [Nefsi]
@@ -82,24 +83,26 @@ smart-meter-theft-watchdog/
 │   ├── features_level.py    # features_level(): level & volatility features  [Nefsi]
 │   ├── features_consumption_drop.py  # features_consumption_drop(): drop, recovery & seasonality features  [Hathout]
 │   ├── features.py          # build_features(): joins both feature sets  [together]
-│   └── predict.py           # predict(): theft probability per meter  [Day 8 winner]
+│   └── predict.py           # predict(): connected winning pipeline inference  [together]
 ├── .streamlit/
 │   └── config.toml          # App theme: colours, borders, radius (see "The app" below)
 ├── app/
 │   ├── app.py               # Streamlit home page  [Hathout]
 │   ├── batch_utils.py       # Validation leaderboard, batch scoring, audit curves & charts  [Hathout]
-│   ├── utils.py             # Per-meter computations: gaps, quality, what clean() changed, low-use run, monthly profile, percentiles, observations, risk level  [Nefsi]
+│   ├── ticket.py            # Single-page PDF field inspection ticket generator  [Kabouchi]
+│   ├── utils.py             # Per-meter computations & calibrated RISK_CUTOFFS  [Nefsi & Kabouchi]
 │   ├── charts.py            # Plotly charts and the shared chart style  [Nefsi]
 │   └── pages/
-│       ├── 1_Meter_Inspector.py  # Meter inspector page  [Nefsi]
+│       ├── 1_Meter_Inspector.py  # Meter inspector page + PDF ticket export  [Nefsi & Kabouchi]
 │       └── 2_Batch_Ranking.py    # Batch ranking page  [Hathout]
 ├── report/
-│   ├── report.md            # the project report (one file, a section per owner)
+│   ├── report.md            # Complete project report source
+│   ├── Smart_Meter_Watchdog_Report.pdf  # Final compiled report PDF
 │   ├── make_level_figures.py  # regenerates the level-feature figures of the report
 │   ├── figures/             # every figure of the notebooks and the report
-│   └── results/             # one validation results CSV per model notebook
-├── docs/images/             # app screenshots used in this README
-├── presentation/            # Oral defense slides (PPTX) and each member's defense notes (slides, demo script, Q&A)
+│   └── results/             # validation CSVs per notebook, audit_impact_val.csv, final_test_results.csv
+├── docs/images/             # Live connected app screenshots used in this README
+├── presentation/            # Oral defense slides (PPTX) and per-member defense scripts (Q&A, timing)
 ├── ROADMAP.md               # Current plan: 3 students, 3 weeks
 ├── Project_Roadmap_Smart_Meter_Watchdog.pdf
 ├── Project_Summary_Smart_Meter_Watchdog.pdf
@@ -170,12 +173,21 @@ The rule was written before any result existed, so none of us can pick a rule th
 - **Outputs:** `report/results/model_comparison_val.csv` and `report/figures/day8_01_model_comparison.png`.
 - **The Day 8 checklist** is at the end of the notebook.
 
-*Provisional, with Nefsi Abdelouahab's and Hathout Abdeslam's files in (Kabouchi Imad pending): `k-NN, tuned` (`PowerTransformer, k=150, weights=distance`) wins under both readings (PR-AUC 0.268, `top100_hits` 0.58).*
+*Final validation decision (`notebooks/09_model_comparison.ipynb` across all 17 candidate models from all 3 tracks): `k-NN, tuned` (`PowerTransformer, k=150, weights=distance`, Hathout Abdeslam) wins unanimously under both strict (`0.2678` PR-AUC, `0.580` `top100_hits`, `0.7070` ROC-AUC) and 2-std noise readings.*
 
 ---
 
-## 📊 Results So Far (validation set)
-Nefsi Abdelouahab's and Hathout Abdeslam's experiments are finished; Kabouchi Imad's (anomaly detection) is in progress. The final comparison and the single test-set run happen together on Day 8.
+## 📊 Final Results (Validation & Single Untouched Test Run)
+All three modeling tracks are complete (`17` unique candidate models evaluated on the `3,995` active `val` meters). The single untouched `test` evaluation was executed **once** on the `7,914` active `test` meters (`713` thieves, `9.01%` base rate) through `src/predict.py`.
+
+### Final Test-Set Evaluation (Single Run — Winning Model Only)
+
+| Split | Active meters | Thieves | Decision threshold | PR-AUC | Top-100 hits | ROC-AUC | F1 @ val thr | High tier (`>= 0.1724`) | Watchlist (`[0.1448, 0.1724)`) |
+| :--- | :---: | :---: | :---: | :---: | :---: | :---: | :---: | :---: | :---: |
+| Validation | 3,995 | 361 (9.04%) | `0.1448` | **0.2678** | **58.0%** (`6.4×`) | **0.7070** | **0.3007** | **58.0%** (58/100) | 22.5% (34/151) |
+| **Test (1 run)** | **7,914** | **713 (9.01%)** | **`0.1448`** | **0.2267** (`2.52×`) | **50.0%** (`5.55×`) | **0.6958** | **0.2284** | **44.1%** (71/161) | **20.5%** (65/317) |
+
+### Track-by-Track Validation Summary
 
 | Model (Nefsi Abdelouahab) | PR-AUC | top100_hits | Notebook |
 | :--- | :--- | ---: | :--- |
@@ -195,24 +207,30 @@ Nefsi Abdelouahab's and Hathout Abdeslam's experiments are finished; Kabouchi Im
 | Label Spreading, extended `k` (`PowerTransformer, k=100, α=0.5`) | 0.234 | 0.43 | `05b` |
 | Random Forest, 100% labels (tuned, experiment) | 0.320 ± 0.003 | 0.56 | `06b` |
 
-**What we learned so far:**
-- With 10% of the labels, the tuned Random Forest only matches the best single feature, whereas scaling skewed features with `PowerTransformer` and smoothing over `k=150` distance-weighted neighbours lifts k-NN to **0.268 PR-AUC** (**58% Top-100 hits**).
-- Self-Training makes it worse: its pseudo-thieves are wrong 70–75% of the time, and the errors grow from round to round (confirmation bias).
-- Label Spreading also trails its supervised k-NN baseline (0.194 roadmap / 0.234 extended `k` vs 0.268): under 9% thief prevalence and overlapping 13D features, iterative diffusion dilutes minority scores toward the honest prior (74–78% false pseudo-thieves at `k=20`).
-- Both feature families are needed: removing the `drop_` features costs 0.018 PR-AUC.
-- With 100% of training labels (`2,493` thieves), Random Forest reaches **0.320 ± 0.003 PR-AUC**, quantifying the `+0.067` ceiling of label scarcity.
+| Model / Audit Analysis (Kabouchi Imad) | PR-AUC | top100_hits / Impact | Notebook |
+| :--- | :--- | ---: | :--- |
+| Isolation Forest, default (`n_estimators=100, auto, 1.0`, 0 labels) | 0.225 ± 0.003 | 43.6% Top-100 | `07` |
+| **Isolation Forest, tuned (`n_estimators=200, auto, 1.0`, 0 labels)** | **0.226 ± 0.001** | **43.4% Top-100** (68% Top-50) | `07` |
+| Local Outlier Factor, default (`StandardScaler, k=20`) | 0.130 | 20.0% Top-100 | `07` |
+| Local Outlier Factor, tuned (`StandardScaler, k=100`) | 0.143 | 25.0% Top-100 | `07` |
+| **Audit impact (Budgets 50 / 100 / 500, `k-NN` vs random)** | — | **30 / 58 / 128 thieves** (vs 4.5 / 9 / 45) | `08` |
+| **Vacation-like honest false alarms (`n=518`, `k-NN High >= 0.1724`)** | — | **4.25%** (vs 41.70% RF balanced) | `08` |
 
-| Precision-recall, tuned Random Forest | Self-Training pseudo-labels per round |
+**Key findings:**
+- With 10% of the labels, the tuned Random Forest only matches `lvl_std` alone (`0.253`), whereas scaling skewed features with `PowerTransformer` and smoothing over `k=150` distance-weighted neighbours lifts `k-NN` to **0.268 PR-AUC** (**58% Top-100 hits** on `val`, **50% Top-100 hits** and **0.227 PR-AUC** on untouched `test`).
+- Self-Training makes it worse: its pseudo-thieves are wrong 70–75% of the time (confirmation bias).
+- Label Spreading also trails its supervised k-NN baseline (0.194 roadmap / 0.234 extended `k` vs 0.268): under 9% thief prevalence and overlapping 13D features, diffusion dilutes minority scores toward the honest prior (74–78% false pseudo-thieves at `k=20`).
+- **Label-free anomaly detection works for cold starts:** Tuned Isolation Forest hits **0.226 PR-AUC** (`43.4%` Top-100 hits; `34/50` in the Top 50) using zero theft labels, while LOF (`0.143`) struggles with global density in 13D.
+- **Audit ROI & vacation safety:** `k-NN, tuned` recovers `58` thieves per `100` inspections (`6.4×` random) while keeping false alarms on the `518` vacation-like honest meters to **4.25%** at `High` (`>= 0.1724`), vs **41.70%** for uncalibrated class-balanced RF.
+- Both feature families are needed: removing the `drop_` features costs `0.018` PR-AUC. With `100%` of training labels (`2,493` thieves), Random Forest reaches **0.320 ± 0.003 PR-AUC**, quantifying the `+0.067` ceiling of label scarcity.
+
+| Model comparison (all 17 candidates) | Audit budget efficiency (50 / 100 / 500) |
 | :---: | :---: |
-| ![PR curve](report/figures/rf_01_pr_curve.png) | ![Pseudo-labels](report/figures/st_01_pseudo_labels_per_round.png) |
+| ![All 17 candidates](report/figures/day8_01_model_comparison.png) | ![Audit budgets](report/figures/audit_01_budget_efficiency.png) |
 
-| k-NN tuning across scalers | 10% vs 100% labels learning curve |
+| k-NN tuning across scalers | Unsupervised IF vs LOF comparison |
 | :---: | :---: |
-| ![k-NN tuning](report/figures/knn_01_tuning_curve.png) | ![RF 100% learning curve](report/figures/rf100_01_learning_curve.png) |
-
-**Why a vacation filter is needed** (Hathout Abdeslam's behaviour analysis): honest households can drop for a while and recover, while a bypass drops and stays low.
-
-![Behaviour profiles](report/figures/behaviour_01_examples_4_profiles.png)
+| ![k-NN tuning](report/figures/knn_01_tuning_curve.png) | ![Anomaly detection comparison](report/figures/anom_02_comparison.png) |
 
 ---
 
@@ -248,29 +266,28 @@ Pick one meter in the sidebar (search a `CONS_NO`, upload a CSV in the `data.csv
 | **Month by month** | Mean daily kWh per month, one line per year (light = oldest), so a month is compared with the same month of another year and the summer peak cancels out. Hollow markers: months with less than 50% real readings. Next to it, a heatmap of the share of real readings per month |
 | **Data quality** | Missing readings, longest gap, first reading, negative readings, capped spikes and zero days, plus a table of what `clean()` changed, rule by rule |
 | **Compared with all meters** | The percentile of each of the 13 model features among the active meters of `features.csv` (50 = a typical meter), split into `lvl_` and `drop_` features. Orange beyond the 5th / 95th percentile. Descriptive only, not a theft score |
-| **Observations** | Short facts from fixed rules: late start, gaps of 30 days or more, the longest low-use run and its recovery, a year-over-year change of 20% or more (months at least 50% measured in both years), 10% or more zero days, capped spikes, features beyond the 5th / 95th percentile |
-| **Readings** | The daily raw and cleaned values with each day's status (measured, capped, missing or negative then filled), downloadable as CSV |
+| **Observations & PDF ticket** | Short factual rules (late start, gaps ≥ 30d, low run & recovery, YoY ≥ 20% change, zero days, spikes, extreme percentiles) plus one-click **Download inspection ticket (PDF)** (`app/ticket.py`) |
 
-The "Compared with all meters" section needs `data/processed/features.csv` and `split.csv` (run `notebooks/03_feature_table.ipynb` once). Without them it says so, and the rest of the page still works. The reference median ticks for labelled thieves and honest customers are left out until Day 8, so nothing on the page reads like a prediction.
+The "Compared with all meters" section uses `data/processed/features.csv` and `split.csv` (built by `notebooks/03_feature_table.ipynb`).
 
-**Theft risk has three states, and none of them invents a number:**
-1. **Not connected:** `predict()` isn't written yet (Day 8).
+**Theft risk has three live states (never inventing a number):**
+1. **Scored (live):** probability from `src/predict.py` and calibrated tier from `RISK_CUTOFFS` in `app/utils.py` (`Low < 0.1448`, `Watchlist [0.1448, 0.1724)`, `High >= 0.1724`).
 2. **Not scorable:** the meter is all zeros after `clean()`, so no model can score it.
-3. **Scored:** after Day 8, the probability from `predict()` and its Low / Watchlist / High level from `RISK_CUTOFFS` in `app/utils.py`.
+3. **Not connected (fallback):** only if `predict()` raises `NotImplementedError`.
 
 The longest low-use run follows the same rule as `drop_longest_low_run` and `drop_recovery_index` in `src/features_consumption_drop.py` (checked on 500 meters: identical). If that rule changes, update `longest_low_run()` in `app/utils.py` too.
 
-| Month by month & data quality | Compared with all meters & observations |
+| Live Meter Inspector | Live Batch Ranking (`val` scope) |
 | :---: | :---: |
-| ![Month by month](docs/images/meter_inspector_month_and_quality.png) | ![Profile](docs/images/meter_inspector_profile_and_observations.png) |
+| ![Meter Inspector](docs/images/meter_inspector_overview.png) | ![Batch ranking](docs/images/batch_ranking_overview.png) |
 
 ### Home page & Batch ranking (Hathout Abdeslam)
-- **Home page (`app/app.py`):** Summarizes dataset scale, theft prevalence, engineered features, live `predict()` connection status, and the dynamic validation leaderboard from `report/results/student_*_val.csv`, with direct links to both tool pages.
-- **Batch ranking (`app/pages/2_Batch_Ranking.py`):** Scores a dataset batch (default: Validation set `val`, keeping `test` closed; or 500 / 2,000 / all meters) or an uploaded CSV via `predict()`, excluding all-zero meters (`Not scorable`). Once `predict()` is connected, it displays Top-100 / Top-K audit hit rates, probability distribution, audit efficiency lift curve, a filterable/sortable priority queue with CSV export, and quick links to inspect flagged meters in the Meter Inspector. Before Day 8, it shows `Not connected` with descriptive features only and invents no probabilities.
+- **Home page (`app/app.py`):** Summarizes dataset scale, theft prevalence, engineered features, live `predict()` connection status, and the dynamic 17-model validation leaderboard from `report/results/student_*_val.csv`, with direct links to both tool pages.
+- **Batch ranking (`app/pages/2_Batch_Ranking.py`):** Scores a dataset batch (default: Validation set `val`, keeping `test` closed; or 500 / 2,000 / all meters) or an uploaded CSV via `src/predict.py`, excluding all-zero meters (`Not scorable`). Displays live **Top-100 (`58.0%`)** and **Budget-K** hit rates (`6.4×` lift), probability distribution, audit efficiency lift curve, a filterable/sortable priority queue with CSV export, and quick links to inspect flagged meters in the Meter Inspector.
 
-| Home page & validation leaderboard | Batch ranking (`val` scope) |
+| Home page & validation leaderboard | Month-by-month & data quality |
 | :---: | :---: |
-| ![Home overview](docs/images/home_overview.png) | ![Batch ranking](docs/images/batch_ranking_overview.png) |
+| ![Home overview](docs/images/home_overview.png) | ![Month by month](docs/images/meter_inspector_month_and_quality.png) |
 
 ### Visual rules
 | Role | Colour | Use |
