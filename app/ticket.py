@@ -83,7 +83,7 @@ def build_inspection_ticket_pdf(
     ax_meta.text(0.0, 0.90, "1. Meter Risk & Feature Summary", fontsize=11, fontweight="bold", color="#0E3D7E")
 
     left_lines = [
-        f"Active status:       {'Active (>=180 non-zero days)' if analysis.get('active', False) else 'Inactive (<180 non-zero days)'}",
+        f"Active status:       {'Active (>0 kWh after cleaning)' if analysis.get('active', False) else 'Inactive (all-zero after cleaning)'}",
         f"Theft probability:   {f'{probability:.4f} ({probability*100:.1f}%)' if probability is not None else 'Not scorable (inactive)'}",
         f"Measured / Calendar: {measured:,} / {n_days:,} days ({quality.get('coverage', 0.0)*100:.1f}%)",
         f"Missing / Zero days: {missing:,} ({missing_pct:.1f}%)  |  {zeros:,} ({zero_pct:.1f}%)",

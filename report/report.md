@@ -614,7 +614,7 @@ We also test our Section 4 holiday hazard on the **518 vacation-like honest mete
 | **`k-NN, tuned` High (`>= 0.1724`, Top-100 tier)** | **1.16%** (`42 / 3,634`) | **4.25%** (`22 / 518`) | **3.80%** |
 | **`k-NN, tuned` Watchlist (`>= 0.1448`, F1 tier)** | 4.38% (`159 / 3,634`) | 9.07% (`47 / 518`) | 8.86% |
 | `Isolation Forest, tuned` (`>= 0.508`) | 5.50% (`200 / 3,634`) | 12.55% (`65 / 518`) | 13.08% |
-| `Random Forest, tuned` (`class_weight="balanced"`, `>= 0.50`) | 29.28% (`1,064 / 3,634`) | 41.70% (`216 / 518`) | 40.51% |
+| `Random Forest, tuned` (`class_weight="balanced"`, `>= 0.50`) | 29.25% (`1,063 / 3,634`) | 41.70% (`216 / 518`) | 40.51% |
 
 ![False-alarm rate on all honest vs vacation-like honest meters](figures/audit_02_vacation_false_alarms.png)
 *Figure 9.2: False-alarm rates across all 3,634 honest validation meters versus the 518 vacation-like honest meters.*
