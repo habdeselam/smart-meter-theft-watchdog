@@ -3,7 +3,10 @@ from __future__ import annotations
 import numpy as np
 import pandas as pd
 
-RISK_CUTOFFS: dict[str, float] | None = None
+RISK_CUTOFFS: dict[str, float] | None = {
+    "High": 0.1724,       # Validation Top-100 cutoff (100 of 3,995 active val meters; 58.0% theft rate)
+    "Watchlist": 0.1448,  # Validation optimal F1 threshold
+}
 MIN_MEASURED_SHARE = 0.5
 FEATURE_LABELS = {
     "lvl_mean": "Mean daily kWh",

@@ -1,0 +1,33 @@
+{
+  "model_name": "k-NN, tuned",
+  "settings": "PowerTransformer, k=150, weights=distance",
+  "sklearn_version": "1.9.1",
+  "feature_columns": [
+    "lvl_mean",
+    "lvl_median",
+    "lvl_std",
+    "lvl_iqr",
+    "lvl_cv",
+    "lvl_vol_7d",
+    "lvl_vol_30d",
+    "drop_longest_low_run",
+    "drop_recovery_index",
+    "drop_low_day_ratio",
+    "drop_zero_ratio",
+    "drop_summer_winter_ratio",
+    "drop_regime_shift"
+  ],
+  "train_rows": 2716,
+  "train_thieves": 250,
+  "val_metrics": {
+    "pr_auc": 0.2678,
+    "f1": 0.3007,
+    "roc_auc": 0.707,
+    "top100_hits": 0.58
+  },
+  "risk_cutoffs": {
+    "High": 0.1724,
+    "Watchlist": 0.1448
+  },
+  "top100_exact_cutoff": 0.17249302997379432
+}
