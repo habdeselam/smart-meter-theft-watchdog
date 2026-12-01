@@ -1,0 +1,18 @@
+test_type,name,thief_median,honest_median,estimate,ci95_low,ci95_high,p_raw,p_holm,delta_top100
+feature_mann_whitney,lvl_std,4.8518,2.6322,0.3789,0.32,0.4345,1.3257066579109214e-32,1.7234186552841978e-31,
+feature_mann_whitney,lvl_vol_30d,3.6785,1.8928,0.3747,0.3152,0.4301,6.301541744124192e-32,7.561850092949031e-31,
+feature_mann_whitney,lvl_mean,8.5639,5.5884,0.2777,0.2157,0.3355,2.9473703789882106e-18,3.2421074168870315e-17,
+feature_mann_whitney,lvl_vol_7d,1.347,0.9015,0.25,0.1881,0.3129,4.326672872583388e-15,4.3266728725833876e-14,
+feature_mann_whitney,drop_low_day_ratio,0.0551,0.0106,0.2208,0.1603,0.2864,2.4152137205103394e-12,2.1736923484593055e-11,
+feature_mann_whitney,lvl_median,7.0403,4.955,0.218,0.1539,0.2822,7.696634955704953e-12,6.157307964563962e-11,
+feature_mann_whitney,lvl_iqr,3.54,2.025,0.209,0.1397,0.284,3.6181977591937706e-11,2.5327384314356394e-10,
+feature_mann_whitney,drop_longest_low_run,14.0,3.0,0.2003,0.1393,0.2635,1.9934004119463368e-10,1.196040247167802e-09,
+feature_mann_whitney,drop_regime_shift,0.3713,0.2411,0.165,0.1019,0.2277,2.2557752221878188e-07,1.1278876110939094e-06,
+feature_mann_whitney,lvl_cv,0.6041,0.4856,0.1121,0.05,0.1733,0.0004362575814948135,0.001745030325979254,
+feature_mann_whitney,drop_summer_winter_ratio,1.1423,1.1092,0.0343,-0.029,0.0949,0.28157504975911374,0.8447251492773412,
+feature_mann_whitney,drop_recovery_index,1.0,1.0,-0.0031,-0.0638,0.0624,0.9092884719307671,1.0,
+feature_mann_whitney,drop_zero_ratio,0.0058,0.0048,-0.0003,-0.0564,0.0602,0.9935051257579129,1.0,
+paired_bootstrap_delta_ap,"k-NN vs Random Forest, tuned (raw)",0.2461,0.46,0.0235,0.0015,0.0462,0.035,0.07,0.12
+paired_bootstrap_delta_ap,k-NN vs HistGradientBoosting (raw),0.228,0.42,0.0415,0.0097,0.0727,0.009,0.026999999999999996,0.16
+paired_bootstrap_delta_ap,k-NN vs Logistic Regression (raw),0.2704,0.48,-0.0008,-0.0245,0.0223,0.962,0.962,0.1
+paired_bootstrap_delta_ap,"k-NN vs Isolation Forest, tuned",0.2274,0.44,0.0421,0.015,0.0694,0.003,0.012,0.14

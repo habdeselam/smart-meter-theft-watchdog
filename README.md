@@ -73,7 +73,8 @@ smart-meter-theft-watchdog/
 │   ├── 06b_rf_100pct_upper_bound.ipynb    # 100%-labels Random Forest upper bound  [Hathout]
 │   ├── 07_anomaly_detection.ipynb         # Isolation Forest & LOF, no labels  [Kabouchi]
 │   ├── 08_audit_impact.ipynb              # inspection budget, vacation false alarms  [Kabouchi]
-│   └── 09_model_comparison.ipynb          # final 17-model comparison, selection rule & single test run  [together]
+│   ├── 09_model_comparison.ipynb          # final 17-model comparison, selection rule & single test run  [together]
+│   └── 10_calibrated_cv_shap_stats.ipynb  # 5-fold CV, calibration, SHAP attributions & statistical tests
 ├── models/                  # Exported winning model pipeline (.joblib + cross-version .npz + metadata)
 ├── src/                     # Shared functions, owner in [brackets] as above
 │   ├── __init__.py          # Index of the shared functions and their due days
@@ -231,6 +232,11 @@ All three modeling tracks are complete (`17` unique candidate models evaluated o
 | k-NN tuning across scalers | Unsupervised IF vs LOF comparison |
 | :---: | :---: |
 | ![k-NN tuning](report/figures/knn_01_tuning_curve.png) | ![Anomaly detection comparison](report/figures/anom_02_comparison.png) |
+
+**Post-Audit Diagnostics ([`10_calibrated_cv_shap_stats.ipynb`](notebooks/10_calibrated_cv_shap_stats.ipynb), strictly on `labelled + val`):**
+- **5-Fold Stratified CV & Calibration (`scikit-learn`):** CV AP (`0.230 ± 0.053` for `k-NN, tuned`) predicts untouched test performance (`0.227`) far better than static `val` (`0.270`); `PowerTransformer + LogisticRegression` leads 5-fold CV (`0.251 ± 0.051` AP) with best calibration (`Brier = 0.0752`, `ECE = 0.0078`). Sigmoid `CalibratedClassifierCV` cuts class-balanced RF's vacation false alarms (`p >= 0.20`) from `98.7%` down to `11.0%` (`McNemar p = 7.35e-40`).
+- **SHAP Audit (`shap`):** Exact additive explanations (`err <= 3.5e-6`) show global risk is driven by `lvl_vol_30d`, `lvl_std`, and `lvl_mean`, while `High`-tier vacation false positives stem from `drop_regime_shift` (`+0.0211` mean SHAP vs `+0.0112` in thieves) overpowering `drop_recovery_index` (`#13` rank).
+- **Statistical Tests (`statistical-analysis`):** Paired bootstrap (`B = 2,000`) confirms `k-NN, tuned` significantly beats `HistGradientBoosting` (`ΔAP = +0.042, p = .027`) and `Isolation Forest` (`ΔAP = +0.042, p = .012`), ties `Logistic Regression` (`ΔAP = -0.001, p = .962`), and leads Top-100 hits (`58%` vs `48%`).
 
 ---
 
