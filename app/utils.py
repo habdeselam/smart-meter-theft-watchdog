@@ -24,6 +24,41 @@ FEATURE_LABELS = {
     "drop_regime_shift": "Change between the two halves",
 }
 
+SIMULATION_PRESETS: dict[str, dict[str, float | int | str]] = {
+    "Sustained bypass": {
+        "description": "High residential/commercial load with a prolonged mid-series bypass drop that does not recover.",
+        "baseline_kwh": 24.0,
+        "summer_boost": 1.40,
+        "drop_days": 220,
+        "recovery_ratio": 0.15,
+        "noise_pct": 0.50,
+    },
+    "Vacationing household": {
+        "description": "Typical household that drops sharply for a two-week holiday, then returns to normal usage.",
+        "baseline_kwh": 7.0,
+        "summer_boost": 1.15,
+        "drop_days": 14,
+        "recovery_ratio": 1.00,
+        "noise_pct": 0.18,
+    },
+    "Erratic high-load tamperer": {
+        "description": "Heavy consumer with high day-to-day swings, a prolonged drop, and a sharp post-drop rebound.",
+        "baseline_kwh": 22.0,
+        "summer_boost": 1.70,
+        "drop_days": 90,
+        "recovery_ratio": 1.70,
+        "noise_pct": 0.55,
+    },
+    "Steady honest household": {
+        "description": "Consistent year-round residential profile with mild summer AC lift and no prolonged low-use streaks.",
+        "baseline_kwh": 6.0,
+        "summer_boost": 1.15,
+        "drop_days": 0,
+        "recovery_ratio": 1.00,
+        "noise_pct": 0.15,
+    },
+}
+
 
 # Owner: Student A · used by: the meter inspector page.
 def raw_readings(df: pd.DataFrame) -> pd.DataFrame:
@@ -255,3 +290,68 @@ def risk_level(probability: float) -> str | None:
     if probability >= RISK_CUTOFFS["Watchlist"]:
         return "Watchlist"
     return "Low"
+
+
+def build_synthetic_meter_df(
+    baseline_kwh: float,
+    summer_boost: float = 1.2,
+    drop_days: int = 0,
+    recovery_ratio: float = 1.0,
+    noise_pct: float = 0.2,
+    start_date: str = "2014-01-01",
+    n_days: int = 1035,
+    cons_no: str = "SYNTH_UNSEEN_METER_001",
+    seed: int = 42,
+) -> pd.DataFrame:
+    """Generate a synthetic 1-row meter DataFrame in exact data.csv schema for live testing."""
+    rng = np.random.default_rng(seed)
+    dates = pd.date_range(start_date, periods=n_days, freq="D")
+    day_of_year = dates.dayofyear.to_numpy()
+    # Smooth seasonal wave peaking in July/August (day ~205)
+    seasonal = 1.0 + (float(summer_boost) - 1.0) * 0.5 * (1.0 + np.cos(2 * np.pi * (day_of_year - 205) / 365.0))
+    daily = float(baseline_kwh) * seasonal * (1.0 + rng.normal(0.0, float(noise_pct), size=n_days))
+
+    if int(drop_days) > 0:
+        drop_len = min(int(drop_days), max(1, n_days - 200))
+        drop_start = min(max(120, n_days // 2 - drop_len // 2), n_days - drop_len - 80)
+        drop_end = drop_start + drop_len
+        daily[drop_start:drop_end] = float(baseline_kwh) * 0.10 * (1.0 + rng.normal(0.0, 0.15, size=drop_len))
+        daily[drop_end:] = daily[drop_end:] * float(recovery_ratio)
+
+    daily = np.clip(np.round(daily, 2), 0.0, None)
+    cols = [f"{d.year}/{d.month}/{d.day}" for d in dates]
+    row = pd.DataFrame([daily], columns=cols)
+    row.insert(0, "CONS_NO", cons_no)
+    return row
+
+
+def build_sample_upload_csv(
+    dataset: pd.DataFrame | None,
+    split_df: pd.DataFrame | None = None,
+    n: int = 5,
+) -> bytes:
+    """Build a wide-format sample CSV (without FLAG) for testing Batch Ranking and Meter Inspector uploads."""
+    if dataset is None or dataset.empty:
+        rows = [
+            build_synthetic_meter_df(
+                baseline_kwh=float(cfg["baseline_kwh"]),
+                summer_boost=float(cfg["summer_boost"]),
+                drop_days=int(cfg["drop_days"]),
+                recovery_ratio=float(cfg["recovery_ratio"]),
+                noise_pct=float(cfg["noise_pct"]),
+                cons_no=f"SAMPLE_{idx:03d}_{name.upper().replace(' ', '_')}",
+                seed=100 + idx,
+            )
+            for idx, (name, cfg) in enumerate(SIMULATION_PRESETS.items(), 1)
+        ]
+        return pd.concat(rows, ignore_index=True).to_csv(index=False).encode("utf-8")
+
+    pool = dataset
+    if split_df is not None and "split" in split_df.columns:
+        val_ids = split_df.index[split_df["split"].eq("val") & split_df.get("active", True)]
+        if len(val_ids) >= n:
+            pool = dataset.loc[dataset.index.intersection(val_ids)]
+
+    sample = pool.sample(n=min(n, len(pool)), random_state=42).reset_index()
+    sample = sample.drop(columns=["FLAG"], errors="ignore")
+    return sample.to_csv(index=False).encode("utf-8")

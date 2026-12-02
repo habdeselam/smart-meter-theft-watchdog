@@ -6,7 +6,7 @@ import numpy as np
 import pandas as pd
 import plotly.graph_objects as go
 
-from app.charts import COLORS, apply_style
+from app.charts import COLORS, apply_style, get_palette
 from app.utils import risk_level
 from src.evaluation import evaluate
 from src.predict import predict
@@ -24,11 +24,11 @@ OWNER_COLORS = {
     "Kabouchi Imad": COLORS["attention"],
 }
 TIER_COLORS = {
-    "High": "#DC3C3D",
-    "Watchlist": "#FBB315",
-    "Low": "#0AAC23",
+    "High": "#D92D20",
+    "Watchlist": "#D97706",
+    "Low": "#15803D",
     "Pending cut-offs": COLORS["consumption"],
-    "Not scorable": "#8B95A3",
+    "Not scorable": "#64748B",
 }
 CONTEXT_COLUMNS = ["lvl_mean", "lvl_std", "drop_longest_low_run", "drop_recovery_index"]
 
@@ -284,10 +284,17 @@ def leaderboard_chart(
     random_pr_auc: float = 0.0904,
 ) -> go.Figure:
     """Horizontal bar chart of top validation candidates colored by student owner."""
+    palette = get_palette()
     top = candidates.head(10).iloc[::-1]
     labels = [f"{r['model']} ({r['settings']})" for _, r in top.iterrows()]
-    colors = [OWNER_COLORS.get(str(r["owner"]), COLORS["consumption"]) for _, r in top.iterrows()]
+    owner_palette = {
+        "Nefsi Abdelouahab": palette["trend"],
+        "Hathout Abdeslam": palette["consumption"],
+        "Kabouchi Imad": palette["attention"],
+    }
+    colors = [owner_palette.get(str(r["owner"]), palette["consumption"]) for _, r in top.iterrows()]
     errors = [float(r["pr_auc std"]) if pd.notna(r["pr_auc std"]) else 0.0 for _, r in top.iterrows()]
+    max_x = max(float(top["pr_auc"].max()), float(ref_pr_auc), 0.28)
 
     fig = go.Figure(
         go.Bar(
@@ -295,25 +302,35 @@ def leaderboard_chart(
             y=labels,
             orientation="h",
             marker={"color": colors},
-            error_x={"type": "data", "array": errors, "visible": any(e > 0 for e in errors), "color": COLORS["text secondary"]},
+            error_x={"type": "data", "array": errors, "visible": any(e > 0 for e in errors), "color": palette["text secondary"]},
             customdata=np.stack([top["owner"], top["top100_hits"], top["roc_auc"]], axis=1),
             hovertemplate="%{y}<br>Owner: %{customdata[0]}<br>PR-AUC: %{x:.4f}<br>Top-100 hits: %{customdata[1]:.3f}<br>ROC-AUC: %{customdata[2]:.4f}<extra></extra>",
             showlegend=False,
         )
     )
-    fig.add_vline(
-        x=ref_pr_auc, line_dash="dash", line_color=COLORS["text secondary"], line_width=1.5,
-        annotation_text=f"lvl_std alone ({ref_pr_auc:.3f})", annotation_position="top right",
-        annotation_font={"color": COLORS["text secondary"], "size": 11},
+    fig.add_vline(x=ref_pr_auc, line_dash="dash", line_color=palette["text secondary"], line_width=1.5)
+    fig.add_vline(x=random_pr_auc, line_dash="dot", line_color=palette["track"], line_width=1.4)
+
+    apply_style(fig, height=max(340, 38 * len(top) + 108))
+    fig.update_layout(
+        hovermode="closest",
+        margin={"l": 12, "r": 24, "t": 62, "b": 16},
+        annotations=[
+            {
+                "x": random_pr_auc, "y": 1.01, "xref": "x", "yref": "paper",
+                "text": f"Random ({random_pr_auc:.3f})", "showarrow": False,
+                "font": {"color": palette["text secondary"], "size": 11},
+                "xanchor": "center", "yanchor": "bottom",
+            },
+            {
+                "x": ref_pr_auc, "y": 1.08, "xref": "x", "yref": "paper",
+                "text": f"lvl_std alone ({ref_pr_auc:.3f})", "showarrow": False,
+                "font": {"color": palette["text secondary"], "size": 11},
+                "xanchor": "center", "yanchor": "bottom",
+            },
+        ],
     )
-    fig.add_vline(
-        x=random_pr_auc, line_dash="dot", line_color="#8B95A3", line_width=1.2,
-        annotation_text=f"Random ({random_pr_auc:.3f})", annotation_position="bottom right",
-        annotation_font={"color": "#8B95A3", "size": 11},
-    )
-    apply_style(fig, height=max(320, 38 * len(top) + 90))
-    fig.update_layout(hovermode="closest", margin={"l": 12, "r": 24, "t": 36, "b": 16})
-    fig.update_xaxes(title_text="Validation PR-AUC", showgrid=True, gridcolor=COLORS["grid"])
+    fig.update_xaxes(title_text="Validation PR-AUC", range=[0, max_x * 1.12], showgrid=True, gridcolor=palette["grid"])
     fig.update_yaxes(showgrid=False, rangemode="normal")
     return fig
 
@@ -324,41 +341,70 @@ def probability_distribution_chart(
     risk_cutoffs: dict[str, float] | None = None,
 ) -> go.Figure:
     """Histogram of predicted theft probabilities across active meters in the batch."""
+    palette = get_palette()
+    probs = active_probs.dropna()
+    max_prob = float(probs.max()) if not probs.empty else 0.35
+    x_upper = min(1.0, max(0.32, max_prob * 1.15))
+
     fig = go.Figure(
         go.Histogram(
-            x=active_probs.dropna(),
+            x=probs,
             nbinsx=35,
-            marker={"color": COLORS["consumption"], "line": {"color": COLORS["surface"], "width": 0.6}},
+            marker={"color": palette["consumption"], "line": {"color": palette["surface"], "width": 0.6}},
             name="Active meters",
             hovertemplate="Probability %{x:.3f}: %{y} meters<extra></extra>",
         )
     )
-    if top_k_cutoff is not None:
-        fig.add_vline(
-            x=float(top_k_cutoff), line_dash="dash", line_color=COLORS["trend"], line_width=1.8,
-            annotation_text=f"Top-K cutoff ({top_k_cutoff:.3f})", annotation_position="top right",
-            annotation_font={"color": COLORS["trend"], "size": 11},
-        )
+
+    annotations = []
     if risk_cutoffs is not None:
-        fig.add_vline(
-            x=float(risk_cutoffs["Watchlist"]), line_dash="dot", line_color=TIER_COLORS["Watchlist"], line_width=1.6,
-            annotation_text="Watchlist", annotation_position="top left",
-            annotation_font={"color": COLORS["text"], "size": 11},
+        watch = float(risk_cutoffs["Watchlist"])
+        high = float(risk_cutoffs["High"])
+        fig.add_vline(x=watch, line_dash="dot", line_color=palette["watchlist"], line_width=1.6)
+        fig.add_vline(x=high, line_dash="dot", line_color=palette["high"], line_width=1.6)
+        annotations.append({
+            "x": watch, "y": 1.03, "xref": "x", "yref": "paper",
+            "text": f"Watchlist ({watch:.3f})", "showarrow": False,
+            "font": {"color": palette["text"], "size": 11},
+            "xanchor": "right", "yanchor": "bottom",
+        })
+        high_label = (
+            f"High / Top-K ({high:.3f})"
+            if top_k_cutoff is not None and abs(float(top_k_cutoff) - high) < 0.004
+            else f"High ({high:.3f})"
         )
-        fig.add_vline(
-            x=float(risk_cutoffs["High"]), line_dash="dot", line_color=TIER_COLORS["High"], line_width=1.6,
-            annotation_text="High", annotation_position="top right",
-            annotation_font={"color": TIER_COLORS["High"], "size": 11},
-        )
+        annotations.append({
+            "x": high, "y": 1.03, "xref": "x", "yref": "paper",
+            "text": high_label, "showarrow": False,
+            "font": {"color": palette["high"], "size": 11},
+            "xanchor": "left", "yanchor": "bottom",
+        })
+
+    if top_k_cutoff is not None:
+        fig.add_vline(x=float(top_k_cutoff), line_dash="dash", line_color=palette["trend"], line_width=1.8)
+        if risk_cutoffs is None or abs(float(top_k_cutoff) - float(risk_cutoffs["High"])) >= 0.004:
+            annotations.append({
+                "x": float(top_k_cutoff), "y": 0.90, "xref": "x", "yref": "paper",
+                "text": f"Top-K ({top_k_cutoff:.3f})", "showarrow": False,
+                "font": {"color": palette["trend"], "size": 11},
+                "xanchor": "left", "yanchor": "top",
+            })
+
     apply_style(fig, height=340)
-    fig.update_layout(hovermode="x", showlegend=False)
-    fig.update_xaxes(title_text="Predicted theft probability", range=[0, 1])
+    fig.update_layout(
+        hovermode="x",
+        showlegend=False,
+        margin={"l": 64, "r": 20, "t": 52, "b": 16},
+        annotations=annotations,
+    )
+    fig.update_xaxes(title_text="Predicted theft probability", range=[0, x_upper])
     fig.update_yaxes(title_text="Number of meters")
     return fig
 
 
 def audit_lift_chart(curve_df: pd.DataFrame, base_rate: float) -> go.Figure:
     """Hit rate across field-audit budgets K compared against random door-to-door checks."""
+    palette = get_palette()
     fig = go.Figure()
     fig.add_trace(
         go.Scatter(
@@ -366,16 +412,20 @@ def audit_lift_chart(curve_df: pd.DataFrame, base_rate: float) -> go.Figure:
             y=curve_df["hit_rate"],
             mode="lines+markers",
             name="Model ranking",
-            line={"color": COLORS["consumption"], "width": 2.4},
-            marker={"size": 8, "color": COLORS["consumption"]},
+            line={"color": palette["consumption"], "width": 2.4},
+            marker={"size": 8, "color": palette["consumption"]},
             customdata=np.stack([curve_df["thieves_found"], curve_df["lift"]], axis=1),
             hovertemplate="Budget K=%{x}<br>Hit rate: %{y:.1%}<br>Thieves found: %{customdata[0]:.0f}<br>Lift: %{customdata[1]:.2f}x<extra></extra>",
         )
     )
     fig.add_hline(
-        y=base_rate, line_dash="dash", line_color=COLORS["text secondary"], line_width=1.4,
-        annotation_text=f"Random checks ({base_rate:.1%})", annotation_position="top right",
-        annotation_font={"color": COLORS["text secondary"], "size": 11},
+        y=base_rate,
+        line_dash="dash",
+        line_color=palette["text secondary"],
+        line_width=1.4,
+        annotation_text=f"Random checks ({base_rate:.1%})",
+        annotation_position="top right",
+        annotation_font={"color": palette["text secondary"], "size": 11},
     )
     apply_style(fig, height=340)
     fig.update_xaxes(title_text="Inspection budget (top K meters)")
@@ -385,11 +435,20 @@ def audit_lift_chart(curve_df: pd.DataFrame, base_rate: float) -> go.Figure:
 
 def risk_tier_chart(ranked_df: pd.DataFrame) -> go.Figure:
     """Horizontal bar chart summarizing meter counts by risk tier."""
+    palette = get_palette()
+    tier_palette = {
+        "High": palette["high"],
+        "Watchlist": palette["watchlist"],
+        "Low": palette["low"],
+        "Pending cut-offs": palette["consumption"],
+        "Not scorable": palette["text secondary"],
+    }
     order = ["High", "Watchlist", "Low", "Pending cut-offs", "Not scorable"]
     counts = ranked_df["risk_level"].value_counts()
     tiers = [t for t in order if t in counts.index][::-1]
     vals = [int(counts[t]) for t in tiers]
-    colors = [TIER_COLORS.get(t, COLORS["consumption"]) for t in tiers]
+    colors = [tier_palette.get(t, palette["consumption"]) for t in tiers]
+    max_val = max(vals) if vals else 1
 
     fig = go.Figure(
         go.Bar(
@@ -399,12 +458,14 @@ def risk_tier_chart(ranked_df: pd.DataFrame) -> go.Figure:
             marker={"color": colors},
             text=[f"{v:,}" for v in vals],
             textposition="outside",
+            textfont={"color": palette["text"]},
+            cliponaxis=False,
             hovertemplate="%{y}: %{x:,} meters<extra></extra>",
             showlegend=False,
         )
     )
     apply_style(fig, height=340)
-    fig.update_layout(hovermode="closest")
-    fig.update_xaxes(title_text="Meters", showgrid=True, gridcolor=COLORS["grid"])
+    fig.update_layout(hovermode="closest", margin={"l": 64, "r": 48, "t": 32, "b": 16})
+    fig.update_xaxes(title_text="Meters", range=[0, max_val * 1.24], showgrid=True, gridcolor=palette["grid"])
     fig.update_yaxes(showgrid=False, rangemode="normal")
     return fig
