@@ -706,7 +706,7 @@ model won.
 
 ### 11.1 Meter inspector
 
-_Owner: Nefsi Abdelouahab_ ✅ · _PDF Ticket: Kebouchi Imad_ ✅ · _Code: `app/pages/1_Meter_Inspector.py`, `app/ticket.py`, `app/utils.py`, `app/charts.py`_
+_Owner: Nefsi Abdelouahab_ ✅ · _PDF Ticket: Kebouchi Imad_ ✅ · _Code: `app/app_pages/meter_inspector.py`, `app/ticket.py`, `app/utils.py`, `app/charts.py`_
 
 The user searches a meter ID or uploads a CSV in the `data.csv` format. The page shows, from top to bottom:
 
@@ -727,12 +727,12 @@ _Figure 11.1: the live connected Meter Inspector scoring meter `0387DD8A07E07FDA
 
 ### 11.2 Batch ranking and home page
 
-_Owner: Hathout Abdeslam_ ✅ · _Deployment: Kebouchi Imad_ ✅ · _Code: `app/app.py`, `app/pages/2_Batch_Ranking.py`, `app/batch_utils.py`, `src/predict.py`_
+_Owner: Hathout Abdeslam_ ✅ · _Deployment: Kebouchi Imad_ ✅ · _Code: `app/app.py`, `app/app_pages/batch_ranking.py`, `app/batch_utils.py`, `src/predict.py`_
 
 Both pages reuse `.streamlit/config.toml` and `COLORS` / `apply_style()` from `app/charts.py` so the entire multi-page application (`streamlit run app/app.py`) shares one visual language:
 
 - **Home page (`app/app.py`):** Summarizes dataset scale (`42,372` meters, `39,613` active, `2,759` all-zero excluded), theft prevalence (`8.53%`), the `13` engineered features, live `predict()` connection status, and a dynamic **validation leaderboard** loaded automatically from `report/results/student_*_val.csv` (`17` candidate models), alongside direct navigation cards to **Meter Inspector** and **Batch Ranking**.
-- **Batch ranking (`app/pages/2_Batch_Ranking.py`):** Allows engineers to score a dataset batch (defaulting to the **Validation set** of `4,238` meters so `test` stays protected, or `500` / `2,000` / all `42,372` meters) or an uploaded CSV validated against the `data.csv` schema:
+- **Batch ranking (`app/app_pages/batch_ranking.py`):** Allows engineers to score a dataset batch (defaulting to the **Validation set** of `4,238` meters so `test` stays protected, or `500` / `2,000` / all `42,372` meters) or an uploaded CSV validated against the `data.csv` schema:
   - **Live inference (`src/predict.py`) & honest fallbacks:** Calls the exported winning pipeline (`models/winning_model.joblib` with deterministic `.npz` refit across scikit-learn versions) and applies validation-calibrated cut-offs (`RISK_CUTOFFS`: `Watchlist >= 0.1448`, `High >= 0.1724`). If `predict()` raises `NotImplementedError`, the UI falls back to a gray `Not connected` badge without inventing probabilities; all-zero meters are always marked `Not scorable` and excluded from ranking.
   - **Audit queue & metrics:** Ranks active meters descending by `theft_probability`, reports **Top-100** (`58.0%`) and **Budget-K** hit rates (with `6.4×` lift over random checks and live `0.2678` PR-AUC / `0.7070` ROC-AUC whenever `FLAG` labels are present), plots the probability distribution, audit lift curve, and risk-tier counts, supports filtering/CSV download, and lets the user copy a flagged `CONS_NO` straight into the **Meter Inspector**.
 
