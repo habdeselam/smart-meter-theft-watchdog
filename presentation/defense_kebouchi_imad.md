@@ -1,4 +1,4 @@
-# Defense Notes — Kabouchi Imad
+# Defense Notes — Kebouchi Imad
 
 **Role:** Anomaly Detection (`07_anomaly_detection.ipynb`), Audit Impact & Vacation False Alarms (`08_audit_impact.ipynb`), Model Connection (`src/predict.py`, `models/`), and PDF Inspection Ticket (`app/ticket.py`)  
 **Slides Covered:** Slides 16–17 (individual track) + shared contributions on Slides 18–20 (~3 minutes total)
@@ -31,28 +31,31 @@
 ## 2. Slide-by-Slide Speaking Script
 
 ### Slide 16 — Unsupervised Anomaly Detection (`07_anomaly_detection.ipynb`) [~60s]
-> *"My track asks a practical cold-start question: what if a utility starts with zero confirmed theft labels? I trained Isolation Forest and Local Outlier Factor across all 27,704 active training meters without reading a single label. With tuned trees (`n_estimators=200`), Isolation Forest reaches `0.2259` PR-AUC and catches `43.4%` thieves in its top 100 alerts—nearly five times better than random visits. Meanwhile, Local Outlier Factor drops to `0.1427` PR-AUC because local Euclidean density struggles with heavy-tailed kWh outliers in 13 dimensions, especially after PowerTransformer compresses tail distances. Still, supervised `k-NN` beats label-free Isolation Forest by `+0.042` PR-AUC, proving that even 10% verified labels remain worth collecting."*
+
+> _"My track asks a practical cold-start question: what if a utility starts with zero confirmed theft labels? I trained Isolation Forest and Local Outlier Factor across all 27,704 active training meters without reading a single label. With tuned trees (`n_estimators=200`), Isolation Forest reaches `0.2259` PR-AUC and catches `43.4%` thieves in its top 100 alerts—nearly five times better than random visits. Meanwhile, Local Outlier Factor drops to `0.1427` PR-AUC because local Euclidean density struggles with heavy-tailed kWh outliers in 13 dimensions, especially after PowerTransformer compresses tail distances. Still, supervised `k-NN` beats label-free Isolation Forest by `+0.042` PR-AUC, proving that even 10% verified labels remain worth collecting."_
 
 ### Slide 17 — Audit Impact & Vacation False Alarms (`08_audit_impact.ipynb`) [~70s]
-> *"Next, we converted abstract PR-AUC into field-crew budgets. On the 3,995 active validation meters, inspecting just 100 meters (`2.5%` of the fleet) with our winning `k-NN` finds `58` real thieves versus `9` by random visits—over six times better—and inspecting 500 catches `128`, over a third of all thieves. Crucially, on the `518` vacation-like honest meters that drop for at least 14 days and recover normally, `k-NN` at our `High` cutoff keeps false alarms to `4.25%`, whereas an uncalibrated balanced Random Forest at `0.50` flags `41.7%` of holidaymakers."*
+
+> _"Next, we converted abstract PR-AUC into field-crew budgets. On the 3,995 active validation meters, inspecting just 100 meters (`2.5%` of the fleet) with our winning `k-NN` finds `58` real thieves versus `9` by random visits—over six times better—and inspecting 500 catches `128`, over a third of all thieves. Crucially, on the `518` vacation-like honest meters that drop for at least 14 days and recover normally, `k-NN` at our `High` cutoff keeps false alarms to `4.25%`, whereas an uncalibrated balanced Random Forest at `0.50` flags `41.7%` of holidaymakers."_
 
 ### Slides 18–20 — Final Winner, Untouched Test & PDF Dispatch [~50s joint handoff]
-> *"Merging all 17 models confirmed `k-NN, tuned` as the unanimous winner on validation (`0.2678` PR-AUC). We exported the pipeline into `src/predict.py`, froze the validation cut-offs (`0.1448` Watchlist, `0.1724` High), and evaluated the untouched `7,914`-meter test set once: `0.2267` PR-AUC, `50.0%` Top-100 hit rate (`5.55×` random), and `44.1%` actual thieves inside the `High` tier. Both Streamlit pages are live end-to-end, including printable one-page PDF field tickets from the Meter Inspector."*
+
+> _"Merging all 17 models confirmed `k-NN, tuned` as the unanimous winner on validation (`0.2678` PR-AUC). We exported the pipeline into `src/predict.py`, froze the validation cut-offs (`0.1448` Watchlist, `0.1724` High), and evaluated the untouched `7,914`-meter test set once: `0.2267` PR-AUC, `50.0%` Top-100 hit rate (`5.55×` random), and `44.1%` actual thieves inside the `High` tier. Both Streamlit pages are live end-to-end, including printable one-page PDF field tickets from the Meter Inspector."_
 
 ---
 
 ## 3. Exact Numbers Quick Reference
 
-| Metric / Slice | Value | Source |
-| :--- | :---: | :--- |
-| Isolation Forest, default (`n=100`, 5 seeds) | `0.2245 ± 0.0033` PR-AUC · `43.6%` Top-100 | `student_c_anomaly_detection_val.csv` |
-| Isolation Forest, tuned (`n=200, auto, 1.0`) | `0.2259 ± 0.0012` PR-AUC · `43.4%` Top-100 · `0.6398` ROC | `student_c_anomaly_detection_val.csv` |
-| Local Outlier Factor, tuned (`StandardScaler, k=100`) | `0.1427` PR-AUC · `25.0%` Top-100 · `0.6136` ROC | `student_c_anomaly_detection_val.csv` |
-| Budget 50 / 100 / 500 thieves caught (`k-NN, tuned`) | `30 (60%)` / `58 (58%)` / `128 (25.6%)` | `audit_impact_val.csv` |
-| Vacation-like honest cohort (`>=14d`, rec `0.75–1.25`) | `518` meters (`13.0%` of active val) | `08_audit_impact.ipynb` |
-| Vacation false alarms (`k-NN High` / `Watchlist` / `RF 0.50`) | `4.25%` / `9.07%` / `41.70%` | `08_audit_impact.ipynb` |
-| Untouched Test Set (`7,914` meters, `713` thieves) | `0.2267` PR-AUC · `50.0%` Top-100 · `0.6958` ROC | `final_test_results.csv` |
-| Test risk tiers (`High` / `Watchlist` / `Normal` theft %) | `44.1%` (`71/161`) / `20.5%` (`65/317`) / `7.8%` (`577/7,436`) | `09_model_comparison.ipynb` |
+| Metric / Slice                                                |                             Value                              | Source                                |
+| :------------------------------------------------------------ | :------------------------------------------------------------: | :------------------------------------ |
+| Isolation Forest, default (`n=100`, 5 seeds)                  |           `0.2245 ± 0.0033` PR-AUC · `43.6%` Top-100           | `student_c_anomaly_detection_val.csv` |
+| Isolation Forest, tuned (`n=200, auto, 1.0`)                  |   `0.2259 ± 0.0012` PR-AUC · `43.4%` Top-100 · `0.6398` ROC    | `student_c_anomaly_detection_val.csv` |
+| Local Outlier Factor, tuned (`StandardScaler, k=100`)         |        `0.1427` PR-AUC · `25.0%` Top-100 · `0.6136` ROC        | `student_c_anomaly_detection_val.csv` |
+| Budget 50 / 100 / 500 thieves caught (`k-NN, tuned`)          |            `30 (60%)` / `58 (58%)` / `128 (25.6%)`             | `audit_impact_val.csv`                |
+| Vacation-like honest cohort (`>=14d`, rec `0.75–1.25`)        |              `518` meters (`13.0%` of active val)              | `08_audit_impact.ipynb`               |
+| Vacation false alarms (`k-NN High` / `Watchlist` / `RF 0.50`) |                  `4.25%` / `9.07%` / `41.70%`                  | `08_audit_impact.ipynb`               |
+| Untouched Test Set (`7,914` meters, `713` thieves)            |        `0.2267` PR-AUC · `50.0%` Top-100 · `0.6958` ROC        | `final_test_results.csv`              |
+| Test risk tiers (`High` / `Watchlist` / `Normal` theft %)     | `44.1%` (`71/161`) / `20.5%` (`65/317`) / `7.8%` (`577/7,436`) | `09_model_comparison.ipynb`           |
 
 ---
 
