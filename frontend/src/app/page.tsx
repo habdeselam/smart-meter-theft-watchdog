@@ -158,7 +158,7 @@ export default function OverviewPage() {
                   type="text"
                   value={quickId}
                   onChange={(e) => setQuickId(e.target.value)}
-                  placeholder="Enter CONS_NO or leave blank"
+                  placeholder="CONS_NO (optional)"
                   className="w-full pl-9 pr-3 py-2 text-sm rounded-lg border font-mono-code focus:outline-none"
                   style={{
                     backgroundColor: "var(--bg-canvas)",

@@ -36,8 +36,10 @@ desktop.ini
 
 # Logs and temporary files
 *.log
+*.db
 tmp/
 scratch/
 catboost_info/
 frontend/node_modules/
 frontend/.next/
+data/processed/minirocket_v4.npz

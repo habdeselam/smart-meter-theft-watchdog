@@ -2,7 +2,7 @@
 
 import React, { useCallback, useEffect, useState } from "react";
 import Link from "next/link";
-import { Check, Eye, RefreshCw, Sparkles, X } from "lucide-react";
+import { Check, ClipboardList, Eye, RefreshCw, Sparkles, X } from "lucide-react";
 import { api, type ActiveLearningQuery } from "@/lib/api";
 import { RiskBadge } from "@/components/RiskBadge";
 
@@ -21,6 +21,7 @@ export default function ActiveLearningPage() {
   } | null>(null);
   const [loading, setLoading] = useState(false);
   const [retraining, setRetraining] = useState(false);
+  const [savedAuditFeedback, setSavedAuditFeedback] = useState<Array<{ cons_no: string; label: number }>>([]);
 
   const loadQueries = useCallback(async () => {
     setLoading(true);
@@ -36,6 +37,26 @@ export default function ActiveLearningPage() {
   useEffect(() => {
     loadQueries();
   }, [loadQueries]);
+
+  useEffect(() => {
+    api
+      .cases()
+      .then((res) =>
+        setSavedAuditFeedback(res.confirmed_feedback.map((item) => ({ cons_no: item.cons_no, label: item.label })))
+      )
+      .catch(() => {});
+  }, []);
+
+  const syncConfirmedCases = () => {
+    if (savedAuditFeedback.length === 0) return;
+    setFeedback((prev) => {
+      const next = { ...prev };
+      for (const item of savedAuditFeedback) {
+        next[item.cons_no] = item.label;
+      }
+      return next;
+    });
+  };
 
   const setVote = (consNo: string, label: number) => {
     setFeedback((prev) => ({ ...prev, [consNo]: label }));
@@ -107,6 +128,15 @@ export default function ActiveLearningPage() {
           <span style={{ color: "var(--text-secondary)" }}>(added to 2,716 labelled training meters)</span>
         </div>
         <div className="flex flex-wrap gap-2">
+          {savedAuditFeedback.length > 0 ? (
+            <button
+              onClick={syncConfirmedCases}
+              className="inline-flex items-center gap-1.5 px-3 py-2 rounded-lg text-xs font-semibold border cursor-pointer"
+              style={{ borderColor: "var(--accent)", color: "var(--accent)" }}
+            >
+              <ClipboardList className="w-3.5 h-3.5" /> Sync confirmed field audits ({savedAuditFeedback.length})
+            </button>
+          ) : null}
           <button
             onClick={revealAllFromOracle}
             className="inline-flex items-center gap-1.5 px-3 py-2 rounded-lg text-xs font-semibold border cursor-pointer"

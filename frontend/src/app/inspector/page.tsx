@@ -7,13 +7,17 @@ import {
   ArrowRight,
   Banknote,
   CalendarClock,
+  CheckCircle2,
+  ClipboardCheck,
   FileDown,
+  Layers,
   Search,
   ShieldCheck,
   SlidersHorizontal,
   Upload,
+  X,
 } from "lucide-react";
-import { api, type MeterForensicsPayload, type SearchMeterItem } from "@/lib/api";
+import { api, type CaseStatus, type MeterForensicsPayload, type SearchMeterItem } from "@/lib/api";
 import { RiskBadge } from "@/components/RiskBadge";
 import { ConsumptionChart } from "@/components/ConsumptionChart";
 import { ShapChart } from "@/components/ShapChart";
@@ -48,6 +52,17 @@ function InspectorContent() {
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
+  const [caseStatus, setCaseStatus] = useState<CaseStatus>("queued");
+  const [caseNotes, setCaseNotes] = useState("");
+  const [savingCase, setSavingCase] = useState(false);
+  const [caseSavedMsg, setCaseSavedMsg] = useState<string | null>(null);
+
+  const [twinOverlay, setTwinOverlay] = useState<{
+    cons_no: string;
+    daily: Array<{ date: string; rolling_30d: number }>;
+  } | null>(null);
+  const [loadingTwinId, setLoadingTwinId] = useState<string | null>(null);
+
   // Load showcase default if no ID in URL
   useEffect(() => {
     if (!initialId) {
@@ -80,9 +95,13 @@ function InspectorContent() {
       if (!id.trim()) return;
       setLoading(true);
       setError(null);
+      setTwinOverlay(null);
       try {
         const res = await api.forensics(id.trim(), tariff, alpha);
         setData(res);
+        setCaseStatus(res.case_record?.status || "queued");
+        setCaseNotes(res.case_record?.notes || "");
+        setCaseSavedMsg(null);
       } catch (err) {
         setError(err instanceof Error ? err.message : String(err));
       } finally {
@@ -95,6 +114,7 @@ function InspectorContent() {
   const loadSimulated = useCallback(async () => {
     setLoading(true);
     setError(null);
+    setTwinOverlay(null);
     try {
       const res = await api.simulate({
         ...simCfg,
@@ -113,6 +133,7 @@ function InspectorContent() {
     async (file: File) => {
       setLoading(true);
       setError(null);
+      setTwinOverlay(null);
       try {
         const res = await api.uploadMeterForensics(file, undefined, tariff, alpha);
         setData(res);
@@ -124,6 +145,38 @@ function InspectorContent() {
     },
     [tariff, alpha]
   );
+
+  const saveCaseRecord = async () => {
+    if (!data || mode !== "dataset") return;
+    setSavingCase(true);
+    setCaseSavedMsg(null);
+    try {
+      const saved = await api.upsertCase(data.cons_no, caseStatus, caseNotes);
+      setCaseStatus(saved.status);
+      setCaseNotes(saved.notes);
+      setCaseSavedMsg(`Saved (${saved.status.replace("_", " ")})`);
+    } catch (err) {
+      setError(err instanceof Error ? err.message : String(err));
+    } finally {
+      setSavingCase(false);
+    }
+  };
+
+  const toggleTwinOverlay = async (twinConsNo: string) => {
+    if (twinOverlay?.cons_no === twinConsNo) {
+      setTwinOverlay(null);
+      return;
+    }
+    setLoadingTwinId(twinConsNo);
+    try {
+      const series = await api.meterSeries(twinConsNo);
+      setTwinOverlay({ cons_no: twinConsNo, daily: series.daily });
+    } catch (err) {
+      setError(err instanceof Error ? err.message : String(err));
+    } finally {
+      setLoadingTwinId(null);
+    }
+  };
 
   useEffect(() => {
     if (mode === "dataset" && selectedId) {
@@ -430,11 +483,88 @@ function InspectorContent() {
             </div>
           </section>
 
+          {/* Persistent Field-Audit Case Tracker */}
+          {mode === "dataset" ? (
+            <section className="panel p-4 space-y-3">
+              <div className="flex flex-col md:flex-row md:items-center justify-between gap-3">
+                <div className="flex items-center gap-2">
+                  <ClipboardCheck className="w-4 h-4" style={{ color: "var(--accent)" }} />
+                  <h2 className="text-sm font-semibold">Field audit workflow (SQLite)</h2>
+                  {caseSavedMsg ? (
+                    <span className="inline-flex items-center gap-1 text-xs font-medium" style={{ color: "var(--signal-low)" }}>
+                      <CheckCircle2 className="w-3.5 h-3.5" /> {caseSavedMsg}
+                    </span>
+                  ) : null}
+                </div>
+                <div className="flex flex-wrap items-center gap-1.5">
+                  {(
+                    [
+                      ["queued", "Queued"],
+                      ["dispatched", "Dispatched"],
+                      ["confirmed_theft", "Confirmed Theft"],
+                      ["false_alarm", "False Alarm"],
+                    ] as const
+                  ).map(([val, label]) => (
+                    <button
+                      key={val}
+                      onClick={() => setCaseStatus(val)}
+                      className="px-2.5 py-1 rounded-md text-xs font-semibold border cursor-pointer"
+                      style={{
+                        backgroundColor: caseStatus === val ? "var(--accent)" : "var(--bg-canvas)",
+                        borderColor: caseStatus === val ? "var(--accent)" : "var(--border-strong)",
+                        color: caseStatus === val ? "#ffffff" : "var(--text-secondary)",
+                      }}
+                    >
+                      {label}
+                    </button>
+                  ))}
+                </div>
+              </div>
+              <div className="flex flex-col sm:flex-row gap-2">
+                <input
+                  type="text"
+                  value={caseNotes}
+                  onChange={(e) => setCaseNotes(e.target.value)}
+                  placeholder="Inspector notes (seal status, bypass wire check, meter reading verification)..."
+                  className="flex-1 px-3 py-2 text-xs rounded-lg border"
+                  style={{
+                    backgroundColor: "var(--bg-canvas)",
+                    borderColor: "var(--border-strong)",
+                    color: "var(--text-primary)",
+                  }}
+                />
+                <button
+                  onClick={saveCaseRecord}
+                  disabled={savingCase}
+                  className="px-4 py-2 rounded-lg text-xs font-semibold text-white cursor-pointer disabled:opacity-50 shrink-0"
+                  style={{ backgroundColor: "var(--accent)" }}
+                >
+                  {savingCase ? "Saving..." : "Save case status"}
+                </button>
+              </div>
+            </section>
+          ) : null}
+
           {/* Tamper Impact Banner + Daily Consumption Chart */}
           <section className="panel p-5 space-y-4">
             <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-3">
               <div>
-                <h2 className="text-base font-semibold">Daily consumption &amp; tamper changepoint</h2>
+                <div className="flex flex-wrap items-center gap-2">
+                  <h2 className="text-base font-semibold">Daily consumption &amp; tamper changepoint</h2>
+                  {twinOverlay ? (
+                    <button
+                      onClick={() => setTwinOverlay(null)}
+                      className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[11px] font-medium border cursor-pointer"
+                      style={{
+                        borderColor: "rgba(124, 58, 237, 0.45)",
+                        color: "#7c3aed",
+                        backgroundColor: "rgba(124, 58, 237, 0.08)",
+                      }}
+                    >
+                      Twin overlay: {twinOverlay.cons_no.slice(0, 10)} <X className="w-3 h-3" />
+                    </button>
+                  ) : null}
+                </div>
                 <p className="text-xs" style={{ color: "var(--text-secondary)" }}>
                   Cleaned daily kWh, 30-day rolling trend, and CUSUM step-down counterfactual impact
                 </p>
@@ -465,7 +595,12 @@ function InspectorContent() {
                 </span>
               )}
             </div>
-            <ConsumptionChart daily={data.daily} tamperDate={data.tamper_impact.tamper_date} />
+            <ConsumptionChart
+              daily={data.daily}
+              tamperDate={data.tamper_impact.tamper_date}
+              twinSeries={twinOverlay?.daily ?? null}
+              twinLabel={twinOverlay ? `Twin ${twinOverlay.cons_no.slice(0, 10)} (30d mean)` : null}
+            />
           </section>
 
           {/* 3-Model Consensus + Archetype & Conformal */}
@@ -638,10 +773,28 @@ function InspectorContent() {
                           {tw.drop_recovery_index}
                         </div>
                       </div>
-                      <div className="flex items-center gap-3">
+                      <div className="flex items-center gap-2.5">
                         <span className="font-mono-code font-semibold" style={{ color: "var(--signal-high)" }}>
                           {(tw.similarity * 100).toFixed(1)}% sim
                         </span>
+                        <button
+                          onClick={() => toggleTwinOverlay(tw.cons_no)}
+                          disabled={loadingTwinId === tw.cons_no}
+                          className="inline-flex items-center gap-1 px-2 py-1 rounded border text-[11px] font-medium cursor-pointer"
+                          style={{
+                            borderColor: twinOverlay?.cons_no === tw.cons_no ? "#7c3aed" : "var(--border-strong)",
+                            color: twinOverlay?.cons_no === tw.cons_no ? "#7c3aed" : "var(--text-secondary)",
+                            backgroundColor:
+                              twinOverlay?.cons_no === tw.cons_no ? "rgba(124, 58, 237, 0.08)" : "transparent",
+                          }}
+                        >
+                          <Layers className="w-3 h-3" />
+                          {loadingTwinId === tw.cons_no
+                            ? "Loading..."
+                            : twinOverlay?.cons_no === tw.cons_no
+                              ? "Hide overlay"
+                              : "Overlay curve"}
+                        </button>
                         <button
                           onClick={() => selectMeter(tw.cons_no)}
                           className="font-semibold cursor-pointer hover:underline"

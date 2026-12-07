@@ -2,7 +2,7 @@
 
 import React, { useCallback, useEffect, useMemo, useState } from "react";
 import Link from "next/link";
-import { Download, Search, Upload } from "lucide-react";
+import { Download, FileSpreadsheet, Search, Upload } from "lucide-react";
 import {
   Bar,
   BarChart,
@@ -14,7 +14,7 @@ import {
   XAxis,
   YAxis,
 } from "recharts";
-import { api, type BatchResponse } from "@/lib/api";
+import { api, type BatchResponse, type CaseStatus } from "@/lib/api";
 import { RiskBadge } from "@/components/RiskBadge";
 import { RoiChart } from "@/components/RoiChart";
 
@@ -33,6 +33,27 @@ export default function BatchQueuePage() {
 
   const [tierFilter, setTierFilter] = useState<string[]>(["High", "Watchlist", "Low"]);
   const [searchId, setSearchId] = useState("");
+  const [savingId, setSavingId] = useState<string | null>(null);
+
+  const updateRowCaseStatus = async (consNo: string, nextStatus: CaseStatus, existingNotes: string) => {
+    setSavingId(consNo);
+    try {
+      await api.upsertCase(consNo, nextStatus, existingNotes);
+      setData((prev) => {
+        if (!prev) return prev;
+        return {
+          ...prev,
+          queue: prev.queue.map((row) =>
+            row.cons_no === consNo ? { ...row, case_status: nextStatus } : row
+          ),
+        };
+      });
+    } catch (err) {
+      setError(err instanceof Error ? err.message : String(err));
+    } finally {
+      setSavingId(null);
+    }
+  };
 
   const runBatch = useCallback(async () => {
     setLoading(true);
@@ -449,6 +470,15 @@ export default function BatchQueuePage() {
                 >
                   <Download className="w-3.5 h-3.5" /> CSV
                 </button>
+                {!uploadedFile ? (
+                  <a
+                    href={api.batchExportUrl(scope, topK, "xlsx")}
+                    className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-semibold text-white"
+                    style={{ backgroundColor: "var(--accent)" }}
+                  >
+                    <FileSpreadsheet className="w-3.5 h-3.5" /> Excel (.xlsx)
+                  </a>
+                ) : null}
               </div>
             </div>
 
@@ -468,6 +498,7 @@ export default function BatchQueuePage() {
                     <th className="py-2.5 pr-3 font-medium">Std kWh</th>
                     <th className="py-2.5 pr-3 font-medium">Low run</th>
                     <th className="py-2.5 pr-3 font-medium">Recovery</th>
+                    <th className="py-2.5 pr-3 font-medium">Case status</th>
                     <th className="py-2.5 font-medium text-right">Audit</th>
                   </tr>
                 </thead>
@@ -489,6 +520,27 @@ export default function BatchQueuePage() {
                       <td className="py-2 pr-3 tabular-nums">{row.lvl_std.toFixed(2)}</td>
                       <td className="py-2 pr-3 tabular-nums">{row.drop_longest_low_run}d</td>
                       <td className="py-2 pr-3 tabular-nums">{row.drop_recovery_index.toFixed(2)}</td>
+                      <td className="py-2 pr-3">
+                        <select
+                          aria-label={`Case status for ${row.cons_no}`}
+                          value={row.case_status || "queued"}
+                          disabled={savingId === row.cons_no}
+                          onChange={(e) =>
+                            updateRowCaseStatus(row.cons_no, e.target.value as CaseStatus, row.case_notes || "")
+                          }
+                          className="px-2 py-1 rounded border text-[11px] font-medium"
+                          style={{
+                            backgroundColor: "var(--bg-canvas)",
+                            borderColor: "var(--border-strong)",
+                            color: "var(--text-primary)",
+                          }}
+                        >
+                          <option value="queued">Queued</option>
+                          <option value="dispatched">Dispatched</option>
+                          <option value="confirmed_theft">Confirmed Theft</option>
+                          <option value="false_alarm">False Alarm</option>
+                        </select>
+                      </td>
                       <td className="py-2 text-right">
                         <Link
                           href={`/inspector?id=${encodeURIComponent(row.cons_no)}`}

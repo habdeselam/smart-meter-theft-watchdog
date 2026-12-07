@@ -1,10 +1,11 @@
 "use client";
 
-import React from "react";
+import React, { useMemo } from "react";
 import {
   Area,
   CartesianGrid,
   ComposedChart,
+  Legend,
   Line,
   ReferenceLine,
   ResponsiveContainer,
@@ -17,10 +18,24 @@ import type { DailyPoint } from "@/lib/api";
 export function ConsumptionChart({
   daily,
   tamperDate,
+  twinSeries,
+  twinLabel,
 }: {
   daily: DailyPoint[];
   tamperDate: string | null;
+  twinSeries?: Array<{ date: string; rolling_30d: number }> | null;
+  twinLabel?: string | null;
 }) {
+  const chartData = useMemo(() => {
+    if (!daily || daily.length === 0) return [];
+    if (!twinSeries || twinSeries.length === 0) return daily;
+    const twinMap = new Map(twinSeries.map((pt) => [pt.date, pt.rolling_30d]));
+    return daily.map((d) => ({
+      ...d,
+      twin_rolling_30d: twinMap.get(d.date) ?? null,
+    }));
+  }, [daily, twinSeries]);
+
   if (!daily || daily.length === 0) {
     return (
       <div className="h-[300px] flex items-center justify-center text-sm" style={{ color: "var(--text-secondary)" }}>
@@ -32,7 +47,7 @@ export function ConsumptionChart({
   return (
     <div className="w-full h-[320px]">
       <ResponsiveContainer width="100%" height="100%">
-        <ComposedChart data={daily} margin={{ top: 14, right: 16, left: 0, bottom: 4 }}>
+        <ComposedChart data={chartData} margin={{ top: 14, right: 16, left: 0, bottom: 4 }}>
           <defs>
             <linearGradient id="kwhFill" x1="0" y1="0" x2="0" y2="1">
               <stop offset="5%" stopColor="#1d4ed8" stopOpacity={0.22} />
@@ -66,6 +81,7 @@ export function ConsumptionChart({
               return [`${num} kWh`, name];
             }}
           />
+          {twinSeries && twinSeries.length > 0 ? <Legend wrapperStyle={{ fontSize: 11 }} /> : null}
           <Area
             type="monotone"
             dataKey="cleaned_kwh"
@@ -85,6 +101,18 @@ export function ConsumptionChart({
             dot={false}
             isAnimationActive={false}
           />
+          {twinSeries && twinSeries.length > 0 ? (
+            <Line
+              type="monotone"
+              dataKey="twin_rolling_30d"
+              name={twinLabel || "Nearest thief twin (30d)"}
+              stroke="#7c3aed"
+              strokeWidth={2}
+              strokeDasharray="4 3"
+              dot={false}
+              isAnimationActive={false}
+            />
+          ) : null}
           {tamperDate ? (
             <ReferenceLine
               x={tamperDate}

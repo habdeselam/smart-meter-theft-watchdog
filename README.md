@@ -3,8 +3,9 @@
 > **A Semi-Supervised Machine Learning System for Grid Integrity & Field Audit Optimization**
 
 ![Python](https://img.shields.io/badge/Python-3.13-3776AB?logo=python&logoColor=white)
-![scikit-learn](https://img.shields.io/badge/scikit--learn-semi--supervised-F7931E?logo=scikitlearn&logoColor=white)
-![Streamlit](https://img.shields.io/badge/Streamlit-app-FF4B4B?logo=streamlit&logoColor=white)
+![scikit-learn](https://img.shields.io/badge/scikit--learn-classical%20ML-F7931E?logo=scikitlearn&logoColor=white)
+![FastAPI](https://img.shields.io/badge/FastAPI-0.165-009688?logo=fastapi&logoColor=white)
+![Next.js](https://img.shields.io/badge/Next.js-15.5-000000?logo=nextdotjs&logoColor=white)
 ![License: MIT](https://img.shields.io/badge/License-MIT-257DE0)
 
 **Course:** Machine Learning Mini-Project  
@@ -38,11 +39,12 @@ This project delivers an end-to-end **Semi-Supervised Learning (SSL)** solution 
 
 | Layer              | Tools                                                                                                                                                                                          |
 | :----------------- | :--------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Language           | Python 3.13                                                                                                                                                                                    |
-| Data processing    | pandas, NumPy                                                                                                                                                                                  |
-| Machine learning   | scikit-learn: `RandomForestClassifier`, `SelfTrainingClassifier` (Nefsi Abdelouahab), k-NN and `LabelSpreading` (Hathout Abdeslam), `IsolationForest` and `LocalOutlierFactor` (Kebouchi Imad) |
+| Language & Tests   | Python 3.13, TypeScript, `pytest`, `httpx` (`TestClient`)                                                                                                                                      |
+| Data processing    | pandas, NumPy, SciPy                                                                                                                                                                           |
+| Classical ML (v3)  | `scikit-learn` (`StackingClassifier`, `HistGradientBoosting`, `CalibratedClassifierCV`, `IsolationForest`, `PowerTransformer`, `KMeans`), `LightGBM`, `CatBoost`, `XGBoost`, `shap`, Mondrian Conformal |
+| Classical ML (v1)  | `RandomForestClassifier`, `SelfTrainingClassifier` (Nefsi Abdelouahab), k-NN and `LabelSpreading` (Hathout Abdeslam), `IsolationForest` and `LocalOutlierFactor` (Kebouchi Imad)              |
 | Analysis & figures | Jupyter notebooks, Matplotlib, seaborn                                                                                                                                                         |
-| Web app            | Streamlit (multi-page, custom theme), Plotly (interactive charts)                                                                                                                              |
+| Web stack          | **FastAPI** (`backend/`) + **Next.js 15 App Router + Recharts** (`frontend/`), PDF tickets via ReportLab/PyMuPDF; legacy Streamlit app preserved in `app/`                                     |
 | Data               | SGCC smart-meter dataset: 42,372 meters × 1,034 days (see [Dataset](#-dataset))                                                                                                                |
 | Collaboration      | Git & GitHub: one branch per task, pull requests into `main`                                                                                                                                   |
 
@@ -81,36 +83,61 @@ smart-meter-theft-watchdog/
 │   ├── 08_audit_impact.ipynb              # inspection budget, vacation false alarms  [Kebouchi]
 │   ├── 09_model_comparison.ipynb          # final 17-model comparison, selection rule & single test run  [together]
 │   └── 10_calibrated_cv_shap_stats.ipynb  # 5-fold CV, calibration, SHAP attributions & statistical tests
-├── models/                  # Exported winning model pipeline (.joblib + cross-version .npz + metadata)
-├── src/                     # Shared functions, owner in [brackets] as above
+├── models/                  # Exported v1/v2/v3 model bundles (.joblib, .npz, metadata JSON)
+├── backend/                 # FastAPI REST service wrapping v3 ML, forensics, ROI, drift & case tracker
+│   ├── main.py              # REST endpoints (/api/overview, /api/meters/*/forensics|series, /api/batch/*|export, /api/cases/*, /api/drift/*, /api/active-learning/*)
+│   ├── case_store.py        # SQLite persistent field-audit case tracker (`queued -> dispatched -> confirmed_theft | false_alarm`)
+│   └── data_store.py        # Cached SGCC data index, validation predictions & chart-ready series builder
+├── frontend/                # Next.js 15 + Tailwind v4 + Recharts Utility Control Room web app
+│   ├── next.config.ts       # /api/* proxy rewrite to FastAPI (:8000)
+│   └── src/                 # App Router pages (/, /queue, /inspector, /active-learning, /models) & typed API client
+├── src/                     # Shared classical ML modules (v1 team base + v2/v3 upgrades)
 │   ├── __init__.py          # Index of the shared functions and their due days
 │   ├── preprocessing.py     # clean(): date order, gap filling, negatives, spikes  [Nefsi]
 │   ├── split.py             # make_split(): test / validation / labelled / unlabelled  [Hathout]
 │   ├── evaluation.py        # evaluate(): PR-AUC, F1, ROC-AUC, top-100 hits  [Hathout]
 │   ├── features_level.py    # features_level(): level & volatility features  [Nefsi]
 │   ├── features_consumption_drop.py  # features_consumption_drop(): drop, recovery & seasonality features  [Hathout]
-│   ├── features.py          # build_features(): joins both feature sets  [together]
-│   └── predict.py           # predict(): connected winning pipeline inference  [together]
+│   ├── features.py          # build_features(): joins both v1 feature sets  [together]
+│   ├── features_v2.py       # 36 vectorized per-customer behavioral/spectral/CUSUM features + clean aligner
+│   ├── features_v3.py       # 54 behavioral features (drop episodes, zero streaks, MoM jumps, quartiles)
+│   ├── features_v4.py       # 68 grid-residual features (14 frozen daily-median peer/heatwave signals)
+│   ├── minirocket_classical.py # Deterministic 84-kernel additive Numba MiniROCKET PPV extractor (1,008 features)
+│   ├── ensemble_v4.py       # Picklable multi-branch classical stack + seed-bagging wrappers
+│   ├── unsupervised_features.py  # IsolationForest, PCA, K-Means & 30-NN features fit on unlabelled pool
+│   ├── forensics.py         # Tamper-onset estimator, TreeSHAP drivers, nearest twins & consensus
+│   ├── archetypes.py        # 4 K-Means theft archetype profiles
+│   ├── conformal.py         # Mondrian Split Conformal prediction sets & finite-sample p-values
+│   ├── counterfactuals.py   # Minimal 1- or 2-feature behavioral counterfactual solver
+│   ├── monitoring.py        # Batch PSI/KS drift monitor & Sonelgaz DZD audit ROI optimizer
+│   ├── active_learning.py   # Query samplers (uncertainty/high-risk/disagreement) & <1s live retrain
+│   ├── early_detection.py   # Prefix-horizon evaluation (90d to 1,034d)
+│   ├── train_v2.py          # v2 benchmark & bundle builder
+│   ├── train_v3.py          # v3 CatBoost + Stacking benchmark & bundle builder
+│   ├── train_v4.py          # v4 20-candidate ablation benchmark & strict promotion gate
+│   └── predict.py           # Production inference (v3 -> v2 -> v1 fallback)
+├── tests/                   # Automated pytest unit + FastAPI TestClient integration suite
 ├── .streamlit/
-│   └── config.toml          # App theme: colours, borders, radius (see "The app" below)
-├── app/
-│   ├── app.py               # Streamlit home page  [Hathout]
-│   ├── batch_utils.py       # Validation leaderboard, batch scoring, audit curves & charts  [Hathout]
-│   ├── ticket.py            # Single-page PDF field inspection ticket generator  [Kebouchi]
-│   ├── utils.py             # Per-meter computations & calibrated RISK_CUTOFFS  [Nefsi & Kebouchi]
-│   ├── charts.py            # Plotly charts and the shared chart style  [Nefsi]
+│   └── config.toml          # Legacy Streamlit theme
+├── app/                     # Legacy multi-page Streamlit UI + ReportLab PDF ticket generator
+│   ├── app.py
+│   ├── batch_utils.py
+│   ├── ticket.py            # Shared single-page PDF field inspection ticket generator
+│   ├── utils.py
+│   ├── charts.py
 │   └── pages/
-│       ├── 1_Meter_Inspector.py  # Meter inspector page + PDF ticket export  [Nefsi & Kebouchi]
-│       └── 2_Batch_Ranking.py    # Batch ranking page  [Hathout]
+│       ├── 1_Meter_Inspector.py
+│       └── 2_Batch_Ranking.py
 ├── report/
 │   ├── report.md            # Complete project report source
 │   ├── Smart_Meter_Watchdog_Report.pdf  # Final compiled report PDF
-│   ├── make_level_figures.py  # regenerates the level-feature figures of the report
-│   ├── figures/             # every figure of the notebooks and the report
-│   └── results/             # validation CSVs per notebook, audit_impact_val.csv, final_test_results.csv
-├── docs/images/             # Live connected app screenshots used in this README
-├── presentation/            # Oral defense slides (PPTX) and per-member defense scripts (Q&A, timing)
-├── ROADMAP.md               # Current plan: 3 students, 3 weeks
+│   ├── make_level_figures.py
+│   ├── figures/
+│   └── results/             # v1/v2/v3 validation & test benchmark CSVs
+├── docs/images/
+├── presentation/            # Oral defense slides (PPTX) and per-member defense scripts
+├── start_web.ps1            # One-command launcher for FastAPI (:8000) + Next.js (:3000)
+├── ROADMAP.md               # Original 3-week course roadmap
 ├── Project_Roadmap_Smart_Meter_Watchdog.pdf
 ├── Project_Summary_Smart_Meter_Watchdog.pdf
 ├── requirements.txt
@@ -251,6 +278,30 @@ All three modeling tracks are complete (`17` unique candidate models evaluated o
 - **SHAP Audit (`shap`):** Exact additive explanations (`err <= 3.5e-6`) show global risk is driven by `lvl_vol_30d`, `lvl_std`, and `lvl_mean`, while `High`-tier vacation false positives stem from `drop_regime_shift` (`+0.0211` mean SHAP vs `+0.0112` in thieves) overpowering `drop_recovery_index` (`#13` rank).
 - **Statistical Tests (`statistical-analysis`):** Paired bootstrap (`B = 2,000`) confirms `k-NN, tuned` significantly beats `HistGradientBoosting` (`ΔAP = +0.042, p = .027`) and `Isolation Forest` (`ΔAP = +0.042, p = .012`), ties `Logistic Regression` (`ΔAP = -0.001, p = .962`), and leads Top-100 hits (`58%` vs `48%`).
 
+### Classical ML v1 -> v2 -> v3 Upgrade Progression (100% Classical, Zero Deep Learning)
+
+| Version | Winning Model | Features | CV OOF AP | Val PR-AUC | Val Top-100 | Test PR-AUC | Test Top-100 | Test ROC-AUC | Test VacFA@High |
+| :--- | :--- | :---: | :---: | :---: | :---: | :---: | :---: | :---: | :---: |
+| **v1 (Course)** | `k-NN, tuned` (`PowerTransformer, k=150`) | 13 | 0.2300 | 0.2678 | 58.0% | 0.2267 | 50.0% (`5.55×`) | 0.6958 | 4.25% (`val`) |
+| **v2** | `v2_lgbm_36feat` (Calibrated LightGBM) | 36 | 0.2441 | 0.3201 | 56.0% | 0.3109 | **69.0%** (`7.66×`) | 0.7614 | **2.73%** |
+| **v3 (Live)** | `v3_stacking_54feat` (`LGBM+CatBoost+XGB+HGB+LogReg -> LogReg`) | 54 | **0.2542** | **0.3319** | **60.0%** | **0.3254** | 68.0% (`7.55×`) | **0.7693** | 3.01% |
+
+v3 additionally integrates leak-free `unlabelled` geometry (`63D`), K-Means theft archetypes (`4` clusters), Mondrian Split Conformal prediction sets, 1–2 feature counterfactual recourse, PSI/KS batch drift monitoring, Sonelgaz DZD audit ROI curves, and <1s human-in-the-loop active learning.
+
+### v4 Classical ML Ablation Study (`src/train_v4.py`, `report/results/v4_cv_and_val_comparison.csv`)
+
+We also evaluated **20 classical v4 architectures** adding **14 frozen grid-residual peer features (`68D`)**, **1,008 deterministic MiniROCKET PPV features** (`src/minirocket_classical.py`), **3-seed bagging**, and **Conformal-Filtered Semi-Supervised Learning** under a strict promotion gate requiring a candidate to beat `v3_stacking_54feat` on **both** 5-fold CV OOF AP (`0.2542`) and Validation AP (`0.3331`) before touching `test`:
+
+| Candidate | Features | CV OOF AP | CV Mean ± Std | Val AP | Val Top-100 | Val ROC-AUC | Val ECE | VacFA@High |
+| :--- | :---: | :---: | :---: | :---: | :---: | :---: | :---: | :---: |
+| `v3_stacking_54feat` (**Production**) | 54 | 0.2542 | 0.2786 ± 0.0491 | 0.3331 | 60.0% | 0.7697 | 0.0230 | 3.09% |
+| `v4_stack_68feat_rocket` | 68 + 1,008 | 0.2478 | 0.2778 ± 0.0650 | **0.3409** | **62.0%** | 0.7821 | 0.0301 | **2.70%** |
+| `v4_multiseed_bagged_stack_rocket` | 68 + 1,008 | 0.2512 | 0.2831 ± 0.0654 | 0.3399 | **62.0%** | 0.7822 | 0.0294 | **2.70%** |
+| `v4_bagged_stack_77feat_rocket` | 77 + 1,008 | 0.2498 | 0.2805 ± 0.0604 | 0.3399 | 61.0% | **0.7847** | 0.0300 | 3.09% |
+| `v4_conformal_ssl_stack` (`alpha=0.05`) | 68 + 1,008 | **0.2566** | **0.2885 ± 0.0735** | 0.3316 | 58.0% | 0.7731 | **0.0110** | 3.09% |
+
+- **Key insight:** Grid-residual features + MiniROCKET improved **Validation AP** (`0.3331 -> 0.3409`), **Val Top-100** (`60% -> 62%`), and **Val ROC-AUC** (`0.7697 -> 0.7847`) while cutting vacation false alarms to `2.70%`; Conformal SSL improved **CV OOF AP** (`0.2542 -> 0.2566`) and halved calibration error (`ECE 0.0110`). Because no single model simultaneously beat v3 on **both** pooled CV OOF AP and Validation AP, the promotion gate kept `v3_stacking_54feat` in production and left `test` untouched.
+
 ---
 
 ## 🚀 Getting Started
@@ -260,20 +311,33 @@ All three modeling tracks are complete (`17` unique candidate models evaluated o
 git clone https://github.com/habdeselam/smart-meter-theft-watchdog.git
 cd smart-meter-theft-watchdog
 
-# 2. Create virtual environment
-python -m venv .venv
-source .venv/bin/activate  # On Windows: .venv\Scripts\activate
-
-# 3. Install dependencies
+# 2. Install Python dependencies (needs Python 3.13 + data/raw/data.csv)
 pip install -r requirements.txt
 
-# 4. Run the app (needs data/raw/data.csv, see Dataset below)
+# 3. Install Next.js frontend dependencies
+cd frontend
+npm install
+cd ..
+
+# 4. Run automated unit + FastAPI verification suite
+python -m pytest -v
+
+# 5a. Launch full-stack Next.js (:3000) + FastAPI (:8000) app (Windows PowerShell)
+.\start_web.ps1
+
+# 5b. Or launch manually in two terminals
+python -m uvicorn backend.main:app --host 127.0.0.1 --port 8000
+cd frontend && npm run dev
+
+# Optional: run legacy Streamlit UI
 streamlit run app/app.py
 ```
 
 ---
 
-## 🖥️ The app
+## 🖥️ The Web App (Next.js + FastAPI, plus Legacy Streamlit)
+
+The primary interface in [`frontend/`](frontend/) wraps [`backend/main.py`](backend/main.py) across five routes (`/` Overview, `/queue` Batch Queue, Excel/CSV Dispatch Export & Sonelgaz ROI, `/inspector` Meter Forensics, Nearest Twin Curve Overlay, Tamper Lab & SQLite Field Case Workflow, `/active-learning` Confirmed Audit Sync & Retrain, `/models` Drift & Model Benchmarks) while preserving the PDF ticket generator (`app/ticket.py`) and legacy Streamlit pages in `app/`.
 
 ### Meter inspector (Nefsi Abdelouahab)
 

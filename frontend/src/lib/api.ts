@@ -1,3 +1,12 @@
+export type CaseStatus = "queued" | "dispatched" | "confirmed_theft" | "false_alarm";
+
+export interface CaseRecord {
+  cons_no: string;
+  status: CaseStatus;
+  notes: string;
+  updated_at: string | null;
+}
+
 export interface RiskCutoffs {
   High: number;
   Watchlist: number;
@@ -116,6 +125,7 @@ export interface MeterForensicsPayload {
   predicted_probability: number | null;
   risk_tier: string;
   risk_cutoffs: RiskCutoffs;
+  case_record?: CaseRecord;
   period: string;
   daily: DailyPoint[];
   monthly: MonthlyPoint[];
@@ -314,6 +324,8 @@ export interface BatchResponse {
     probability: number;
     risk_tier: string;
     flag: number | null;
+    case_status?: CaseStatus;
+    case_notes?: string;
     lvl_mean: number;
     lvl_std: number;
     drop_longest_low_run: number;
@@ -454,5 +466,36 @@ export const api = {
       method: "POST",
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify({ feedback }),
+    }),
+  meterSeries: (consNo: string) =>
+    fetchJson<{
+      cons_no: string;
+      period: string;
+      daily: Array<{ date: string; cleaned_kwh: number; rolling_30d: number }>;
+    }>(`/api/meters/${encodeURIComponent(consNo)}/series`),
+  batchExportUrl: (scope: string, topK = 100, format: "xlsx" | "csv" = "xlsx") =>
+    `/api/batch/export?scope=${encodeURIComponent(scope)}&top_k=${topK}&format=${format}`,
+  cases: (status?: CaseStatus) =>
+    fetchJson<{
+      cases: CaseRecord[];
+      counts: Record<CaseStatus, number>;
+      confirmed_feedback: Array<{
+        cons_no: string;
+        label: number;
+        status: CaseStatus;
+        notes: string;
+        updated_at: string;
+      }>;
+    }>(status ? `/api/cases?status=${encodeURIComponent(status)}` : "/api/cases"),
+  getCase: (consNo: string) => fetchJson<CaseRecord>(`/api/cases/${encodeURIComponent(consNo)}`),
+  upsertCase: (consNo: string, status: CaseStatus, notes: string) =>
+    fetchJson<CaseRecord>(`/api/cases/${encodeURIComponent(consNo)}`, {
+      method: "PUT",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ status, notes }),
+    }),
+  deleteCase: (consNo: string) =>
+    fetchJson<{ cons_no: string; deleted: boolean }>(`/api/cases/${encodeURIComponent(consNo)}`, {
+      method: "DELETE",
     }),
 };
