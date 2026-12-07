@@ -1,0 +1,3 @@
+split,n_meters,n_thieves,base_rate,model,watch_threshold,high_threshold,ap,pr_auc,f1,roc_auc,top100_hits,brier,ece,vac_fa_high_pct
+val,3995,361,0.0904,v2_lgbm_36feat,0.1847,0.3178,0.3213,0.3201,0.3634,0.7555,0.56,0.0729,0.013,3.28
+test,7914,713,0.0901,v2_lgbm_36feat,0.1847,0.3178,0.3117,0.3109,0.3379,0.7614,0.69,0.073,0.0121,2.73

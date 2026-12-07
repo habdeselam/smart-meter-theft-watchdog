@@ -1,12 +1,34 @@
 from __future__ import annotations
 
+import json
+from pathlib import Path
+
 import numpy as np
 import pandas as pd
 
-RISK_CUTOFFS: dict[str, float] | None = {
-    "High": 0.1724,       # Validation Top-100 cutoff (100 of 3,995 active val meters; 58.0% theft rate)
-    "Watchlist": 0.1448,  # Validation optimal F1 threshold
-}
+_V2_META_PATH = Path(__file__).resolve().parents[1] / "models" / "model_v2_meta.json"
+
+
+def _load_risk_cutoffs() -> dict[str, float]:
+    default_v1 = {
+        "High": 0.1724,       # Validation Top-100 cutoff (v1 fallback)
+        "Watchlist": 0.1448,  # Validation optimal F1 threshold (v1 fallback)
+    }
+    if _V2_META_PATH.exists():
+        try:
+            meta = json.loads(_V2_META_PATH.read_text(encoding="utf-8"))
+            cutoffs = meta.get("risk_cutoffs")
+            if isinstance(cutoffs, dict) and "High" in cutoffs and "Watchlist" in cutoffs:
+                return {
+                    "High": float(cutoffs["High"]),
+                    "Watchlist": float(cutoffs["Watchlist"]),
+                }
+        except Exception:
+            pass
+    return default_v1
+
+
+RISK_CUTOFFS: dict[str, float] | None = _load_risk_cutoffs()
 MIN_MEASURED_SHARE = 0.5
 FEATURE_LABELS = {
     "lvl_mean": "Mean daily kWh",

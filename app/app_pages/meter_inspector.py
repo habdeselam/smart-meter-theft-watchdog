@@ -285,13 +285,17 @@ def render_status_row(probability: float | None, risk_state: str, active: bool, 
                 icon, color = LEVELS[level]
                 with top_r:
                     st.badge(level, icon=icon, color=color)
-                    st.caption("Watch >= 14.5% · High >= 17.2%")
+                    if RISK_CUTOFFS is not None:
+                        st.caption(f"Watch >= {RISK_CUTOFFS['Watchlist']:.1%} · High >= {RISK_CUTOFFS['High']:.1%}")
             if RISK_CUTOFFS is not None:
                 st.plotly_chart(
                     risk_gauge_chart(probability, RISK_CUTOFFS),
                     width="stretch",
                     theme=None,
-                    alt=f"Risk gauge showing score {probability:.1%} against Watchlist (14.5%) and High (17.2%) cutoffs.",
+                    alt=(
+                        f"Risk gauge showing score {probability:.1%} against "
+                        f"Watchlist ({RISK_CUTOFFS['Watchlist']:.1%}) and High ({RISK_CUTOFFS['High']:.1%}) cutoffs."
+                    ),
                 )
 
     with c2, st.container(border=True, height="stretch"):

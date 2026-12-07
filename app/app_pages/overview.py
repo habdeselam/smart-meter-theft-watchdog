@@ -4,6 +4,8 @@ import pandas as pd
 import streamlit as st
 
 from app.batch_utils import is_model_connected, leaderboard_chart, load_validation_leaderboard
+from app.utils import RISK_CUTOFFS
+from src.predict import get_model_metadata
 
 ROOT = Path(__file__).resolve().parents[2]
 SPLIT_PATH = ROOT / "data" / "processed" / "split.csv"
@@ -49,6 +51,7 @@ def load_test_summary() -> dict[str, float] | None:
 
 
 connected = is_model_connected()
+model_meta = get_model_metadata()
 total_meters, active_meters, inactive_meters = dataset_counts()
 candidates, ref_pr_auc = cached_leaderboard()
 test_summary = load_test_summary()
@@ -58,7 +61,10 @@ with st.sidebar:
     st.caption("Grid integrity & audit optimization")
     if connected:
         st.badge("Model connected", icon=":material/check_circle:", color="green")
-        st.caption("`k-NN, tuned` (`PowerTransformer, k=150, distance`) is live via `src/predict.py`.")
+        st.caption(
+            f"`{model_meta.get('model_name', 'model')}` (v{model_meta.get('version', '1.0')}) "
+            "is live via `src/predict.py`."
+        )
     else:
         st.badge("Model disconnected", icon=":material/hourglass_empty:", color="gray")
         st.caption("Connect `src/predict.py` to activate scoring.")
@@ -67,12 +73,15 @@ with st.sidebar:
 st.title("Smart meter electricity theft watchdog", icon=":material/bolt:")
 st.caption("Semi-supervised and unsupervised grid-audit intelligence · ESI-SBA")
 
+_watch_pct = f"{RISK_CUTOFFS['Watchlist']:.1%}" if RISK_CUTOFFS else "14.5%"
+_high_pct = f"{RISK_CUTOFFS['High']:.1%}" if RISK_CUTOFFS else "17.2%"
+_feat_count = int(model_meta.get("n_model_features", 13))
 with st.container(border=True):
     st.subheader("Catch bypass theft without flagging vacationing households")
     st.markdown(
         "Random door-to-door field checks uncover fewer than **9% thieves**. This console pairs "
-        "**13 per-customer features** (consumption level, volatility, and a drop-and-recovery vacation filter) "
-        "with calibrated risk tiers (`Watchlist >= 14.5%`, `High >= 17.2%`) so inspection crews target high-yield meters first."
+        f"**{_feat_count} per-customer features** (consumption level, volatility, temporal/raw signals, and a drop-and-recovery vacation filter) "
+        f"with calibrated risk tiers (`Watchlist >= {_watch_pct}`, `High >= {_high_pct}`) so inspection crews target high-yield meters first."
     )
     nav_left, nav_right = st.columns(2)
     with nav_left, st.container(border=True, height="stretch"):
