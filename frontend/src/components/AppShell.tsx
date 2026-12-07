@@ -2,9 +2,10 @@
 
 import React, { useEffect, useState } from "react";
 import Link from "next/link";
-import { usePathname } from "next/navigation";
+import { usePathname, useRouter } from "next/navigation";
 import {
   Activity,
+  Box,
   FlaskConical,
   LayoutDashboard,
   ListOrdered,
@@ -19,17 +20,20 @@ import {
 import { api } from "@/lib/api";
 
 const NAV_ITEMS = [
-  { href: "/", label: "Overview", icon: LayoutDashboard },
-  { href: "/queue", label: "Audit Queue & ROI", icon: ListOrdered },
-  { href: "/inspector", label: "Meter Inspector", icon: Search },
-  { href: "/active-learning", label: "Active Learning", icon: Sparkles },
-  { href: "/models", label: "Drift & Model Lab", icon: FlaskConical },
+  { href: "/", label: "Overview", icon: LayoutDashboard, badge: null },
+  { href: "/grid-3d", label: "3D Grid Twin", icon: Box, badge: "3D" },
+  { href: "/queue", label: "Audit Queue & ROI", icon: ListOrdered, badge: null },
+  { href: "/inspector", label: "Meter Inspector", icon: Search, badge: null },
+  { href: "/active-learning", label: "Active Learning", icon: Sparkles, badge: null },
+  { href: "/models", label: "Drift & Model Lab", icon: FlaskConical, badge: null },
 ];
 
 export function AppShell({ children }: { children: React.ReactNode }) {
   const pathname = usePathname();
+  const router = useRouter();
   const [dark, setDark] = useState(false);
   const [mobileOpen, setMobileOpen] = useState(false);
+  const [globalSearch, setGlobalSearch] = useState("");
   const [backendStatus, setBackendStatus] = useState<{ ok: boolean; model: string; active: number }>({
     ok: false,
     model: "Connecting...",
@@ -70,6 +74,17 @@ export function AppShell({ children }: { children: React.ReactNode }) {
     window.localStorage.setItem("smw-theme", next ? "dark" : "light");
   };
 
+  const handleGlobalJump = (e: React.FormEvent) => {
+    e.preventDefault();
+    const cleaned = globalSearch.trim();
+    if (cleaned) {
+      router.push(`/inspector?id=${encodeURIComponent(cleaned)}`);
+      setGlobalSearch("");
+    }
+  };
+
+  const currentNav = NAV_ITEMS.find((n) => (n.href === "/" ? pathname === "/" : pathname.startsWith(n.href)));
+
   return (
     <div className="min-h-screen flex flex-col lg:flex-row">
       {/* Mobile top bar */}
@@ -84,7 +99,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
         <div className="flex items-center gap-2">
           <button
             onClick={toggleTheme}
-            className="p-2 rounded-md border"
+            className="p-2 rounded-md border cursor-pointer"
             style={{ borderColor: "var(--border-subtle)" }}
             aria-label="Toggle theme"
           >
@@ -92,7 +107,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
           </button>
           <button
             onClick={() => setMobileOpen(!mobileOpen)}
-            className="p-2 rounded-md border"
+            className="p-2 rounded-md border cursor-pointer"
             style={{ borderColor: "var(--border-subtle)" }}
             aria-label="Toggle navigation"
           >
@@ -134,14 +149,27 @@ export function AppShell({ children }: { children: React.ReactNode }) {
                     key={item.href}
                     href={item.href}
                     onClick={() => setMobileOpen(false)}
-                    className="flex items-center gap-3 px-3 py-2.5 rounded-lg text-sm font-medium transition-colors"
+                    className="flex items-center justify-between gap-2 px-3 py-2.5 rounded-lg text-sm font-medium transition-colors"
                     style={{
                       backgroundColor: active ? "var(--accent-soft)" : "transparent",
                       color: active ? "var(--accent)" : "var(--text-secondary)",
                     }}
                   >
-                    <Icon className="w-4 h-4 shrink-0" />
-                    <span>{item.label}</span>
+                    <span className="flex items-center gap-3">
+                      <Icon className="w-4 h-4 shrink-0" />
+                      <span>{item.label}</span>
+                    </span>
+                    {item.badge ? (
+                      <span
+                        className="px-1.5 py-0.5 rounded text-[10px] font-mono-code font-semibold"
+                        style={{
+                          backgroundColor: active ? "var(--accent)" : "var(--bg-subtle)",
+                          color: active ? "#ffffff" : "var(--text-secondary)",
+                        }}
+                      >
+                        {item.badge}
+                      </span>
+                    ) : null}
                   </Link>
                 );
               })}
@@ -184,9 +212,58 @@ export function AppShell({ children }: { children: React.ReactNode }) {
       </aside>
 
       {/* Main content */}
-      <main className="flex-1 min-w-0">
-        <div className="max-w-[1400px] mx-auto px-4 sm:px-6 lg:px-8 py-6">{children}</div>
-      </main>
+      <div className="flex-1 min-w-0 flex flex-col">
+        {/* Desktop Sticky Operations Topbar */}
+        <div
+          className="hidden lg:flex items-center justify-between h-13 px-8 border-b sticky top-0 z-10 backdrop-blur-md"
+          style={{
+            backgroundColor: "var(--hud-bg)",
+            borderColor: "var(--border-subtle)",
+          }}
+        >
+          <div className="flex items-center gap-2 text-xs">
+            <span style={{ color: "var(--text-muted)" }}>Sonelgaz Watchdog</span>
+            <span style={{ color: "var(--border-strong)" }}>/</span>
+            <span className="font-semibold">{currentNav?.label || "Console"}</span>
+          </div>
+
+          <div className="flex items-center gap-3">
+            <form onSubmit={handleGlobalJump} className="relative">
+              <Search
+                className="w-3.5 h-3.5 absolute left-2.5 top-1/2 -translate-y-1/2"
+                style={{ color: "var(--text-muted)" }}
+              />
+              <input
+                type="text"
+                value={globalSearch}
+                onChange={(e) => setGlobalSearch(e.target.value)}
+                placeholder="Jump to CONS_NO..."
+                className="pl-8 pr-3 py-1.5 text-xs rounded-lg border font-mono-code w-52 focus:outline-none"
+                style={{
+                  backgroundColor: "var(--bg-surface)",
+                  borderColor: "var(--border-subtle)",
+                  color: "var(--text-primary)",
+                }}
+              />
+            </form>
+            <Link
+              href="/grid-3d"
+              className="inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg text-xs font-semibold border"
+              style={{
+                borderColor: "var(--border-strong)",
+                backgroundColor: pathname === "/grid-3d" ? "var(--accent-soft)" : "var(--bg-surface)",
+                color: pathname === "/grid-3d" ? "var(--accent)" : "var(--text-primary)",
+              }}
+            >
+              <Box className="w-3.5 h-3.5" /> 3D Feeder
+            </Link>
+          </div>
+        </div>
+
+        <main className="flex-1 min-w-0">
+          <div className="max-w-[1400px] mx-auto px-4 sm:px-6 lg:px-8 py-6">{children}</div>
+        </main>
+      </div>
     </div>
   );
 }

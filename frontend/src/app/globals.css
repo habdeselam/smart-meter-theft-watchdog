@@ -14,6 +14,10 @@
   --signal-high: #dc2626;
   --signal-watch: #d97706;
   --signal-low: #059669;
+  --hud-bg: rgba(255, 255, 255, 0.88);
+  --hud-border: rgba(203, 213, 225, 0.85);
+  --shadow-card: 0 1px 2px rgba(15, 23, 42, 0.04), 0 4px 12px rgba(15, 23, 42, 0.03);
+  --shadow-elevated: 0 12px 32px rgba(15, 23, 42, 0.14);
 }
 
 html.dark {
@@ -30,6 +34,10 @@ html.dark {
   --signal-high: #ef4444;
   --signal-watch: #f59e0b;
   --signal-low: #10b981;
+  --hud-bg: rgba(15, 23, 42, 0.86);
+  --hud-border: rgba(51, 65, 85, 0.85);
+  --shadow-card: 0 1px 2px rgba(0, 0, 0, 0.3), 0 6px 18px rgba(0, 0, 0, 0.22);
+  --shadow-elevated: 0 14px 36px rgba(0, 0, 0, 0.45);
 }
 
 * {
@@ -66,10 +74,41 @@ h4,
   background-color: var(--bg-surface);
   border: 1px solid var(--border-subtle);
   border-radius: 10px;
+  box-shadow: var(--shadow-card);
+  transition: border-color 150ms ease, box-shadow 150ms ease;
 }
 
 .panel-subtle {
   background-color: var(--bg-subtle);
   border: 1px solid var(--border-subtle);
   border-radius: 8px;
+  transition: border-color 150ms ease, background-color 150ms ease;
+}
+
+.hud-glass {
+  background-color: var(--hud-bg);
+  backdrop-filter: blur(12px);
+  -webkit-backdrop-filter: blur(12px);
+  border: 1px solid var(--hud-border);
+  border-radius: 10px;
+  box-shadow: var(--shadow-elevated);
+}
+
+a:focus-visible,
+button:focus-visible,
+input:focus-visible,
+select:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+    scroll-behavior: auto !important;
+  }
 }

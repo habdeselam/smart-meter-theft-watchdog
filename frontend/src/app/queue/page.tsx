@@ -2,7 +2,7 @@
 
 import React, { useCallback, useEffect, useMemo, useState } from "react";
 import Link from "next/link";
-import { Download, FileSpreadsheet, Search, Upload } from "lucide-react";
+import { Box, Download, FileSpreadsheet, Search, Upload } from "lucide-react";
 import {
   Bar,
   BarChart,
@@ -128,6 +128,14 @@ export default function BatchQueuePage() {
         </div>
 
         <div className="flex flex-wrap items-center gap-2">
+          <Link
+            href="/grid-3d"
+            className="inline-flex items-center gap-1.5 px-3 py-2 rounded-lg border text-sm font-medium"
+            style={{ backgroundColor: "var(--bg-surface)", borderColor: "var(--border-strong)", color: "var(--accent)" }}
+          >
+            <Box className="w-4 h-4" />
+            <span>View in 3D Grid</span>
+          </Link>
           <select
             value={uploadedFile ? "upload" : scope}
             onChange={(e) => {

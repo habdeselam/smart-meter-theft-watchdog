@@ -1,6 +1,7 @@
 "use client";
 
 import React, { Suspense, useCallback, useEffect, useState } from "react";
+import dynamic from "next/dynamic";
 import { useSearchParams } from "next/navigation";
 import {
   AlertTriangle,
@@ -22,6 +23,14 @@ import { RiskBadge } from "@/components/RiskBadge";
 import { ConsumptionChart } from "@/components/ConsumptionChart";
 import { ShapChart } from "@/components/ShapChart";
 import { MonthlyYoYChart } from "@/components/MonthlyYoYChart";
+
+const SmartMeterHardware3D = dynamic(
+  () => import("@/components/SmartMeterHardware3D").then((mod) => mod.SmartMeterHardware3D),
+  {
+    ssr: false,
+    loading: () => <div className="panel h-[420px] animate-pulse p-5" />,
+  }
+);
 
 const SIM_PRESETS = {
   "Sustained bypass": { baseline_kwh: 24, summer_boost: 1.4, drop_days: 220, recovery_ratio: 0.15, noise_pct: 0.48 },
@@ -439,111 +448,133 @@ function InspectorContent() {
 
       {data ? (
         <div className="space-y-5">
-          {/* Hero Risk Strip */}
-          <section className="panel p-5 flex flex-col lg:flex-row lg:items-center justify-between gap-4">
-            <div className="space-y-1.5">
-              <div className="flex flex-wrap items-center gap-2.5">
-                <span className="font-mono-code text-base font-semibold">{data.cons_no}</span>
-                <RiskBadge tier={data.risk_tier} />
-                {data.conformal ? <RiskBadge tier={data.conformal.verdict} /> : null}
-                {data.dataset_flag !== null ? (
-                  <span
-                    className="px-2 py-0.5 rounded text-xs font-mono-code border"
-                    style={{ borderColor: "var(--border-strong)", color: "var(--text-secondary)" }}
-                  >
-                    Ref FLAG={data.dataset_flag} ({data.split})
-                  </span>
-                ) : null}
-              </div>
-              <div className="text-xs" style={{ color: "var(--text-secondary)" }}>
-                {data.period} · {data.quality.days} days · Measured coverage{" "}
-                {(data.quality.coverage * 100).toFixed(1)}%
-                {data.archetype ? ` · Archetype: ${data.archetype.archetype_name}` : ""}
-              </div>
-            </div>
-
-            <div className="flex flex-wrap items-center gap-4">
-              <div className="text-right">
-                <div className="text-xs" style={{ color: "var(--text-secondary)" }}>
-                  Theft probability
+          {/* Hero Risk Strip + SQLite Workflow + 3D IEC Meter Hardware Twin */}
+          <div className="grid grid-cols-1 xl:grid-cols-12 gap-5 items-start">
+            <div className="xl:col-span-7 space-y-5">
+              <section className="panel p-5 flex flex-col lg:flex-row lg:items-center justify-between gap-4">
+                <div className="space-y-1.5">
+                  <div className="flex flex-wrap items-center gap-2.5">
+                    <span className="font-mono-code text-base font-semibold">{data.cons_no}</span>
+                    <RiskBadge tier={data.risk_tier} />
+                    {data.conformal ? <RiskBadge tier={data.conformal.verdict} /> : null}
+                    {data.dataset_flag !== null ? (
+                      <span
+                        className="px-2 py-0.5 rounded text-xs font-mono-code border"
+                        style={{ borderColor: "var(--border-strong)", color: "var(--text-secondary)" }}
+                      >
+                        Ref FLAG={data.dataset_flag} ({data.split})
+                      </span>
+                    ) : null}
+                  </div>
+                  <div className="text-xs" style={{ color: "var(--text-secondary)" }}>
+                    {data.period} · {data.quality.days} days · Measured coverage{" "}
+                    {(data.quality.coverage * 100).toFixed(1)}%
+                    {data.archetype ? ` · Archetype: ${data.archetype.archetype_name}` : ""}
+                  </div>
                 </div>
-                <div className="text-2xl font-bold font-display tabular-nums">
-                  {data.predicted_probability !== null ? `${(data.predicted_probability * 100).toFixed(1)}%` : "N/A"}
-                </div>
-              </div>
-              {mode === "dataset" ? (
-                <a
-                  href={api.ticketUrl(data.cons_no, tariff)}
-                  className="inline-flex items-center gap-2 px-4 py-2 rounded-lg text-sm font-semibold text-white"
-                  style={{ backgroundColor: "var(--accent)" }}
-                >
-                  <FileDown className="w-4 h-4" /> A4 PDF Ticket
-                </a>
-              ) : null}
-            </div>
-          </section>
 
-          {/* Persistent Field-Audit Case Tracker */}
-          {mode === "dataset" ? (
-            <section className="panel p-4 space-y-3">
-              <div className="flex flex-col md:flex-row md:items-center justify-between gap-3">
-                <div className="flex items-center gap-2">
-                  <ClipboardCheck className="w-4 h-4" style={{ color: "var(--accent)" }} />
-                  <h2 className="text-sm font-semibold">Field audit workflow (SQLite)</h2>
-                  {caseSavedMsg ? (
-                    <span className="inline-flex items-center gap-1 text-xs font-medium" style={{ color: "var(--signal-low)" }}>
-                      <CheckCircle2 className="w-3.5 h-3.5" /> {caseSavedMsg}
-                    </span>
+                <div className="flex flex-wrap items-center gap-4">
+                  <div className="text-right">
+                    <div className="text-xs" style={{ color: "var(--text-secondary)" }}>
+                      Theft probability
+                    </div>
+                    <div className="text-2xl font-bold font-display tabular-nums">
+                      {data.predicted_probability !== null ? `${(data.predicted_probability * 100).toFixed(1)}%` : "N/A"}
+                    </div>
+                  </div>
+                  {mode === "dataset" ? (
+                    <a
+                      href={api.ticketUrl(data.cons_no, tariff)}
+                      className="inline-flex items-center gap-2 px-4 py-2 rounded-lg text-sm font-semibold text-white"
+                      style={{ backgroundColor: "var(--accent)" }}
+                    >
+                      <FileDown className="w-4 h-4" /> A4 PDF Ticket
+                    </a>
                   ) : null}
                 </div>
-                <div className="flex flex-wrap items-center gap-1.5">
-                  {(
-                    [
-                      ["queued", "Queued"],
-                      ["dispatched", "Dispatched"],
-                      ["confirmed_theft", "Confirmed Theft"],
-                      ["false_alarm", "False Alarm"],
-                    ] as const
-                  ).map(([val, label]) => (
-                    <button
-                      key={val}
-                      onClick={() => setCaseStatus(val)}
-                      className="px-2.5 py-1 rounded-md text-xs font-semibold border cursor-pointer"
+              </section>
+
+              {mode === "dataset" ? (
+                <section className="panel p-4 space-y-3">
+                  <div className="flex flex-col md:flex-row md:items-center justify-between gap-3">
+                    <div className="flex items-center gap-2">
+                      <ClipboardCheck className="w-4 h-4" style={{ color: "var(--accent)" }} />
+                      <h2 className="text-sm font-semibold">Field audit workflow (SQLite)</h2>
+                      {caseSavedMsg ? (
+                        <span className="inline-flex items-center gap-1 text-xs font-medium" style={{ color: "var(--signal-low)" }}>
+                          <CheckCircle2 className="w-3.5 h-3.5" /> {caseSavedMsg}
+                        </span>
+                      ) : null}
+                    </div>
+                    <div className="flex flex-wrap items-center gap-1.5">
+                      {(
+                        [
+                          ["queued", "Queued"],
+                          ["dispatched", "Dispatched"],
+                          ["confirmed_theft", "Confirmed Theft"],
+                          ["false_alarm", "False Alarm"],
+                        ] as const
+                      ).map(([val, label]) => (
+                        <button
+                          key={val}
+                          onClick={() => setCaseStatus(val)}
+                          className="px-2.5 py-1 rounded-md text-xs font-semibold border cursor-pointer"
+                          style={{
+                            backgroundColor: caseStatus === val ? "var(--accent)" : "var(--bg-canvas)",
+                            borderColor: caseStatus === val ? "var(--accent)" : "var(--border-strong)",
+                            color: caseStatus === val ? "#ffffff" : "var(--text-secondary)",
+                          }}
+                        >
+                          {label}
+                        </button>
+                      ))}
+                    </div>
+                  </div>
+                  <div className="flex flex-col sm:flex-row gap-2">
+                    <input
+                      type="text"
+                      value={caseNotes}
+                      onChange={(e) => setCaseNotes(e.target.value)}
+                      placeholder="Inspector notes (seal status, bypass wire check, meter reading verification)..."
+                      className="flex-1 px-3 py-2 text-xs rounded-lg border"
                       style={{
-                        backgroundColor: caseStatus === val ? "var(--accent)" : "var(--bg-canvas)",
-                        borderColor: caseStatus === val ? "var(--accent)" : "var(--border-strong)",
-                        color: caseStatus === val ? "#ffffff" : "var(--text-secondary)",
+                        backgroundColor: "var(--bg-canvas)",
+                        borderColor: "var(--border-strong)",
+                        color: "var(--text-primary)",
                       }}
+                    />
+                    <button
+                      onClick={saveCaseRecord}
+                      disabled={savingCase}
+                      className="px-4 py-2 rounded-lg text-xs font-semibold text-white cursor-pointer disabled:opacity-50 shrink-0"
+                      style={{ backgroundColor: "var(--accent)" }}
                     >
-                      {label}
+                      {savingCase ? "Saving..." : "Save case status"}
                     </button>
-                  ))}
-                </div>
-              </div>
-              <div className="flex flex-col sm:flex-row gap-2">
-                <input
-                  type="text"
-                  value={caseNotes}
-                  onChange={(e) => setCaseNotes(e.target.value)}
-                  placeholder="Inspector notes (seal status, bypass wire check, meter reading verification)..."
-                  className="flex-1 px-3 py-2 text-xs rounded-lg border"
-                  style={{
-                    backgroundColor: "var(--bg-canvas)",
-                    borderColor: "var(--border-strong)",
-                    color: "var(--text-primary)",
-                  }}
-                />
-                <button
-                  onClick={saveCaseRecord}
-                  disabled={savingCase}
-                  className="px-4 py-2 rounded-lg text-xs font-semibold text-white cursor-pointer disabled:opacity-50 shrink-0"
-                  style={{ backgroundColor: "var(--accent)" }}
-                >
-                  {savingCase ? "Saving..." : "Save case status"}
-                </button>
-              </div>
-            </section>
-          ) : null}
+                  </div>
+                </section>
+              ) : (
+                <section className="panel p-4 text-xs" style={{ color: "var(--text-secondary)" }}>
+                  Live hardware twin updates directly from the synthetic/uploaded trace—drag the simulator sliders or upload a CSV to see physical bypass state change.
+                </section>
+              )}
+            </div>
+
+            <div className="xl:col-span-5">
+              <SmartMeterHardware3D
+                consNo={data.cons_no}
+                meanKwh={
+                  data.daily.length > 0
+                    ? data.daily.reduce((sum, pt) => sum + pt.cleaned_kwh, 0) / data.daily.length
+                    : null
+                }
+                probPct={data.predicted_probability !== null ? data.predicted_probability * 100 : null}
+                riskTier={data.risk_tier}
+                tamperDetected={Boolean(data.tamper_impact?.detected)}
+                tamperDate={data.tamper_impact?.tamper_date ?? null}
+              />
+            </div>
+          </div>
 
           {/* Tamper Impact Banner + Daily Consumption Chart */}
           <section className="panel p-5 space-y-4">

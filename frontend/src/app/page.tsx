@@ -3,7 +3,7 @@
 import React, { useEffect, useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { ArrowRight, CheckCircle2, Search, ShieldCheck, TrendingUp, Zap } from "lucide-react";
+import { ArrowRight, Box, CheckCircle2, Search, ShieldCheck, TrendingUp, Zap } from "lucide-react";
 import {
   Bar,
   BarChart,
@@ -178,9 +178,41 @@ export default function OverviewPage() {
           </form>
         </div>
 
-        {/* Showcase quick links */}
-        <div className="mt-6 pt-5 border-t" style={{ borderColor: "var(--border-subtle)" }}>
-          <div className="text-xs font-medium mb-3" style={{ color: "var(--text-secondary)" }}>
+      {/* Showcase quick links + 3D Feeder Portal */}
+        <div className="mt-6 pt-5 border-t space-y-4" style={{ borderColor: "var(--border-subtle)" }}>
+          <Link
+            href="/grid-3d"
+            className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 p-4 rounded-xl border transition-colors"
+            style={{
+              backgroundColor: "var(--accent-soft)",
+              borderColor: "var(--border-strong)",
+            }}
+          >
+            <div className="flex items-start sm:items-center gap-3">
+              <div
+                className="w-10 h-10 rounded-lg flex items-center justify-center shrink-0 text-white"
+                style={{ backgroundColor: "var(--accent)" }}
+              >
+                <Box className="w-5 h-5" />
+              </div>
+              <div>
+                <div className="text-sm font-semibold flex items-center gap-2">
+                  <span>Explore the Interactive 3D Urban Feeder Digital Twin</span>
+                  <span className="px-1.5 py-0.5 rounded text-[10px] font-mono-code font-bold text-white" style={{ backgroundColor: "var(--accent)" }}>
+                    WebGL2 PBR
+                  </span>
+                </div>
+                <p className="text-xs mt-0.5" style={{ color: "var(--text-secondary)" }}>
+                  Inspect 48 live meters in a realistic distribution streetscape with MV/LV substation, physical bypass jumpers, solar shifts &amp; crew routing.
+                </p>
+              </div>
+            </div>
+            <span className="inline-flex items-center gap-1.5 text-xs font-semibold shrink-0" style={{ color: "var(--accent)" }}>
+              Launch 3D Scene <ArrowRight className="w-3.5 h-3.5" />
+            </span>
+          </Link>
+
+          <div className="text-xs font-medium" style={{ color: "var(--text-secondary)" }}>
             Inspect curated validation showcase meters
           </div>
           <div className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4 gap-3">
@@ -213,7 +245,7 @@ export default function OverviewPage() {
 
       {/* Primary KPI row */}
       <section className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
-        <div className="panel p-5">
+        <div className="panel p-5 border-t-2" style={{ borderTopColor: "var(--accent)" }}>
           <div className="text-xs font-medium" style={{ color: "var(--text-secondary)" }}>
             Untouched test PR-AUC
           </div>
@@ -222,7 +254,7 @@ export default function OverviewPage() {
             +0.0987 over v1 baseline (0.2267)
           </div>
         </div>
-        <div className="panel p-5">
+        <div className="panel p-5 border-t-2" style={{ borderTopColor: "var(--signal-low)" }}>
           <div className="text-xs font-medium" style={{ color: "var(--text-secondary)" }}>
             Untouched test Top-100 hits
           </div>
@@ -231,7 +263,7 @@ export default function OverviewPage() {
             {(testTop100 / 0.0901).toFixed(2)}x random door-to-door lift
           </div>
         </div>
-        <div className="panel p-5">
+        <div className="panel p-5 border-t-2" style={{ borderTopColor: "var(--accent)" }}>
           <div className="text-xs font-medium" style={{ color: "var(--text-secondary)" }}>
             Untouched test ROC-AUC
           </div>
@@ -240,7 +272,7 @@ export default function OverviewPage() {
             {data.dataset_summary.test_active.toLocaleString()} held-out meters
           </div>
         </div>
-        <div className="panel p-5">
+        <div className="panel p-5 border-t-2" style={{ borderTopColor: "var(--signal-watch)" }}>
           <div className="text-xs font-medium" style={{ color: "var(--text-secondary)" }}>
             Vacation honest false alarms
           </div>
