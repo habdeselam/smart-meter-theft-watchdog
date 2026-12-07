@@ -38,3 +38,6 @@ desktop.ini
 *.log
 tmp/
 scratch/
+catboost_info/
+frontend/node_modules/
+frontend/.next/

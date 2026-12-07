@@ -13,18 +13,23 @@ from sklearn.metrics import average_precision_score, roc_auc_score
 
 from src.evaluation import evaluate
 from src.features_v2 import FEATURE_V2_COLUMNS
+from src.features_v3 import FEATURE_V3_COLUMNS
 
 ROOT = Path(__file__).resolve().parent.parent
-BUNDLE_PATH = ROOT / "models" / "model_v2_bundle.joblib"
+V3_BUNDLE_PATH = ROOT / "models" / "model_v3_bundle.joblib"
+V2_BUNDLE_PATH = ROOT / "models" / "model_v2_bundle.joblib"
 RAW_DATA_PATH = ROOT / "data" / "raw" / "data.csv"
 SPLIT_PATH = ROOT / "data" / "processed" / "split.csv"
+FEATURES_V3_PATH = ROOT / "data" / "processed" / "features_v3.csv"
 FEATURES_V2_PATH = ROOT / "data" / "processed" / "features_v2.csv"
 AL_CURVE_CSV = ROOT / "report" / "results" / "v2_active_learning_curve.csv"
 
 
 @functools.lru_cache(maxsize=1)
 def _load_bundle() -> dict[str, object]:
-    return joblib.load(BUNDLE_PATH)
+    if V3_BUNDLE_PATH.exists():
+        return joblib.load(V3_BUNDLE_PATH)
+    return joblib.load(V2_BUNDLE_PATH)
 
 
 @functools.lru_cache(maxsize=1)
@@ -35,8 +40,18 @@ def _load_split_and_labels() -> tuple[pd.DataFrame, pd.Series]:
 
 
 @functools.lru_cache(maxsize=1)
-def _load_cached_features_v2() -> pd.DataFrame:
+def _load_cached_features() -> pd.DataFrame:
+    bundle = _load_bundle()
+    base_cols = _active_base_cols(bundle)
+    if len(base_cols) >= len(FEATURE_V3_COLUMNS) and FEATURES_V3_PATH.exists():
+        return pd.read_csv(FEATURES_V3_PATH, index_col="CONS_NO")
     return pd.read_csv(FEATURES_V2_PATH, index_col="CONS_NO")
+
+
+def _active_base_cols(bundle: dict[str, object]) -> list[str]:
+    if "feature_columns" in bundle:
+        return list(bundle["feature_columns"])
+    return list(bundle.get("feature_v2_columns", FEATURE_V2_COLUMNS))
 
 
 @functools.lru_cache(maxsize=1)
@@ -44,21 +59,22 @@ def _baseline_val_state() -> tuple[np.ndarray, np.ndarray, np.ndarray, np.ndarra
     """Precompute and cache labelled/val transformed matrices and baseline val metrics."""
     bundle = _load_bundle()
     unsup_featurizer = bundle["unsup_featurizer"]
+    base_cols = _active_base_cols(bundle)
     split_df, labels = _load_split_and_labels()
-    feats_36 = _load_cached_features_v2().reindex(split_df.index)
+    feats_df = _load_cached_features().reindex(split_df.index)
     active = split_df["active"].astype(bool)
 
     lab_mask = split_df["split"].eq("labelled") & active
     val_mask = split_df["split"].eq("val") & active
 
-    X_lab_45 = unsup_featurizer.transform(feats_36.loc[lab_mask, list(FEATURE_V2_COLUMNS)].to_numpy(dtype=np.float64))
+    X_lab_ext = unsup_featurizer.transform(feats_df.loc[lab_mask, base_cols].to_numpy(dtype=np.float64))
     y_lab = labels.loc[lab_mask].to_numpy(dtype=int)
-    X_val_45 = unsup_featurizer.transform(feats_36.loc[val_mask, list(FEATURE_V2_COLUMNS)].to_numpy(dtype=np.float64))
+    X_val_ext = unsup_featurizer.transform(feats_df.loc[val_mask, base_cols].to_numpy(dtype=np.float64))
     y_val = labels.loc[val_mask].to_numpy(dtype=int)
 
     base_model = _fast_lgbm()
-    base_model.fit(X_lab_45, y_lab)
-    p_val_before = base_model.predict_proba(X_val_45)[:, 1]
+    base_model.fit(X_lab_ext, y_lab)
+    p_val_before = base_model.predict_proba(X_val_ext)[:, 1]
     before_eval = evaluate(y_val, p_val_before, threshold=float(bundle["risk_cutoffs"]["Watchlist"]))
     before_metrics = {
         "ap": round(float(average_precision_score(y_val, p_val_before)), 4),
@@ -66,7 +82,7 @@ def _baseline_val_state() -> tuple[np.ndarray, np.ndarray, np.ndarray, np.ndarra
         "roc_auc": before_eval["roc_auc"],
         "top100_hits": before_eval["top100_hits"],
     }
-    return X_lab_45, y_lab, X_val_45, y_val, before_metrics
+    return X_lab_ext, y_lab, X_val_ext, y_val, before_metrics
 
 
 def _fast_lgbm() -> LGBMClassifier:
@@ -139,15 +155,16 @@ def retrain_with_feedback(
     t0 = time.perf_counter()
     bundle = _load_bundle()
     unsup_featurizer = bundle["unsup_featurizer"]
-    split_df, labels = _load_split_and_labels()
-    feats_36 = (_load_cached_features_v2() if features_v2_df is None else features_v2_df).reindex(split_df.index)
+    base_cols = _active_base_cols(bundle)
+    split_df, _ = _load_split_and_labels()
+    feats_df = (_load_cached_features() if features_v2_df is None else features_v2_df).reindex(split_df.index)
 
     active = split_df["active"].astype(bool)
     lab_mask = split_df["split"].eq("labelled") & active
     protected_ids = set(split_df.index[split_df["split"].isin(["val", "test"])].astype(str))
 
-    X_lab_45, y_lab_orig, X_val_45, y_val, before_metrics = _baseline_val_state()
-    lab_ids = feats_36.index[lab_mask].astype(str).tolist()
+    X_lab_ext, y_lab_orig, X_val_ext, y_val, before_metrics = _baseline_val_state()
+    lab_ids = feats_df.index[lab_mask].astype(str).tolist()
     lab_pos = {cid: idx for idx, cid in enumerate(lab_ids)}
     y_lab_arr = y_lab_orig.copy()
 
@@ -156,7 +173,7 @@ def retrain_with_feedback(
     n_valid = 0
     for rec in feedback_records:
         cid = str(rec["cons_no"])
-        if cid in feats_36.index and cid not in protected_ids:
+        if cid in feats_df.index and cid not in protected_ids:
             lbl = 1 if int(rec["label"]) == 1 else 0
             n_valid += 1
             if cid in lab_pos:
@@ -166,18 +183,18 @@ def retrain_with_feedback(
                 extra_labels.append(lbl)
 
     if extra_ids:
-        X_extra_45 = unsup_featurizer.transform(
-            feats_36.loc[extra_ids, list(FEATURE_V2_COLUMNS)].to_numpy(dtype=np.float64)
+        X_extra_ext = unsup_featurizer.transform(
+            feats_df.loc[extra_ids, base_cols].to_numpy(dtype=np.float64)
         )
-        X_comb_45 = np.vstack([X_lab_45, X_extra_45])
+        X_comb_ext = np.vstack([X_lab_ext, X_extra_ext])
         y_comb = np.concatenate([y_lab_arr, np.array(extra_labels, dtype=int)])
     else:
-        X_comb_45 = X_lab_45
+        X_comb_ext = X_lab_ext
         y_comb = y_lab_arr
 
     updated_model = _fast_lgbm()
-    updated_model.fit(X_comb_45, y_comb)
-    p_val_after = updated_model.predict_proba(X_val_45)[:, 1]
+    updated_model.fit(X_comb_ext, y_comb)
+    p_val_after = updated_model.predict_proba(X_val_ext)[:, 1]
     after_eval = evaluate(y_val, p_val_after, threshold=float(bundle["risk_cutoffs"]["Watchlist"]))
     after_metrics = {
         "ap": round(float(average_precision_score(y_val, p_val_after)), 4),
@@ -205,23 +222,24 @@ def simulate_active_learning_curve(
     """Compare Uncertainty Sampling, High-Risk Querying, and Random Audits on the unlabelled pool."""
     bundle = _load_bundle()
     unsup_featurizer = bundle["unsup_featurizer"]
+    base_cols = _active_base_cols(bundle)
     watch_thr = float(bundle["risk_cutoffs"]["Watchlist"])
 
     split_df, labels = _load_split_and_labels()
-    feats_36 = _load_cached_features_v2().reindex(split_df.index)
+    feats_df = _load_cached_features().reindex(split_df.index)
     active = split_df["active"].astype(bool)
 
     lab_mask = split_df["split"].eq("labelled") & active
     unlab_mask = split_df["split"].eq("unlabelled") & active
     val_mask = split_df["split"].eq("val") & active
 
-    X_lab_45 = unsup_featurizer.transform(feats_36.loc[lab_mask, list(FEATURE_V2_COLUMNS)].to_numpy(dtype=np.float64))
+    X_lab_45 = unsup_featurizer.transform(feats_df.loc[lab_mask, base_cols].to_numpy(dtype=np.float64))
     y_lab = labels.loc[lab_mask].to_numpy(dtype=int)
 
-    X_pool_45 = unsup_featurizer.transform(feats_36.loc[unlab_mask, list(FEATURE_V2_COLUMNS)].to_numpy(dtype=np.float64))
+    X_pool_45 = unsup_featurizer.transform(feats_df.loc[unlab_mask, base_cols].to_numpy(dtype=np.float64))
     y_pool = labels.loc[unlab_mask].to_numpy(dtype=int)
 
-    X_val_45 = unsup_featurizer.transform(feats_36.loc[val_mask, list(FEATURE_V2_COLUMNS)].to_numpy(dtype=np.float64))
+    X_val_45 = unsup_featurizer.transform(feats_df.loc[val_mask, base_cols].to_numpy(dtype=np.float64))
     y_val = labels.loc[val_mask].to_numpy(dtype=int)
 
     rng = np.random.default_rng(seed)

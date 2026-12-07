@@ -1,4 +1,4 @@
-"""Forensic smart-meter analytics: tamper-date & DZD loss, TreeSHAP, twins, and consensus.
+"""Forensic smart-meter analytics: tamper-date, TreeSHAP, twins, consensus, archetypes, conformal & counterfactuals.
 
 All public functions accept standard DataFrames/Series and return clean JSON-serializable
 Python dicts ready for FastAPI, React/Next.js, or Streamlit rendering.
@@ -14,27 +14,63 @@ import numpy as np
 import pandas as pd
 import shap
 
-from src.features_v2 import FEATURE_V2_COLUMNS, FEATURE_V2_LABELS, align_and_clean_v2, build_features_v2
+from src.counterfactuals import generate_counterfactual
+from src.features_v2 import FEATURE_V2_COLUMNS, align_and_clean_v2, build_features_v2
+from src.features_v3 import FEATURE_V3_COLUMNS, FEATURE_V3_LABELS, build_features_v3
+from src.monitoring import detect_batch_drift, optimize_audit_roi
 from src.preprocessing import is_active
 
 ROOT = Path(__file__).resolve().parent.parent
-BUNDLE_PATH = ROOT / "models" / "model_v2_bundle.joblib"
+V3_BUNDLE_PATH = ROOT / "models" / "model_v3_bundle.joblib"
+V2_BUNDLE_PATH = ROOT / "models" / "model_v2_bundle.joblib"
 DEFAULT_TARIFF_DZD_PER_KWH = 5.35
+
+__all__ = [
+    "DEFAULT_TARIFF_DZD_PER_KWH",
+    "estimate_tamper_impact",
+    "explain_meter",
+    "find_nearest_twins",
+    "three_model_consensus",
+    "analyze_meter_full",
+    "detect_batch_drift",
+    "optimize_audit_roi",
+]
 
 
 @functools.lru_cache(maxsize=1)
 def _load_bundle() -> dict[str, object]:
-    if not BUNDLE_PATH.exists():
-        raise FileNotFoundError(
-            f"{BUNDLE_PATH} not found. Run `python -m src.train_v2` first."
-        )
-    return joblib.load(BUNDLE_PATH)
+    if V3_BUNDLE_PATH.exists():
+        return joblib.load(V3_BUNDLE_PATH)
+    if V2_BUNDLE_PATH.exists():
+        return joblib.load(V2_BUNDLE_PATH)
+    raise FileNotFoundError(
+        f"Neither {V3_BUNDLE_PATH} nor {V2_BUNDLE_PATH} found. Run `python -m src.train_v3` first."
+    )
 
 
 @functools.lru_cache(maxsize=1)
 def _get_tree_explainer() -> shap.TreeExplainer:
     bundle = _load_bundle()
     return shap.TreeExplainer(bundle["tree_explainer_model"])
+
+
+def _base_feature_columns(bundle: dict[str, object]) -> list[str]:
+    if "feature_columns" in bundle:
+        return list(bundle["feature_columns"])
+    return list(bundle.get("feature_v2_columns", FEATURE_V2_COLUMNS))
+
+
+def _extract_base_and_full(df_single: pd.DataFrame, bundle: dict[str, object]) -> tuple[np.ndarray, np.ndarray, np.ndarray]:
+    base_cols = _base_feature_columns(bundle)
+    if len(base_cols) >= len(FEATURE_V3_COLUMNS):
+        f_base = build_features_v3(df_single)
+    else:
+        f_base = build_features_v2(df_single)
+    X_base = np.nan_to_num(f_base[base_cols].to_numpy(dtype=np.float64), nan=0.0, posinf=0.0, neginf=0.0)
+    X_full = bundle["unsup_featurizer"].transform(X_base)
+    n_cols = int(bundle["n_model_features"])
+    X_model = X_full[:, :n_cols]
+    return X_base, X_full, X_model
 
 
 def _classify_tier(probability: float, cutoffs: dict[str, float]) -> str:
@@ -116,7 +152,6 @@ def estimate_tamper_impact(
     pre_months = dates[:best_k].month.to_numpy()
     post_months = dates[best_k:].month.to_numpy()
 
-    # Seasonality-adjusted counterfactual baseline using matched pre-drop calendar months
     month_baseline: dict[int, float] = {}
     for m in range(1, 13):
         m_mask = pre_months == m
@@ -186,16 +221,16 @@ def _normalize_shap_output(shap_values, expected_value) -> tuple[np.ndarray, flo
     return vec, base
 
 
-def _explain_from_x45(X_45: np.ndarray, X_model: np.ndarray, top_n: int = 8) -> dict[str, object]:
+def _explain_from_full(X_full: np.ndarray, X_model: np.ndarray, top_n: int = 8) -> dict[str, object]:
     bundle = _load_bundle()
     explainer = _get_tree_explainer()
     with warnings.catch_warnings():
         warnings.filterwarnings("ignore", message="LightGBM binary classifier with TreeExplainer*")
-        sv_raw = explainer.shap_values(X_45)
+        sv_raw = explainer.shap_values(X_full)
     sv_vec, base_val = _normalize_shap_output(sv_raw, explainer.expected_value)
 
     all_cols: list[str] = list(bundle["all_columns"])
-    values_row = np.ravel(X_45[0])
+    values_row = np.ravel(X_full[0])
     order = np.argsort(np.abs(sv_vec))[::-1][: max(1, int(top_n))]
 
     drivers = []
@@ -204,7 +239,7 @@ def _explain_from_x45(X_45: np.ndarray, X_model: np.ndarray, top_n: int = 8) -> 
         sv = float(sv_vec[int(idx)])
         drivers.append({
             "feature": col,
-            "label": FEATURE_V2_LABELS.get(col, col),
+            "label": FEATURE_V3_LABELS.get(col, col),
             "value": round(float(values_row[int(idx)]), 4),
             "shap_value": round(sv, 5),
             "direction": "increases_risk" if sv > 0 else "decreases_risk",
@@ -227,21 +262,19 @@ def explain_meter(df_single: pd.DataFrame, top_n: int = 8) -> dict[str, object]:
     """Compute per-meter TreeSHAP drivers and calibrated probability for one meter."""
     row = _extract_single_row(df_single)
     bundle = _load_bundle()
-    f36 = build_features_v2(row)
-    X_45 = bundle["unsup_featurizer"].transform(f36[list(FEATURE_V2_COLUMNS)].to_numpy(dtype=np.float64))
-    n_cols = int(bundle["n_model_features"])
-    return _explain_from_x45(X_45, X_45[:, :n_cols], top_n=top_n)
+    _, X_full, X_model = _extract_base_and_full(row, bundle)
+    return _explain_from_full(X_full, X_model, top_n=top_n)
 
 
-def _twins_from_x45(
-    X_45: np.ndarray,
+def _twins_from_full(
+    X_full: np.ndarray,
     meter_id: str | None = None,
     k_thieves: int = 3,
     k_honest: int = 3,
 ) -> dict[str, object]:
     bundle = _load_bundle()
     scaled_query = np.clip(
-        np.nan_to_num(bundle["twin_scaler"].transform(X_45), nan=0.0, posinf=15.0, neginf=-15.0),
+        np.nan_to_num(bundle["twin_scaler"].transform(X_full), nan=0.0, posinf=15.0, neginf=-15.0),
         -15.0,
         15.0,
     )[0]
@@ -299,24 +332,22 @@ def find_nearest_twins(
     k_thieves: int = 3,
     k_honest: int = 3,
 ) -> dict[str, object]:
-    """Find the closest confirmed thieves and honest meters in 45D scaled feature space."""
+    """Find the closest confirmed thieves and honest meters in scaled feature space."""
     row = _extract_single_row(df_single)
     bundle = _load_bundle()
     meter_id = str(row["CONS_NO"].iloc[0]) if "CONS_NO" in row.columns else str(row.index[0])
-    f36 = build_features_v2(row)
-    X_45 = bundle["unsup_featurizer"].transform(f36[list(FEATURE_V2_COLUMNS)].to_numpy(dtype=np.float64))
-    return _twins_from_x45(X_45, meter_id=meter_id, k_thieves=k_thieves, k_honest=k_honest)
+    _, X_full, _ = _extract_base_and_full(row, bundle)
+    return _twins_from_full(X_full, meter_id=meter_id, k_thieves=k_thieves, k_honest=k_honest)
 
 
-def _consensus_from_x45(X_36: np.ndarray, X_45: np.ndarray) -> dict[str, object]:
+def _consensus_from_full(X_full: np.ndarray, X_model: np.ndarray, n_base_cols: int, pred_prob: float | None = None) -> dict[str, object]:
     bundle = _load_bundle()
     cutoffs = bundle["risk_cutoffs"]
     watch_thr = float(cutoffs["Watchlist"])
-    n_cols = int(bundle["n_model_features"])
 
-    p_sup = float(bundle["model"].predict_proba(X_45[:, :n_cols])[:, 1][0])
-    p_knn = float(bundle["knn_model"].predict_proba(X_45)[:, 1][0])
-    if_score = float(X_45[0, len(FEATURE_V2_COLUMNS)])
+    p_sup = float(bundle["model"].predict_proba(X_model)[:, 1][0]) if pred_prob is None else float(pred_prob)
+    p_knn = float(bundle["knn_model"].predict_proba(X_full)[:, 1][0])
+    if_score = float(X_full[0, n_base_cols])
     ref_scores = bundle["unsup_featurizer"].iforest_ref_scores_
     if_pct = float(
         np.clip(
@@ -336,6 +367,7 @@ def _consensus_from_x45(X_36: np.ndarray, X_45: np.ndarray) -> dict[str, object]
     else:
         agreement = "Mixed Signals"
 
+    knn_name = f"v{str(bundle.get('version', '2'))[0]}_knn_{X_full.shape[1]}feat"
     return {
         "supervised_v2": {
             "model": str(bundle["model_name"]),
@@ -343,7 +375,7 @@ def _consensus_from_x45(X_36: np.ndarray, X_45: np.ndarray) -> dict[str, object]
             "tier": _classify_tier(p_sup, cutoffs),
         },
         "knn_neighbor": {
-            "model": "v2_knn_45feat",
+            "model": knn_name,
             "probability": round(p_knn, 5),
             "tier": _classify_tier(p_knn, cutoffs),
         },
@@ -359,21 +391,21 @@ def _consensus_from_x45(X_36: np.ndarray, X_45: np.ndarray) -> dict[str, object]
 
 
 def three_model_consensus(df_single: pd.DataFrame) -> dict[str, object]:
-    """Compare supervised ensemble, k-NN neighbor track, and unsupervised Isolation Forest."""
+    """Compare supervised winner, k-NN neighbor track, and unsupervised Isolation Forest."""
     row = _extract_single_row(df_single)
     bundle = _load_bundle()
-    f36 = build_features_v2(row)
-    X_36 = f36[list(FEATURE_V2_COLUMNS)].to_numpy(dtype=np.float64)
-    X_45 = bundle["unsup_featurizer"].transform(X_36)
-    return _consensus_from_x45(X_36, X_45)
+    base_cols = _base_feature_columns(bundle)
+    _, X_full, X_model = _extract_base_and_full(row, bundle)
+    return _consensus_from_full(X_full, X_model, n_base_cols=len(base_cols))
 
 
 def analyze_meter_full(
     df_single: pd.DataFrame,
     tariff_dzd_per_kwh: float = DEFAULT_TARIFF_DZD_PER_KWH,
     top_n_drivers: int = 8,
+    conformal_alpha: float = 0.10,
 ) -> dict[str, object]:
-    """Run cleaning, feature extraction, prediction, tamper impact, SHAP, twins, and consensus in one pass."""
+    """Run cleaning, features, tamper impact, SHAP, twins, consensus, archetype, conformal & counterfactuals."""
     row = _extract_single_row(df_single)
     meter_id = str(row["CONS_NO"].iloc[0]) if "CONS_NO" in row.columns else str(row.index[0])
 
@@ -394,26 +426,63 @@ def analyze_meter_full(
             "explanation": None,
             "nearest_twins": None,
             "consensus": None,
+            "archetype": None,
+            "conformal": None,
+            "counterfactual": None,
         }
 
     bundle = _load_bundle()
-    f36 = build_features_v2(raw_for_clean, cleaned_df=cleaned_df, raw_days=raw_days)
-    X_36 = f36[list(FEATURE_V2_COLUMNS)].to_numpy(dtype=np.float64)
-    X_45 = bundle["unsup_featurizer"].transform(X_36)
-    n_cols = int(bundle["n_model_features"])
-    X_model = X_45[:, :n_cols]
+    base_cols = _base_feature_columns(bundle)
+    if len(base_cols) >= len(FEATURE_V3_COLUMNS):
+        f_base = build_features_v3(raw_for_clean, cleaned_df=cleaned_df, raw_days=raw_days)
+    else:
+        f_base = build_features_v2(raw_for_clean, cleaned_df=cleaned_df, raw_days=raw_days)
 
-    explanation = _explain_from_x45(X_45, X_model, top_n=top_n_drivers)
-    nearest_twins = _twins_from_x45(X_45, meter_id=meter_id, k_thieves=3, k_honest=3)
-    consensus = _consensus_from_x45(X_36, X_45)
+    X_base = np.nan_to_num(f_base[base_cols].to_numpy(dtype=np.float64), nan=0.0, posinf=0.0, neginf=0.0)
+    X_full = bundle["unsup_featurizer"].transform(X_base)
+    n_cols = int(bundle["n_model_features"])
+    X_model = X_full[:, :n_cols]
+
+    explanation = _explain_from_full(X_full, X_model, top_n=top_n_drivers)
+    pred_prob = float(explanation["predicted_probability"])
+    nearest_twins = _twins_from_full(X_full, meter_id=meter_id, k_thieves=3, k_honest=3)
+    consensus = _consensus_from_full(X_full, X_model, n_base_cols=len(base_cols), pred_prob=pred_prob)
+
+    archetype = (
+        bundle["archetype_classifier"].predict_one(X_base[0])
+        if "archetype_classifier" in bundle and bundle["archetype_classifier"] is not None
+        else None
+    )
+    conformal = (
+        bundle["conformal_calibrator"].predict_one(pred_prob, alpha=conformal_alpha)
+        if "conformal_calibrator" in bundle and bundle["conformal_calibrator"] is not None
+        else None
+    )
+    counterfactual = (
+        generate_counterfactual(
+            X_base[0],
+            bundle["model"],
+            n_cols,
+            base_cols,
+            bundle["honest_medians"],
+            bundle["risk_cutoffs"],
+            FEATURE_V3_LABELS,
+            unsup_featurizer=bundle["unsup_featurizer"],
+        )
+        if "honest_medians" in bundle and bundle["honest_medians"] is not None
+        else None
+    )
 
     return {
         "cons_no": meter_id,
         "active": True,
-        "predicted_probability": explanation["predicted_probability"],
+        "predicted_probability": pred_prob,
         "risk_tier": explanation["risk_tier"],
         "tamper_impact": tamper_impact,
         "explanation": explanation,
         "nearest_twins": nearest_twins,
         "consensus": consensus,
+        "archetype": archetype,
+        "conformal": conformal,
+        "counterfactual": counterfactual,
     }

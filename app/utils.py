@@ -6,7 +6,9 @@ from pathlib import Path
 import numpy as np
 import pandas as pd
 
-_V2_META_PATH = Path(__file__).resolve().parents[1] / "models" / "model_v2_meta.json"
+_MODELS_DIR = Path(__file__).resolve().parents[1] / "models"
+_V3_META_PATH = _MODELS_DIR / "model_v3_meta.json"
+_V2_META_PATH = _MODELS_DIR / "model_v2_meta.json"
 
 
 def _load_risk_cutoffs() -> dict[str, float]:
@@ -14,17 +16,18 @@ def _load_risk_cutoffs() -> dict[str, float]:
         "High": 0.1724,       # Validation Top-100 cutoff (v1 fallback)
         "Watchlist": 0.1448,  # Validation optimal F1 threshold (v1 fallback)
     }
-    if _V2_META_PATH.exists():
-        try:
-            meta = json.loads(_V2_META_PATH.read_text(encoding="utf-8"))
-            cutoffs = meta.get("risk_cutoffs")
-            if isinstance(cutoffs, dict) and "High" in cutoffs and "Watchlist" in cutoffs:
-                return {
-                    "High": float(cutoffs["High"]),
-                    "Watchlist": float(cutoffs["Watchlist"]),
-                }
-        except Exception:
-            pass
+    for meta_path in (_V3_META_PATH, _V2_META_PATH):
+        if meta_path.exists():
+            try:
+                meta = json.loads(meta_path.read_text(encoding="utf-8"))
+                cutoffs = meta.get("risk_cutoffs")
+                if isinstance(cutoffs, dict) and "High" in cutoffs and "Watchlist" in cutoffs:
+                    return {
+                        "High": float(cutoffs["High"]),
+                        "Watchlist": float(cutoffs["Watchlist"]),
+                    }
+            except Exception:
+                pass
     return default_v1
 
 
