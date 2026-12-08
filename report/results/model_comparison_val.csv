@@ -4,8 +4,8 @@ Hathout Abdeslam,"k-NN, tuned (StandardScaler)","StandardScaler, k=300, weights=
 Nefsi Abdelouahab,"Random Forest, tuned","min_samples_leaf=50, max_features=sqrt",0.2528,0.0032657311585615,0.454,0.2591799999999999,0.7061999999999999,0.5586606348803745,Self-Training (threshold=0.95),False,False
 Nefsi Abdelouahab,"Self-Training, honest only",threshold=0.85,0.24928,0.0024853571171966,0.448,0.2299199999999999,0.7050799999999999,,-,False,False
 Hathout Abdeslam,"Label Spreading, extended k","PowerTransformer, k=100, alpha=0.5",0.2338,0.0,0.43,0.0,0.6753,0.1277207139660722,-,False,False
-Kabouchi Imad,"Isolation Forest, tuned","n_estimators=200, max_samples=auto, max_features=1.0",0.2259,0.0012,0.434,0.2605,0.6398,0.508,-,False,False
-Kabouchi Imad,"Isolation Forest, default","n_estimators=100, max_samples=auto, max_features=1.0",0.2245,0.0033,0.436,0.2605,0.6377,,-,False,False
+Kebouchi Imad,"Isolation Forest, tuned","n_estimators=200, max_samples=auto, max_features=1.0",0.2259,0.0012,0.434,0.2605,0.6398,0.508,-,False,False
+Kebouchi Imad,"Isolation Forest, default","n_estimators=100, max_samples=auto, max_features=1.0",0.2245,0.0033,0.436,0.2605,0.6377,,-,False,False
 Nefsi Abdelouahab,Self-Training,threshold=0.85,0.2113999999999999,0.0037148351242013,0.368,0.28442,0.69356,,-,False,False
 Nefsi Abdelouahab,"Random Forest, default","min_samples_leaf=1, max_features=sqrt",0.21088,0.0025312052465179,0.3959999999999999,0.2169,0.69512,,-,False,False
 Nefsi Abdelouahab,Self-Training,threshold=0.7,0.2085999999999999,0.004297092039973,0.348,0.27612,0.7103400000000001,,-,False,False
@@ -14,5 +14,5 @@ Hathout Abdeslam,Label Spreading,"PowerTransformer, k=30, alpha=0.8",0.191,0.0,0
 Hathout Abdeslam,Label Spreading,"PowerTransformer, k=10, alpha=0.8",0.1778,0.0,0.32,0.0109,0.6584,,-,False,False
 Hathout Abdeslam,"k-NN, default","StandardScaler, k=5, weights=uniform",0.1521,0.0,0.31,0.0823,0.571,,-,False,False
 Hathout Abdeslam,"Label Spreading, StandardScaler","StandardScaler, k=30, alpha=0.5",0.151,0.0,0.31,0.0055,0.6131,,-,False,False
-Kabouchi Imad,"Local Outlier Factor, tuned","StandardScaler, n_neighbors=100, novelty=True",0.1427,0.0,0.25,0.0366,0.6136,0.14,-,False,False
-Kabouchi Imad,"Local Outlier Factor, default","StandardScaler, n_neighbors=20, novelty=True",0.13,0.0,0.2,0.0215,0.5947,,-,False,False
+Kebouchi Imad,"Local Outlier Factor, tuned","StandardScaler, n_neighbors=100, novelty=True",0.1427,0.0,0.25,0.0366,0.6136,0.14,-,False,False
+Kebouchi Imad,"Local Outlier Factor, default","StandardScaler, n_neighbors=20, novelty=True",0.13,0.0,0.2,0.0215,0.5947,,-,False,False

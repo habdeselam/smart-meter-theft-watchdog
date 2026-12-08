@@ -1,776 +1,623 @@
 # Smart Meter Electricity Theft & Consumption Anomaly Watchdog
 
-### A semi-supervised machine learning system for field audit optimisation
+### Transforming 42,372 Daily Smart-Meter Series into Field-Ready Theft Predictions for Sonelgaz
 
-**Machine Learning Mini-Project** · ESI-SBA (École Supérieure en Informatique 08-Mai-1945, Sidi Bel Abbès)
-**Supervisor:** Dr. N. DIF
-**Team:** Nefsi Abdelouahab · Hathout Abdeslam · Kebouchi Imad
+**Course:** Machine Learning Mini-Project · **Institution:** ESI-SBA (École Supérieure en Informatique 08-Mai-1945, Sidi Bel Abbès)  
+**Supervisor:** Dr. N. DIF  
+**Team:** **Nefsi Abdelouahab** (Self-Training track, `clean()` & `lvl_*` features, Meter Inspector) · **Hathout Abdeslam** (Label Spreading track, split/metrics & `drop_*` features, Batch Ranking) · **Kebouchi Imad** (Unsupervised anomaly detection, audit impact & PDF ticket)
 
-> **Final Report.** This file is the single source of the report (`ROADMAP.md`). Numbers come directly from
-> the executed notebooks named in each section (`01`–`09`), and figures live in `report/figures/` and
-> `docs/images/`. Exported to `report/Smart_Meter_Watchdog_Report.pdf`.
+> **About This Report.** This document is the Markdown companion to [Smart_Meter_Watchdog_Report.pdf](Smart_Meter_Watchdog_Report.pdf) (typeset in Typst from [report.typ](report.typ)). Every number, table, and figure comes directly from verified repository pipelines (`notebooks/01` to `10`, `src/train_v2.py`, `src/train_v3.py`, `src/train_v4.py`, `report/results/*.csv`, and `models/model_v3_meta.json`).
 
 ---
 
-## Contents
+## Table of Contents
 
-1. Introduction and motivation · Hathout Abdeslam ✅
-2. Dataset · Nefsi Abdelouahab ✅
-3. Data quality and preprocessing · Nefsi Abdelouahab ✅
-4. Behaviour analysis · Hathout Abdeslam ✅
-5. Features · Nefsi Abdelouahab ✅ (level) · Hathout Abdeslam ✅ (drop & recovery)
-6. Evaluation protocol and model selection rule · together (draft by Nefsi Abdelouahab) ✅
-7. Theory · Nefsi Abdelouahab ✅ (Random Forest, Self-Training) · Hathout Abdeslam ✅ (k-NN, Label Spreading) · Kebouchi Imad ✅ (Isolation Forest, LOF)
-8. Results · Nefsi Abdelouahab ✅ · Hathout Abdeslam ✅ · Kebouchi Imad ✅
-9. Audit impact · Kebouchi Imad ✅
-10. Comparative study, best model and selection criteria · together ✅
-11. Deployment: the web application · Nefsi Abdelouahab ✅ (meter inspector) · Hathout Abdeslam ✅ (batch ranking, home page) · Kebouchi Imad ✅ (model connection, PDF ticket)
-12. Conclusion and limitations · together ✅
-13. References ✅
+1. [Business Motivation and Value for Sonelgaz](#1-business-motivation-and-value-for-sonelgaz)
+2. [Raw Data, Quality Audit, and Cleaning Pipeline](#2-raw-data-quality-audit-and-cleaning-pipeline)
+3. [Feature Engineering: From 1,035 Daily Columns to 54 Behavioral Features](#3-feature-engineering-from-1035-daily-columns-to-54-behavioral-features)
+4. [Semi-Supervised Learning Setup, Data Splitting, and Evaluation](#4-semi-supervised-learning-setup-data-splitting-and-evaluation)
+5. [First-Generation Models on 13 Features (v1)](#5-first-generation-models-on-13-features-v1)
+6. [Feature Expansion, Gradient Boosting, and Stacking (v2, v3, and v4)](#6-feature-expansion-gradient-boosting-and-stacking-v2-v3-and-v4)
+7. [Master Model Comparison and Winner Selection](#7-master-model-comparison-and-winner-selection)
+8. [Operational Intelligence and Field Safeguards](#8-operational-intelligence-and-field-safeguards)
+9. [Deployed System and Field Workflow](#9-deployed-system-and-field-workflow)
+10. [Conclusion, Limitations, and Sonelgaz Rollout Roadmap](#10-conclusion-limitations-and-sonelgaz-rollout-roadmap)
+11. [References](#11-references)
 
 ---
 
-## 1. Introduction and motivation
+## 1. Business Motivation and Value for Sonelgaz
 
-_Owner: Hathout Abdeslam_ ✅
+### 1.1 Why Electricity Theft Detection Matters
+Power distribution networks in Algeria under Sonelgaz face persistent operational and financial strain from clandestine line tapping and meter bypassing. As smart metering rolls out across urban and semi-urban feeders, utilities collect millions of daily kilowatt-hour (kWh) readings. Without automated ranking, however, field inspectors still rely on manual tips or uniform door-to-door checks that recover very little stolen energy relative to technician labor costs.
 
-Electricity theft and illegal line tapping impose severe technical, safety, and economic losses on distribution networks worldwide—and notably in Algeria under Sonelgaz:
+We selected this topic because theft detection sits directly at the intersection of utility economics, grid stability, and public safety. Unmetered consumption creates four connected problems on the low-voltage network:
 
-- **Transformer overloads and summer blackouts:** Bypassed households run heavy loads (such as air conditioners during July–August heatwaves in Sidi Bel Abbès, Oran, or Biskra) without being billed, overloading neighborhood distribution transformers.
-- **Fire and electrocution hazards:** Amateur bypass wiring frequently defeats circuit breakers and grounding, creating lethal risks for residents and utility technicians.
-- **Under-voltage (_sous-tension_) and energy waste:** Unmetered taps degrade power quality for paying subscribers—damaging domestic appliances—and waste natural gas burned in power stations.
-- **Prohibitive field audit costs:** Smart meters stream millions of daily readings, yet physical door-to-door inspections are slow and expensive, typically covering only ~10% of subscribers and catching fewer than 10% thieves when chosen at random (8.53% in the SGCC benchmark).
+- **Summer transformer overloads and neighborhood power cuts (*coupures*):** Households bypassing a meter face zero marginal electricity price and tend to run heavy appliances, particularly multiple air conditioners during July and August heatwaves in wilayas such as Sidi Bel Abbès, Oran, and Biskra. Because that load never registers on billing data, neighborhood MV/LV distribution transformers (*postes MT/BT*) appear lightly loaded in planning tools while physically overheating and tripping during peak afternoons.
+- **Fire and electrocution hazards:** Informal bypass wiring often skips circuit breakers and proper earthing, causing phase imbalances, arcing faults, domestic fires, and electrocution risks for residents and utility crews.
+- **Under-voltage (*sous-tension*) and fuel waste:** Unbilled taps depress feeder voltage, damaging appliances owned by honest paying households while burning extra natural gas in power generation plants without revenue recovery.
+- **Unsustainable inspection costs:** Because real theft prevalence is typically around 8.5% to 9.0% (8.53% in the SGCC benchmark), inspecting 100 meters at random uncovers roughly 9 thieves and fails to cover truck-roll expenses.
 
-**Why semi-supervised learning fits.** A distribution utility has verified inspection labels (`FLAG`) for only a small fraction of meters (~10%) alongside a large pool of uninspected meters (~90%). Semi-supervised learning aims to exploit the geometry of the 90% unlabelled streams together with the 10% verified audits to rank suspicious meters for targeted field checks.
+### 1.2 Quantifying Financial ROI for Sonelgaz
+To evaluate the business case concretely rather than purely through abstract classification scores, we modeled Sonelgaz unit economics inside `optimize_audit_roi()` (`src/monitoring.py`):
 
-**The "vacation vs. bypass" trap.** A naive detector that flags any sharp drop in consumption wrongly accuses honest citizens who travel or leave their homes during summer holidays. Effective detection must separate **temporary drops that recover** from **prolonged bypasses that stay low**—what we design as the _vacation filter_.
+- **Estimated energy recovered per caught thief:** 1,800 kWh
+- **Average residential tariff:** 5.35 DZD per kWh, yielding 9,630 DZD gross recovery per detected thief
+- **Cost per physical field visit:** 2,500 DZD per truck roll
+- **Economic breakeven hit rate:** 2,500 / 9,630 = 26.0% detection precision required to break even
 
-**Project goal.** We build an end-to-end, leakage-free pipeline comparing three independent detection tracks under a single pre-agreed evaluation protocol and selection rule:
+At a 9.0% natural base rate, random checks fall well below the 26.0% breakeven line and lose money on every inspection wave. Ranking meters with our machine learning pipeline transforms the exact same 100-visit technician budget into a net revenue-recovery engine:
 
-1. **Self-Training** (Nefsi Abdelouahab, built on Random Forest);
-2. **Label Spreading** (Hathout Abdeslam, graph-based diffusion compared against a scaled k-NN baseline and a 100%-labels upper bound);
-3. **Unsupervised Anomaly Detection** (Kebouchi Imad, Isolation Forest and Local Outlier Factor trained without labels).
+| 100-Visit Inspection Strategy | Hit Rate (Test) | Thieves Caught | Visit Cost (DZD) | Gross Recovery (DZD) | Net Profit (DZD) | Net ROI |
+| :--- | :---: | :---: | :---: | :---: | :---: | :---: |
+| Random door-to-door checks | ~9.0% (1.00x) | ~9 | 250,000 | 86,670 | -163,330 | -65.3% |
+| Watchdog v1 (`k-NN`, 13 features) | 50.0% (5.55x) | 50 | 250,000 | 481,500 | +231,500 | +92.6% |
+| **Watchdog v3 (`Stacking`, 54 features)** | **68.0% (7.55x)** | **68** | 250,000 | **654,840** | **+404,840** | **+161.9%** |
 
-The winning model powers a multi-page Streamlit web application featuring a **Home page**, **Batch Ranking** queue, and single-meter **Meter Inspector**.
+### 1.3 Honest Operational Scope on Power Cuts (*Coupures*)
+A fair engineering report must state clearly what a machine learning model can and cannot prevent. Our detector helps reduce power cuts **indirectly**, especially ahead of summer peak demand: by flagging *Seasonal / Summer AC Tampering* and *Sustained Line Bypass* profiles early, Sonelgaz crews can inspect and regularize hidden heavy loads before heatwaves overload local transformers. Removing illegal wiring also reduces line short-circuits and improves feeder capacity measurements.
 
----
+At the same time, predictive analytics does not automatically disconnect a tap; outages decline only once technicians execute the dispatch queue on site. Likewise, this system addresses theft-induced feeder overloads and illegal-tap faults rather than outages caused by storms, aging cables, scheduled maintenance, or generation shortfalls.
 
-## 2. Dataset
+### 1.4 The Core Domain Challenge: Separating Vacations from Bypasses
+Flagging every sudden drop in electricity consumption creates an immediate operational trap. Honest households travel during summer holidays, close secondary homes, or experience temporary occupancy changes. Their consumption falls sharply for several weeks and then returns to normal once the family comes home. Accusing honest customers wastes crew visits and erodes public trust. Throughout this project, separating **temporary drops that recover** from **prolonged or erratic tampering** serves as our primary domain constraint.
 
-_Owner: Nefsi Abdelouahab_ ✅
+### 1.5 End-to-End Transformation Overview
 
-We use the **SGCC dataset** (State Grid Corporation of China), published with Zheng et al. [1]: **42,372 customers**,
-one electricity reading in kWh per day for **1,034 days** (1 January 2014 – 31 October 2016), and a label `FLAG`
-(1 = theft confirmed by an inspection, 0 = honest). **3,615 customers are thieves (8.53%)**: about one thief for
-every 10.7 honest customers (Figure 2.1).
-
-| Property                          | Value                                           |
-| :-------------------------------- | :---------------------------------------------- |
-| Customers (`CONS_NO`, all unique) | 42,372                                          |
-| Daily readings per customer       | 1,034 (one calendar day, 2016-09-18, is absent) |
-| Thieves / honest                  | 3,615 (8.53%) / 38,757 (91.47%)                 |
-| Missing readings                  | 25.7%                                           |
-
-![Class balance](figures/dq_04_class_balance.png)
-_Figure 2.1: class balance. A model that calls every customer honest is 91.5% accurate and catches no thief._
-
-**Which copy.** We use the original `data.csv` published by the authors, checked with its SHA-256 hash. A
-popular Kaggle re-upload attaches 6,190 customer IDs to the wrong rows; since our application searches meters by
-ID, that copy would silently show another customer's readings (README, "Which copy we use").
-
-**Consequence of the imbalance.** Accuracy is never reported. We use PR-AUC, F1, ROC-AUC and the number of
-thieves among the 100 meters flagged first (Section 6), a stratified split, and `class_weight='balanced'`.
+| Pipeline Stage | Data Transformation | Core Engineering Principle | Verification |
+| :--- | :--- | :--- | :--- |
+| 1. Raw Ingestion | 42,372 x 1,036 raw CSV | SHA-256 verification against authors' original SGCC archive | 100% ID integrity |
+| 2. Cleaning & Gate | 42,372 x 1,035 daily matrix to 39,613 active | Strictly per-customer `clean()`, zeros kept, 2,759 all-zero excluded | Single-meter = batch parity |
+| 3. Features | 1,035 daily columns to 54 base features | 5 behavioral families (`lvl_`, `drop_`, `raw_`, `tmp_`, `v3_`) | Zero NaN/Inf, fast vectorized |
+| 4. SSL Split | 2,716 lab / 24,988 unlab / 3,995 val / 7,914 test | Stratified 10% labelled vs. 90% unlabelled, `test` sealed | ~9% thief ratio in all splits |
+| 5. Model Evolution | v1 (0.2267) to v2 (0.3109) to v3 (0.3254) | 5-fold CV OOF AP selection, calibration, 5-model Stacking | 68% Test Top-100, 3.01% VacFA |
+| 6. Deployment | FastAPI + Next.js Control Room & PDF tickets | Mondrian Conformal sets, TreeSHAP, Archetypes, Drift, Active Learning | Automated `pytest` + `TestClient` |
 
 ---
 
-## 3. Data quality and preprocessing
+## 2. Raw Data, Quality Audit, and Cleaning Pipeline
 
-_Owner: Nefsi Abdelouahab_ ✅ · _Notebook: `01_eda_and_cleaning.ipynb` · Code: `src/preprocessing.py`_
+*Primary owners: Nefsi Abdelouahab (`01_eda_and_cleaning.ipynb`, `src/preprocessing.py`) and Hathout Abdeslam (`01b_behaviour_analysis.ipynb`).*
 
-The raw table has five problems. For each one we measured its size, checked whether it differs between thieves
-and honest customers (so that cleaning never erases a theft signal), and fixed one rule of `clean()`.
+### 2.1 The SGCC Benchmark Dataset and Integrity Audit
+We train and evaluate our system on the State Grid Corporation of China (SGCC) dataset published by Zheng et al. [1]. The dataset contains 42,372 residential and commercial electricity subscribers identified by unique `CONS_NO` hashes, 1,034 daily kWh columns covering 1 January 2014 through 31 October 2016, and a ground-truth binary field-inspection label `FLAG` (1 for confirmed theft, 0 for honest). Out of 42,372 meters, 3,615 are confirmed thieves (8.53%) and 38,757 are honest (91.47%), roughly one thief for every 10.7 honest customers.
 
-### 3.1 Date order
+Before running a single experiment, we verified the raw archive byte for byte using its cryptographic checksum (`SHA-256: 99F8FD315626B1F729A9A03A97CB52ED097AB4D43E5771E21554C9E0C369B9B7`). Auditing alternative public downloads revealed that a popular Kaggle re-upload (`bensalem14/sgcc-dataset`) silently detached and misaligned 6,190 `CONS_NO` identifiers onto wrong rows and labels. Because our deployed inspection application queries meters directly by `CONS_NO`, using the verified original GitHub release was essential.
 
-The 1,034 date columns are sorted as **text** (`2014/1/1`, `2014/1/10`, `2014/1/11`, …), which breaks every
-time-based computation. One day, 2016-09-18, is absent for every customer.
-**Rule:** convert the column names to dates, sort them, and reindex to the full calendar (1,035 days, the
-absent day becomes a gap).
+![Class balance](figures/dq_04_class_balance.png)  
+*Figure 1: Class balance in SGCC (8.53% thieves vs. 91.47% honest). Calling every customer honest scores 91.5% accuracy while catching zero thieves.*
 
-### 3.2 Missing readings
+### 2.2 Five Raw Data Problems and Deterministic Cleaning Rules
 
-**25.7% of the readings are missing**, but they are of two different kinds (Figures 3.1 and 3.2):
+#### Alphabetical Date Ordering and Missing Calendar Day
+In `data/raw/data.csv`, date headers are ordered alphabetically as strings (`2014/1/1`, `2014/1/10`, `2014/1/11`, ..., `2014/1/2`), scrambling chronological order and breaking any rolling average, autocorrelation, or step-down calculation. Additionally, one calendar day (`2016-09-18`) is missing globally across all customers. Rule 1 parses column names to timestamps via `pd.to_datetime(..., format="%Y/%m/%d")`, sorts columns chronologically from oldest to newest, and reindexes onto the complete 1,035-day daily calendar (`2014-01-01` to `2016-10-31`), converting `2016-09-18` into a proper missing value (`NaN`).
 
-| Kind                                              | Share of all cells | Cause                                                                                                        |
-| :------------------------------------------------ | -----------------: | :----------------------------------------------------------------------------------------------------------- |
-| Late starts (before the customer's first reading) |             18.55% | the meter was installed later: one wave in January 2014, a second of more than 12,000 meters in January 2016 |
-| Real gaps (after the first reading)               |              7.16% | transmission failures; three bad days: 2016-09-18 (100%), 2014-10-03 (99.96%), 2014-03-19 (50.75%)           |
-| No reading at all                                 |        5 customers | —                                                                                                            |
+#### Negative Readings
+Although SGCC itself contains no negative entries, production utility uploads can contain meter-reset glitches or negative sentinel codes. Rule 2 converts any value below 0 into `NaN` first, before outlier capping or gap filling, so negative artifacts never distort customer medians or variances.
 
-![First reading dates](figures/dq_01_first_reading_dates.png)
-_Figure 3.1: date of each customer's first reading: two installation waves, January 2014 and January 2016._
+#### Extreme Meter Spikes (Up to 800,003 kWh)
+While 99% of SGCC readings stay below 69.8 kWh, transmission glitches create severe single-day outliers reaching 800,003 kWh: 5,571 customers record a maximum above 10 times their median, and 1,214 exceed 100 times their median. We tested three per-customer capping thresholds:
 
-![Missing per day](figures/dq_02_missing_per_day.png)
-_Figure 3.2: share of customers missing each day._
+| Per-Customer Cap Rule | Readings Capped | Worst Customer (Median 3.55 kWh) Capped At |
+| :--- | :---: | :---: |
+| Standard `mean + 2 std` | 3.87% | 56,889 kWh (spike corrupts mean and std) |
+| Standard `mean + 3 std` | 1.20% | ~84,800 kWh (spikes survive untouched) |
+| **Robust `mean + 3 std` (excluding top 1%)** | **1.82%** | **8.1 kWh (cleanly removes outlier)** |
 
-Thieves have **more real gaps** than honest customers (12.4% vs 7.4% of their days), so missing data is itself a
-clue about theft.
-**Rules:** gaps **between two real readings** are filled by **linear interpolation** (the consumption is
-continuous on both sides). Gaps with no reading on one side (late starts, trailing gaps) get the **customer's
-median**: filling them with 0 would pull the customer's mean down and create artificial "drops" at the
-installation date, exactly the pattern a theft model learns. A customer with no reading at all gets 0.
+Standard `mean + 3 std` fails precisely where needed because an 800,003 kWh glitch inflates that meter's own standard deviation past the spike itself. Computing the trimmed mean and standard deviation after ignoring the customer's top 1% readings resolves this cleanly while capping thieves and honest meters at nearly identical rates (1.83% vs. 1.79%). Rule 3 applies this trimmed cap before interpolation so a gap beside a glitch never interpolates from an inflated reading.
 
-### 3.3 Zeros
+![Spike capping](figures/dq_03_spike_capping.png)  
+*Figure 2: The three customers with the largest raw consumption spikes before and after applying the per-customer trimmed `mean + 3 std` cap.*
 
-**17.8% of the real readings are exactly 0.** 2,109 customers are always 0; 14,504 never are. Zeros peak in
-January–February 2014 (32.7% on 2014-01-31, the Chinese New Year, when people leave their homes).
-Thieves have **fewer** zeros than honest customers (12.0% vs 18.5%), and only 1.6% of the always-zero customers
-are thieves: a zero is mostly an empty house, not a bypass.
-**Rule:** zeros are real readings and are **kept**.
+#### Missing Readings (25.7% of Cells): Late Starts vs. Transmission Gaps
+Auditing the 25.7% missing (`NaN`) cells revealed two distinct mechanisms:
 
-### 3.4 Negative readings
+- **Late meter installations (18.55% of all cells):** Smart-meter deployment happened in two waves (January 2014 and over 12,000 new meters in January 2016), leaving long leading `NaN` stretches before a customer's first reading.
+- **Real post-installation gaps (7.16% of all cells):** Transmission outages or meter disconnections after activation, including three grid-wide bad days (`2016-09-18` at 100%, `2014-10-03` at 99.96%, and `2014-03-19` at 50.75%), plus 5 completely empty meters.
 
-The dataset has none, but an uploaded file in the application may.
-**Rule:** a negative reading becomes a gap, then is filled like one. It is applied **first**, so that a negative
-value never reaches the capping or the filling.
+Thieves also exhibit substantially more real post-install gaps than honest subscribers (12.4% vs. 7.4% of active days), showing that missingness itself carries predictive information. Rule 4 handles the two gap types differently: interior gaps bounded on both sides by valid readings are filled via **linear interpolation** (7.06% of cells), whereas leading late-start stretches and trailing gaps receive the **customer's own median** (18.64% of cells), avoiding artificial zeros before installation that would mimic step-ups. Completely empty customers receive 0 (0.01%).
 
-### 3.5 Spikes
+| Rollout waves (first valid reading date) | Daily missingness spikes across fleet |
+| :---: | :---: |
+| ![First reading dates](figures/dq_01_first_reading_dates.png) | ![Missing per day](figures/dq_02_missing_per_day.png) |
 
-The largest reading is **800,003 kWh** while 99% of the readings are below 69.8 kWh: 5,571 customers have a
-maximum above 10 times their median, 1,214 above 100 times. We compared three caps per customer:
+*Figures 3 & 4: Smart-meter rollout waves by first reading date (left) and daily missingness spikes across the SGCC fleet (right).*
 
-| Cap (per customer)                                                            | Readings capped | Worst customer (median 3.55 kWh) capped at |
-| :---------------------------------------------------------------------------- | --------------: | -----------------------------------------: |
-| mean + 2·std                                                                  |           3.87% |                                 56,889 kWh |
-| mean + 3·std                                                                  |           1.20% |                           about 84,800 kWh |
-| **robust mean + 3·std** (mean and std computed without the customer's top 1%) |       **1.82%** |                                **8.1 kWh** |
+#### Exact Zero Readings (17.8% of Measured Days)
+Exactly 17.8% of measured readings equal 0.0 kWh (2,109 customers are always zero; 14,504 never record zero), peaking at 32.7% on `2014-01-31` during Chinese New Year travel. Thieves record **fewer** zero days than honest households (12.0% vs. 18.5%), and only 1.6% of always-zero meters are thieves. Zero readings largely reflect unoccupied homes rather than partial bypasses, so Rule 5 keeps all exact zeros untouched.
 
-A plain mean + k·std fails exactly where it is needed: the spike inflates the std, so the cap stays absurd and
-the spike survives (mean + 3·std even caps _fewer_ readings than the robust rule, because it leaves the big
-spikes in place). The robust version ignores the top 1% when computing the statistics (Figure 3.3). Thieves and honest customers are
-capped almost equally (1.83% vs 1.79%), so the cap removes no theft signal.
-**Rule:** cap each customer at their own robust mean + 3·std, **before** filling, so a gap next to a spike is
-never filled from an absurd value.
+### 2.3 The Strict `clean()` Contract and the Activity Gate (`is_active()`)
+To prevent validation or test leakage and guarantee exact parity between batch training and single-meter live scoring, `clean()` enforces four rules:
+1. Every computation (spike cap, median, interpolation) uses only that customer's own readings, never cross-customer statistics.
+2. `FLAG` is dropped immediately so no downstream step can inspect the target.
+3. Execution order is fixed: `sort dates -> negatives to NaN -> trimmed 3 std cap -> interior linear interpolation -> edge median -> 0`.
+4. No global scaling occurs inside `clean()`; distance and linear models fit their own scalers strictly on training folds.
 
-![Spike capping](figures/dq_03_spike_capping.png)
-_Figure 3.3: the three customers with the largest spikes, before and after the robust cap._
+Across 42,372 customers, `clean()` finishes in roughly 20 seconds and lowers the fleet maximum from 800,003 kWh to 27,180 kWh (a genuine large industrial consumer whose median is 14,880 kWh).
 
-### 3.6 The `clean()` contract
+| Problem profiles before cleaning | Same meters after `clean()` |
+| :---: | :---: |
+| ![Before cleaning](figures/dq_05_before_cleaning.png) | ![Before and after cleaning](figures/dq_06_before_after_cleaning.png) |
 
-1. Each rule uses **only the customer's own readings**, never statistics across customers. Cross-customer
-   statistics would leak validation and test data into training, and the application cleans **one** uploaded
-   meter, where they don't exist. Checked: one meter cleaned alone gives exactly the same result as in the full
-   table.
-2. `FLAG` is dropped, so no feature can see the label.
-3. The order is fixed: dates → negatives → cap → interpolation → median → 0.
-4. No scaling: the Random Forest doesn't need it; models that do (k-NN, Label Spreading) scale inside their own
-   pipeline.
+*Figures 5 & 6: Four problem customers (late start, internal gaps, zeros, extreme spike) before cleaning (left) and after `clean()` (right).*
 
-### 3.7 Before and after
+**Activity gate (`is_active()`):** Once cleaned, exactly 2,759 meters (6.51%) contain only zeros: the 2,109 always-zero meters, the 5 empty meters, and 645 ultra-low meters (typically < 0.2 kWh) whose tiny values fall below their own cap. Because all 2,759 zero rows are mathematically identical (containing 48 thieves, or 1.74%), no classifier can separate them from daily kWh alone. `is_active()` labels them `Not scorable`, leaving **39,613 active scorable meters** used identically across training, validation, and testing.
 
-`clean()` returns 42,372 customers × 1,035 sorted days with no missing value and no negative value, in about
-20 seconds. 7.06% of the cells are interpolated, 18.64% receive the customer's median and 0.01% receive 0;
-1.82% of the real readings are capped, and the maximum drops from 800,003 to 27,180 kWh (a genuinely large
-consumer whose median is 14,880 kWh). Figure 3.4 shows one customer per problem, before and after.
+### 2.4 Behavioral Discovery on the Non-Test Pool
+To inform feature design without leaking test data, `notebooks/01b_behaviour_analysis.ipynb` analyzed raw patterns strictly within the 33,897 non-test customers (31,005 honest at 91.47%; 2,892 thieves at 8.53%; 8,475 test customers sealed). Visual inspection revealed four recurring profiles: steady honest consumption, temporary vacation dips that recover (`recovery_index` near 1.0), sustained line bypasses that stay collapsed (`recovery_index` < 0.35), and erratic intermittent tampering (`recovery_index` > 1.5).
 
-![Before cleaning](figures/dq_05_before_cleaning.png)
-_Figure 3.4a: one customer per problem, before cleaning (late start, internal gaps, zeros, spike)._
+![Behaviour profiles](figures/behaviour_01_examples_4_profiles.png)  
+*Figure 7: Four real SGCC daily curves illustrating steady usage, a recovering vacation drop, a sustained bypass plateau, and erratic toggling.*
 
-![Before and after cleaning](figures/dq_06_before_after_cleaning.png)
-_Figure 3.4b: the same customers before (left) and after (right) `clean()`._
+| Behavioral Indicator (Non-Test Pool) | Honest Median [IQR] | Thief Median [IQR] | Mann-Whitney *p* |
+| :--- | :---: | :---: | ---: |
+| Mean daily usage (kWh) | 5.30 [1.65 to 9.68] | **8.43** [4.18 to 16.54] | `0.00e+00` |
+| Raw missing (`NaN`) rate | 0.095 [0.013 to 0.579] | **0.215** [0.022 to 0.706] | `4.64e-35` |
+| Raw zero-reading rate | **0.006** [0.000 to 0.127] | 0.003 [0.000 to 0.071] | `5.58e-13` |
+| Volatility CV (`std / mean`, active) | 0.508 [0.348 to 0.824] | **0.657** [0.449 to 0.974] | `0.00e+00` |
+| Low-day share (< 25% P75, active) | 0.014 [0.000 to 0.103] | **0.059** [0.002 to 0.219] | `8.97e-63` |
+| Longest low-use run (days, active) | 4.0 [0.0 to 33.0] | **15.0** [1.0 to 73.0] | `9.35e-53` |
+| Recovery index (post/pre 60d, >= 7d drop) | 0.835 [0.383 to 1.280] | **0.929** [0.507 to 1.522] | `6.77e-08` |
+| 2nd-half / 1st-half mean ratio (active) | 1.084 [0.872 to 1.364] | **1.332** [0.958 to 2.114] | `0.00e+00` |
+| Summer / winter ratio (active) | 1.138 [0.905 to 1.511] | **1.197** [0.926 to 1.671] | `7.23e-10` |
 
-### 3.8 All-zero customers
+| Level, volatility & zeros | Drops & recovery | Seasonality & regime shift |
+| :---: | :---: | :---: |
+| ![Level, volatility and zeros](figures/behaviour_02_level_volatility_zeros.png) | ![Drops and recovery](figures/behaviour_03_drops_and_recovery.png) | ![Seasonality and trend](figures/behaviour_04_seasonality_and_trend.png) |
 
-After cleaning, **2,759 customers are all zeros**: the 2,109 always-zero customers, the 5 empty ones, and 645
-near-empty meters whose few readings (usually below 0.2 kWh) fall under their own cap. Their rows are identical,
-so no model can separate their thieves (1.74%) from their honest customers. `clean()` keeps them, so the output
-has the same customers as the input, and `is_active()` marks them: **every model is trained and evaluated on
-active customers only**, so all scores are computed on the same population.
+*Figures 8-10: Behavioral separation across consumption level and volatility (left), drop runs and recovery (center), and seasonal/half-series shifts (right).*
 
 ---
 
-## 4. Behaviour analysis
+## 3. Feature Engineering: From 1,035 Daily Columns to 54 Behavioral Features
 
-_Owner: Hathout Abdeslam_ ✅ · _Notebook: `01b_behaviour_analysis.ipynb`_
+### 3.1 Why Compress Raw Time Series into Tabular Descriptors?
+Passing 1,035 raw calendar columns directly into tabular classifiers degrades generalization for four practical reasons:
+1. **Tampering is phase-unaligned:** One household taps a feeder line in March 2015 while another disconnects in July 2016. Raw calendar columns treat every day as a fixed position, scattering identical behaviors across unrelated coordinates.
+2. **Dimensionality versus scarce labels:** With only 250 labelled thieves in our training split, 1,035 correlated daily columns invite severe memorization of calendar dates instead of theft behavior.
+3. **History length and single-meter deployment parity:** Newly installed meters (such as the January 2016 cohort) or 6-month utility uploads do not span 1,035 days. Per-customer invariant summaries work identically on 180 days or 1,035 days and yield the exact same values for 1 uploaded meter or 42,372 meters.
+4. **Field explainability:** Dispatch crews cannot act on a weight assigned to day 614, whereas a 64-day drop with a 0.24 recovery index and 18% missing telemetry gives technicians a concrete on-site verification target.
 
-To design features grounded in real meter behaviour without touching the held-out test set, all exploratory analysis was restricted to the **33,897 non-test customers** (31,005 honest = 91.47%; 2,892 thieves = 8.53%; 8,475 test customers locked).
+### 3.2 Overview of the Five Feature Categories
+Our feature engineering expanded over three iterations (13 to 36 to 54 base features), each closing specific blind spots observed in validation diagnostics. Every feature below is calculated strictly from one customer's own series with zero cross-customer leakage and zero missing or infinite outputs:
 
-### 4.1 Real customer profiles: vacation vs. bypass
+| Category | Prefix | Count | Version | Source Module | Core Behavioral Question |
+| :--- | :--- | :---: | :---: | :--- | :--- |
+| 1. Level & Volatility | `lvl_` | 7 | v1 | `src/features_level.py` | How much energy is used, and how strongly does it vary? |
+| 2. Drop, Recovery & Season | `drop_` | 6 | v1 | `src/features_consumption_drop.py` | Does usage stay collapsed (bypass) or recover (vacation)? |
+| 3. Pre-Cleaning Quality | `raw_` | 6 | v2 | `src/features_v2.py` | What gaps, spikes, and late starts did `clean()` repair? |
+| 4. Temporal & Step-Change | `tmp_` | 17 | v2 | `src/features_v2.py` | Did weekly rhythms break or step down CUSUM / YoY? |
+| 5. Deep Episodes & Velocity | `v3_` | 18 | v3 | `src/features_v3.py` | Are there repeated drops, 50% bypasses, or fast cliffs? |
+| **Live Base Vector** | **All 5** | **54** | **v3** | `build_features_v3()` | **Complete per-customer behavioral signature** |
+| *Aux. Unlabelled Geometry* | `unsup_` | *9* | *v2/v3* | `src/unsupervised_features.py` | *Position relative to 24,988 unlabelled peers (forensics)* |
 
-Inspecting individual 1,034-day series reveals four distinct archetypes (Figure 4.1):
+### 3.3 Category 1: Level and Volatility (`lvl_*`, 7 Features, v1)
+Chapter 2 established that thieves consume noticeably more power (median 8.43 vs. 5.30 kWh/day) and vary more widely (CV 0.657 vs. 0.508) because heavy bills create financial motive and bypass toggling destabilizes readings. Implemented in `src/features_level.py`, the 7 `lvl_*` features quantify absolute baseline load alongside short- and long-horizon variability:
 
-- **Honest steady household:** consistent daily baseline without prolonged anomalies.
-- **Honest vacationer ("false alarm trap"):** drops sharply below 25% of its 75th-percentile baseline for a short stretch, then recovers back near its pre-drop mean (`recovery_index ≈ 1.0`).
-- **Bypass thief:** drops abruptly into a prolonged low-consumption plateau and stays depressed (`recovery_index < 0.35`).
-- **High-volatility / intermittent thief:** alternates between low usage and sharp consumption rebounds (`recovery_index > 1.5`).
+| Feature | Mathematical Definition | Theft Signal & Domain Meaning |
+| :--- | :--- | :--- |
+| `lvl_mean` | Arithmetic mean `mean(x)` across cleaned daily readings (kWh/day) | Higher average demand correlates with stronger theft incentive |
+| `lvl_median` | 50th percentile `P50(x)` of cleaned daily readings (kWh/day) | Typical daily consumption unaffected by isolated surges |
+| `lvl_std` | Sample standard deviation `std(x, ddof=1)` across all days (kWh) | Strongest single v1 feature (0.69 ROC-AUC, 0.253 val PR-AUC): captures large swings and regime collapses |
+| `lvl_iqr` | Interquartile range `P75(x) - P25(x)` (kWh) | Reflects wide bimodal distributions between normal and bypassed states |
+| `lvl_cv` | `lvl_std / lvl_mean` (0 if `lvl_mean == 0`) | Scale-free volatility decorrelated from size (`r = -0.47` with `lvl_mean`) |
+| `lvl_vol_7d` | Mean standard deviation across sliding 7-day windows | Captures high-frequency weekly jitter from intermittent tampering |
+| `lvl_vol_30d` | Standard deviation of the 30-day rolling mean | Captures macro month-to-month regime shifts (top global SHAP driver) |
 
-![Behaviour profiles](figures/behaviour_01_examples_4_profiles.png)
-_Figure 4.1: four real SGCC meter profiles illustrating steady usage, a temporary vacation drop that recovers, a sustained bypass drop, and an erratic tamperer._
+Across the 31,699 active non-test meters, thieves display nearly twice the median spread (4.9 vs. 2.6 kWh `lvl_std`). Although `lvl_std`/`lvl_vol_30d` correlate at 0.99 and `lvl_mean`/`lvl_median` at 0.97, retaining all seven features benefits both linear and tree-based models, and SHAP analysis confirms that ensembles actively split on both `lvl_std` and `lvl_vol_30d`.
 
-### 4.2 Quantitative differences (honest vs. thieves)
+| Class distributions (`lvl_*`, log scale) | Spearman correlation matrix (`lvl_*`) |
+| :---: | :---: |
+| ![Level features by class](figures/lvl_01_by_class.png) | ![Level features correlation](figures/lvl_02_correlation.png) |
 
-Every behavioural indicator below differs significantly between honest customers and thieves (`p < 1e-7`, two-sided Mann–Whitney U tests; Figures 4.2–4.4):
+*Figures 11 & 12: Class distributions across the 7 `lvl_*` features on log scale (left) and pairwise Spearman correlations (right).*
 
-| Behavioural indicator (non-test pool)      | Honest median [IQR]   | Thief median [IQR]    | Mann–Whitney _p_ |
-| :----------------------------------------- | :-------------------- | :-------------------- | ---------------: |
-| Mean daily usage (kWh)                     | 5.30 [1.65 – 9.68]    | 8.43 [4.18 – 16.54]   |         0.00e+00 |
-| Missing (NaN) rate                         | 0.095 [0.013 – 0.579] | 0.215 [0.022 – 0.706] |         4.64e-35 |
-| Raw zero-reading rate                      | 0.006 [0.000 – 0.127] | 0.003 [0.000 – 0.071] |         5.58e-13 |
-| Volatility CV (`std / mean`, active)       | 0.508 [0.348 – 0.824] | 0.657 [0.449 – 0.974] |         0.00e+00 |
-| Low-day share (`< 25%` p75, active)        | 0.014 [0.000 – 0.103] | 0.059 [0.002 – 0.219] |         8.97e-63 |
-| Longest low-use run (days, active)         | 4.0 [0.0 – 33.0]      | 15.0 [1.0 – 73.0]     |         9.35e-53 |
-| Recovery index (post/pre 60d, `≥ 7d` drop) | 0.835 [0.383 – 1.280] | 0.929 [0.507 – 1.522] |         6.77e-08 |
-| 2nd-half / 1st-half ratio (active)         | 1.084 [0.872 – 1.364] | 1.332 [0.958 – 2.114] |         0.00e+00 |
-| Summer / winter ratio (active)             | 1.138 [0.905 – 1.511] | 1.197 [0.926 – 1.671] |         7.23e-10 |
+### 3.4 Category 2: Drop, Recovery, and Seasonality (`drop_*`, 6 Features, v1)
+Level statistics alone cannot distinguish a 3-week holiday from a sustained meter bypass because both raise `lvl_std`. Applying relative drop rules to nearly empty residences (`P75 < 1.0` kWh/day) also produces false alarms on vacant apartments. Implemented in `src/features_consumption_drop.py`, the 6 `drop_*` features act as a vacation filter gated on active baseline demand (`P75 >= 1.0` kWh):
 
-![Level, volatility and zeros](figures/behaviour_02_level_volatility_zeros.png)
-_Figure 4.2: consumption level, relative volatility (CV), and zero-reading differences on the non-test pool._
+| Feature | Mathematical Definition | Theft Signal & Domain Meaning |
+| :--- | :--- | :--- |
+| `drop_longest_low_run` | Max consecutive streak (days) with `x < 0.25 * P75(x)`, gated on `P75 >= 1.0` kWh | Honest dips are short (median 3 days); sustained bypasses run weeks or months (median 14 days, P75 72 days) |
+| `drop_recovery_index` | Ratio `mean_60d_post / (mean_60d_pre + 1e-4)` around longest drop (if `len >= 7d`, `start >= 15`, `pre > 0.5`), clipped to `[0, 5]`; defaults to 1.0 | Vacation filter: honest trips recover near 1.0, permanent bypasses remain below 0.35, erratic tampering rebounds above 1.5 |
+| `drop_low_day_ratio` | Fraction of days with `x < 0.25 * P75(x)` (gated on `P75 >= 1.0`) | Total share of history spent in suspected bypass |
+| `drop_zero_ratio` | Fraction of cleaned days with reading `<= 0.05` kWh | Quantifies near-zero register shutoffs |
+| `drop_summer_winter_ratio` | Ratio `(mean_JunAug + 0.1) / (mean_DecFeb + 0.1)`, clipped to `[0.05, 20.0]` | Flags seasonal AC diversion where cooling months fail to rise as expected |
+| `drop_regime_shift` | `abs(log2(clip((mean_half2 + 0.1) / (mean_half1 + 0.1), 0.05, 20.0)))` | Measures structural shift between the first and second half of the series |
 
-![Drops and recovery](figures/behaviour_03_drops_and_recovery.png)
-_Figure 4.3: low-day share, longest consecutive low-use streak, and post-drop recovery behaviour._
+| Feature (`drop_*`) | Honest Median [IQR] | Thief Median [IQR] | Mann-Whitney *p* |
+| :--- | :---: | :---: | ---: |
+| `drop_longest_low_run` | 3.00 [0.00 to 29.00] | **14.00** [1.00 to 72.00] | `0.00e+00` |
+| `drop_recovery_index` | 1.00 [1.00 to 1.00] | 1.00 [1.00 to 1.00] | `2.47e-03` |
+| `drop_low_day_ratio` | 0.01 [0.00 to 0.09] | **0.06** [0.00 to 0.22] | `0.00e+00` |
+| `drop_zero_ratio` | 0.01 [0.00 to 0.20] | 0.00 [0.00 to 0.10] | `6.33e-13` |
+| `drop_summer_winter_ratio` | 1.08 [0.91 to 1.45] | **1.18** [0.92 to 1.64] | `1.89e-17` |
+| `drop_regime_shift` | 0.31 [0.11 to 0.73] | **0.59** [0.26 to 1.24] | `0.00e+00` |
 
-![Seasonality and trend](figures/behaviour_04_seasonality_and_trend.png)
-_Figure 4.4: normalized seasonal cycle and multi-year regime shifts._
+| Class distributions (`drop_*`) | Pairwise correlation matrix (`drop_*`) |
+| :---: | :---: |
+| ![Drop feature distributions](figures/features_01_distributions.png) | ![Drop features correlation](figures/features_02_correlation_matrix.png) |
 
-### 4.3 Design implications
+*Figures 13 & 14: Class distributions of the 6 `drop_*` features (left) and low inter-feature correlation structure (right).*
 
-1. **High-load financial incentive:** Thieves consume noticeably more overall (median 8.43 vs 5.30 kWh/day) and exhibit higher relative volatility (CV 0.657 vs 0.508).
-2. **The vacant-house trap:** All-zero / inactive meters are 98.3% honest (1,661 honest vs 29 thieves in the non-test pool). A drop detector must gate on active consumption (`p75 >= 1.0 kWh`) so empty apartments are never flagged as bypasses.
-3. **Why the vacation filter works:** Among active meters, honest customers' median longest low-use streak is just 4 days, whereas thieves reach 15 days at the median and 73+ days at the 75th percentile—accompanied by stronger multi-year regime shifts (1.332 vs 1.084) and summer/winter distortions.
+### 3.5 Category 3: Pre-Cleaning Raw Data Quality (`raw_*`, 6 Features, v2)
+While `clean()` makes daily consumption matrices continuous for rolling statistics, imputation deliberately masks how the meter failed to report. Because thieves experience nearly twice the post-install gap rate (12.4% vs. 7.4%) as well as distinct reconnection surges, v2 (`src/features_v2.py`) computes 6 `raw_*` features directly from the aligned raw matrix **before** cleaning alters missing values or caps spikes:
 
----
+| Feature | Mathematical Definition | Theft Signal & Domain Meaning |
+| :--- | :--- | :--- |
+| `raw_missing_ratio` | Share of calendar days with `NaN` or `< 0` before cleaning | Preserves raw telemetry blackout intensity prior to interpolation |
+| `raw_longest_gap` | Longest consecutive missing/negative run divided by `n_days` | Separates isolated 1-day network dropouts from sustained meter unplugging |
+| `raw_late_start_ratio` | Index of first valid non-negative reading divided by `n_days` (1.0 if empty) | Prevents late meter installations (e.g. Jan 2016 wave) from looking like mid-life tampering |
+| `raw_spike_ratio` | Share of measured valid days reduced by trimmed `3 std` cap (`clean < raw - 1e-9`) | Captures reconnection current surges or anomalous spikes |
+| `raw_zero_ratio` | Share of measured raw valid days equal to `0.0` kWh | Exact un-imputed zero rate before edge median filling |
+| `raw_missing_trend` | `missing_rate_half2 - missing_rate_half1` across timeline midpoint | Positive shift flags progressive telemetry degradation or signal jamming |
 
-## 5. Features
+### 3.6 Category 4: Temporal, Spectral, Distribution, and Step-Change (`tmp_*`, 17 Features, v2)
+The 13 v1 descriptors lacked awareness of weekly household schedules, frozen/spoofed registers, the exact date and severity of step-down changepoints, and same-month year-over-year comparisons (which automatically remove seasonal weather cycles). Category 4 adds 17 `tmp_*` features in `src/features_v2.py`:
 
-The 13 features turn each customer's 1,035 daily readings into one row of numbers. They are computed by
-`build_features()` after `clean()`, saved once to `data/processed/features.csv`, and shared by every model, so
-differences between models come from the models, not from the inputs.
+| Feature | Mathematical Definition | Theft Signal & Domain Meaning |
+| :--- | :--- | :--- |
+| `tmp_weekend_weekday_ratio` | `clip((mean_SatSun + 0.1) / (mean_MonFri + 0.1), 0.1, 10.0)` | Separates residential weekend patterns from hidden commercial usage |
+| `tmp_autocorr_lag1` | Lag-1 Pearson autocorrelation between `x[t]` and `x[t+1]` | Measures day-to-day continuity vs. erratic switching |
+| `tmp_autocorr_lag7` | Lag-7 Pearson autocorrelation between `x[t]` and `x[t+7]` | Quantifies stability of the 7-day weekly lifestyle cycle |
+| `tmp_fft_weekly_ratio` | Share of non-DC `rFFT` power in periods `6.5-7.5d` and `3.3-3.7d` | Frequency-domain regularity of weekly household activity |
+| `tmp_flatline_ratio` | Share of days with `abs(x[t] - x[t-1]) < 0.01` while `x[t] > 0.05` kWh | Spots frozen registers, spoofed logs, or long interpolated blocks |
+| `tmp_skewness` | Third standardized moment clipped to `[-10, 10]` | Asymmetric load tails caused by floor-clamped partial bypasses |
+| `tmp_kurtosis` | Excess fourth standardized moment clipped to `[-10, 50]` | Heavy-tailed spikes from intermittent load toggling |
+| `tmp_p90_p50_ratio` | `clip((P90 + 0.1) / (P50 + 0.1), 0.5, 30.0)` | Peak-to-typical load disparity when baseline is bypassed |
+| `tmp_max_drop_cusum` | `max_m [(mean_before_m - mean_after_m) / (overall_std + 0.1)]` across monthly splits `m` leaving `>= 2` months each side (`>= 0`) | Changepoint detector measuring permanent step-down severity regardless of date |
+| `tmp_max_drop_pos` | Normalized split index `m* / n_months` of strongest CUSUM drop (0.5 if none) | Pinpoints when the steepest consumption collapse began |
+| `tmp_post_drop_ratio` | `clip((mean_after_m* + 0.1) / (mean_before_m* + 0.1), 0.0, 5.0)` (1.0 if none) | Measures how deeply usage stayed depressed after onset |
+| `tmp_yoy_max_drop` | Worst relative drop across same-calendar-month pairs `(later - earlier) / (earlier + 0.1)` in `[-1, 1]` | Weather-invariant check comparing e.g. July 2016 directly against July 2014/2015 |
+| `tmp_yoy_mean_change` | Mean `log2(clip((later + 0.1) / (earlier + 0.1), 0.05, 20.0))` over consecutive same-month pairs | Captures multi-year load erosion independent of season |
+| `tmp_trend_slope_norm` | OLS daily slope `* n_days / (mean + 0.1)` clipped to `[-5, 5]` | Identifies steady downward consumption drift |
+| `tmp_monthly_cv` | `std(monthly_means, ddof=1) / (mean(monthly_means) + 0.1)` | Overall month-to-month variability across 34 months |
+| `tmp_recent_vs_hist_ratio` | `clip((mean_last_90d + 0.1) / (mean_prior + 0.1), 0.05, 20.0)` | Detects newly installed bypasses during the final quarter |
+| `tmp_half_vol_shift` | `clip(log2((std_half2 + 0.1) / (std_half1 + 0.1)), -5, 5)` | Detects sudden changes in variance even when average kWh shifts modestly |
 
-### 5.1 Level and volatility features
+### 3.7 Category 5: Deep Behavioral Episodes, Quarters, and Rolling Velocity (`v3_*`, 18 Features, v3)
+Post-v2 error analysis exposed two remaining blind spots. First, partial bypasses (such as wiring only an air conditioner before the meter) leave metered usage near 40% to 45% of baseline `P75`, missing v1's < 25% rule, while intermittent tamperers generate **multiple** medium-length dips rather than one longest run. Second, consecutive month-over-month crashes (`MoM`) and 30-day drop velocities sharpen tamper onset much better than half-series means. Implemented in `src/features_v3.py`, Category 5 adds 18 vectorized features, completing the 54-feature live representation:
 
-_Owner: Nefsi Abdelouahab_ ✅ · _Notebook: `02_features_level.ipynb` · Code: `src/features_level.py`_
+| Feature | Mathematical Definition | Theft Signal & Domain Meaning |
+| :--- | :--- | :--- |
+| `v3_n_drop_episodes` | Count of distinct streaks `< 0.25 * P75` lasting `>= 5` consecutive days (`P75 >= 1.0`) | Separates a single holiday from repeated intermittent bypass toggling |
+| `v3_mean_drop_episode_len` | Mean duration (days) of qualifying `>= 5d` low-use streaks (0 if none) | Distinguishes brief recurring dips from prolonged tampering blocks |
+| `v3_zero_run_max` | Longest consecutive near-zero streak (`<= 0.05` kWh) divided by `n_days` | Normalized duration of maximum full meter blackout |
+| `v3_n_zero_episodes` | Count of distinct near-zero streaks (`<= 0.05` kWh) lasting `>= 3` days | Counts repeated meter unplugging or breaker-tripping events |
+| `v3_worst_month_drop` | `clip(min_t [(m_t - m_{t-1}) / (m_{t-1} + 0.1)], -1.0, 5.0)` across consecutive months | Captures the sharpest consecutive month-over-month billing cliff |
+| `v3_best_month_jump` | `clip(max_t [(m_t - m_{t-1}) / (m_{t-1} + 0.1)], -1.0, 10.0)` across consecutive months | Captures abrupt load restoration after tamper removal or inspection |
+| `v3_q1_share` | Share of quarterly means `Q1 / (Q1 + Q2 + Q3 + Q4)` in Jan-Mar (default 0.25) | Winter share; becomes unusually high if summer cooling is stolen |
+| `v3_q2_share` | Share of quarterly means consumed in Q2 (Apr-Jun) | Spring shoulder-season load share |
+| `v3_q3_share` | Share of quarterly means consumed in Q3 (Jul-Sep) | Peak cooling quarter: abnormally low `Q3` share flags summer AC bypass |
+| `v3_q4_share` | Share of quarterly means consumed in Q4 (Oct-Dec) | Autumn and early-winter baseline share |
+| `v3_p05_p50_ratio` | `clip((P05 + 0.1) / (P50 + 0.1), 0.0, 2.0)` | Lower-tail floor depth relative to median load |
+| `v3_p95_p50_ratio` | `clip((P95 + 0.1) / (P50 + 0.1), 0.5, 40.0)` | Upper-tail peak extremity relative to median load |
+| `v3_p75_p25_ratio` | `clip((P75 + 0.1) / (P25 + 0.1), 0.5, 30.0)` | Interquartile dynamic range ratio across bimodal regimes |
+| `v3_weekend_shift` | `(weekend/weekday ratio half2) - (ratio half1)` clipped to `[-5, 5]` | Detects mid-series behavioral changes in weekly living schedule |
+| `v3_rolling30_min_ratio` | `clip(min(rolling_mean_30d) / (P75 + 0.1), 0.0, 2.0)` | Deepest sustained 30-day consumption trough vs. personal peak |
+| `v3_rolling30_max_drop` | `clip(max_t (rm_t - rm_{t+30}) / (mean + 0.1), 0.0, 10.0)` | Velocity of the steepest 1-month rolling consumption collapse |
+| `v3_below_half_ratio` | Share of days `< 0.50 * P75` (gated on `P75 >= 1.0` kWh) | Partial-bypass detector: catches ~50% load diversion missed by `< 25%` |
+| `v3_day_diff_abs_mean_norm` | `clip(mean(abs(x[t] - x[t-1])) / (mean + 0.1), 0.0, 10.0)` | Normalized day-to-day churn measuring erratic manipulation |
 
-| Feature       | Meaning                                                               |
-| :------------ | :-------------------------------------------------------------------- |
-| `lvl_mean`    | average daily consumption (kWh)                                       |
-| `lvl_median`  | typical daily consumption, not moved by rare high days                |
-| `lvl_std`     | spread of the daily readings                                          |
-| `lvl_iqr`     | spread of the middle 50% of days (75th − 25th percentile)             |
-| `lvl_cv`      | `lvl_std / lvl_mean`: volatility relative to the customer's own level |
-| `lvl_vol_7d`  | short-term jitter: mean standard deviation inside 7-day windows       |
-| `lvl_vol_30d` | long-term swings: standard deviation of the 30-day moving average     |
+### 3.8 Auxiliary Unlabelled Grid-Geometry Features (`unsup_*`, 9 Features)
+To test whether the 24,988 active unlabelled meters carry geometric structure usable without risky pseudo-labelling, `UnsupervisedGridFeaturizer` (`src/unsupervised_features.py`) fits `PowerTransformer` followed by four unsupervised estimators strictly on the active `unlabelled` pool (`FLAG` never seen) and projects any meter onto 9 grid-peer coordinates:
 
-Each feature uses only the customer's own readings, and the rolling windows shrink for an upload shorter than a
-window, so the application can compute them on a single meter. On the 31,699 training and validation customers
-(test set and all-zero meters excluded, 9.0% thieves):
+| Feature (`unsup_*`) | Unsupervised Estimator | Geometric Property Measured |
+| :--- | :--- | :--- |
+| `unsup_iforest_score` | `IsolationForest(200)` | Global tree-isolation anomaly score vs. 24,988 unlabelled peers |
+| `unsup_pca_recon_err` | 8-component `PCA` | Euclidean reconstruction error orthogonal to normal grid variance |
+| `unsup_pca_1`, `unsup_pca_2`, `unsup_pca_3`, `unsup_pca_4` | 8-component `PCA` (top 4 PCs) | Dominant global consumption and variability manifold coordinates |
+| `unsup_kmeans_min_dist` | `MiniBatchKMeans(k=8)` | Scaled distance to nearest unlabelled consumption cluster centroid |
+| `unsup_kmeans_dist_ratio` | `MiniBatchKMeans(k=8)` | `d_1 / (d_2 + 1e-6)`: cluster-boundary ambiguity ratio |
+| `unsup_knn30_dist` | `NearestNeighbors(k=30)` | Mean scaled distance to 30 closest unlabelled peers (local sparsity) |
 
-- **Thieves consume more and vary more** (Figure 5.1): median daily consumption 8.5 vs 5.7 kWh, standard
-  deviation 4.9 vs 2.6 kWh.
-- **The strongest are `lvl_std` and `lvl_vol_30d`** (ROC-AUC 0.69 alone, PR-AUC 0.24 vs 0.09 for random), then
-  `lvl_iqr`, `lvl_mean`, `lvl_median` and `lvl_vol_7d` (PR-AUC 0.18–0.20).
-- `lvl_cv` is the weakest alone (ROC-AUC 0.56) but the only one not tied to the consumption level (correlation
-  −0.47 with `lvl_mean`).
-- Two pairs are almost duplicates (Figure 5.2): `lvl_std` / `lvl_vol_30d` (0.99) and `lvl_mean` / `lvl_median`
-  (0.97). All seven are kept: a Random Forest is not hurt by correlated features, and feature importance later
-  confirmed both members of the first pair are used.
-
-![Level features by class](figures/lvl_01_by_class.png)
-_Figure 5.1: the level features of honest customers and thieves (log scale)._
-
-![Level features correlation](figures/lvl_02_correlation.png)
-_Figure 5.2: Spearman correlation between the level features._
-
-### 5.2 Drop, recovery and seasonality features
-
-_Owner: Hathout Abdeslam_ ✅ · _Notebook: `02_features_consumption_drop.ipynb` · Code: `src/features_consumption_drop.py`_
-
-Six `drop_` features operationalise the behavioural findings of Section 4 using strictly per-customer statistics (so single-meter inference in the web app matches batch extraction identically, with zero cross-customer leakage):
-
-| Feature                    | Meaning                                                                                                                                                                                                 |
-| :------------------------- | :------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
-| `drop_longest_low_run`     | Maximum consecutive streak (in days) below 25% of the customer's 75th-percentile baseline (computed only when `p75 >= 1.0 kWh`)                                                                         |
-| `drop_recovery_index`      | Ratio of 60-day post-drop mean to 60-day pre-drop mean around the longest low-use run (when `run_len >= 7` days and `pre > 0.5 kWh`), clipped to `[0, 5]`; defaults to `1.0` when no `≥ 7d` drop occurs |
-| `drop_low_day_ratio`       | Fraction of days below 25% of `p75` (active meters only, avoiding the vacant-house trap)                                                                                                                |
-| `drop_zero_ratio`          | Fraction of days with reading `<= 0.05` kWh                                                                                                                                                             |
-| `drop_summer_winter_ratio` | Ratio of summer (Jun–Aug) mean to winter (Dec–Feb) mean, smoothed with `+0.1` and clipped to `[0.05, 20.0]`                                                                                             |
-| `drop_regime_shift`        | Absolute `log2` ratio between the second-half and first-half mean consumption (detecting mid-series permanent tampering)                                                                                |
-
-Extraction runs in **1.33 seconds** on 33,897 customers (0 missing values, 0 infinite values). On the 33,897 non-test customers, five of the six features separate honest customers and thieves at `p < 1e-12` (Figure 5.3):
-
-| Feature                    | Honest median [IQR] | Thief median [IQR]   | Mann–Whitney _p_ |
-| :------------------------- | :------------------ | :------------------- | ---------------: |
-| `drop_longest_low_run`     | 3.00 [0.00 – 29.00] | 14.00 [1.00 – 72.00] |         0.00e+00 |
-| `drop_recovery_index`      | 1.00 [1.00 – 1.00]  | 1.00 [1.00 – 1.00]   |         2.47e-03 |
-| `drop_low_day_ratio`       | 0.01 [0.00 – 0.09]  | 0.06 [0.00 – 0.22]   |         0.00e+00 |
-| `drop_zero_ratio`          | 0.01 [0.00 – 0.20]  | 0.00 [0.00 – 0.10]   |         6.33e-13 |
-| `drop_summer_winter_ratio` | 1.08 [0.91 – 1.45]  | 1.18 [0.92 – 1.64]   |         1.89e-17 |
-| `drop_regime_shift`        | 0.31 [0.11 – 0.73]  | 0.59 [0.26 – 1.24]   |         0.00e+00 |
-
-_(Note: `drop_recovery_index` shows identical medians `[1.00, 1.00]` across all meters because customers without a `≥ 7d` drop default to `1.0`; its separation appears on the subset that experiences prolonged drops, Section 4.2.)_ Pairwise correlations across the six features remain moderate to low (Figure 5.4), preventing redundant dimensions from distorting Euclidean distances in k-NN and Label Spreading.
-
-![Drop feature distributions](figures/features_01_distributions.png)
-_Figure 5.3: distributions of the six `drop_` features across honest customers and thieves (non-test pool).\_
-
-![Drop features correlation](figures/features_02_correlation_matrix.png)
-_Figure 5.4: correlation matrix of the six `drop_` features.\_
-
-### 5.3 The shared feature table
-
-_Owner: Nefsi Abdelouahab_ ✅ · _Notebook: `03_feature_table.ipynb`_
-
-`build_features()` joins the two families into **42,372 × 13** values, checked for missing and infinite values.
-`split.csv` stores, for each customer, its part of the split and its `active` flag. One candidate feature,
-`miss_gap_ratio` (the share of real gaps, Section 3.2), scored well alone (PR-AUC 0.147, 7th of 14) and was
-almost independent of the 13 others, so it was kept as a candidate and tested inside a model (Section 8.1.4).
-
----
-
-## 6. Evaluation protocol and model selection rule
-
-_Owner: together · draft by Nefsi Abdelouahab_ ✅ · _Code: `src/split.py`, `src/evaluation.py`_
-
-**The split** (`make_split()`, seed 42, stratified so every part keeps about 8.5% thieves): 20% **test**, closed
-until Day 8; 10% **validation**, for every score and every choice; the remaining 70% split into 10% **labelled**
-and 90% **unlabelled** (7% and 63% of all customers; labels hidden, set to −1 for the semi-supervised models). This reproduces the real
-situation: few verified audits, many uninspected meters. All parts are then filtered with `active`.
-
-**The metrics** (`evaluate()`):
-
-| Metric        | Meaning                                                                                          | Role               |
-| :------------ | :----------------------------------------------------------------------------------------------- | :----------------- |
-| `pr_auc`      | how well thieves are ranked above honest customers (random = the thief rate, 0.09)               | **main metric**    |
-| `top100_hits` | share of thieves among the 100 meters flagged first: what an inspector visiting 100 meters finds | first tie-breaker  |
-| `f1`          | balance of precision and recall at a threshold chosen on validation                              | second tie-breaker |
-| `roc_auc`     | ranking quality over all thresholds                                                              | reported only      |
-
-**Randomness.** A model with randomness is trained with 5 seeds and reported as mean ± std; with about 250
-labelled thieves one run moves by several thousandths, so a gap smaller than about 2 std is not a real
-difference.
-
-**A simple reference.** Every table includes `lvl_std` used alone as a ranking (PR-AUC 0.253): a model is only
-useful if it beats it.
-
-**The selection rule, written on Day 5 before any model was trained:** (1) highest validation PR-AUC;
-(2) ties broken by `top100_hits`, then F1; (3) the F1 threshold is chosen on validation; (4) the test set is used
-**once**, for the chosen model only; (5) every model is trained and scored on active customers. Writing the rule
-before any result exists means no one can choose a rule that favours their own model.
-`notebooks/09_model_comparison.ipynb` applies it automatically to every results file.
+Appending these coordinates expands the feature vector from 36 to 45 in v2 and 54 to 63 in v3. As shown in Section 6, the self-contained 54 base features slightly beat the 63-feature vector on 5-fold cross-validation stability, so the live `v3_stacking_54feat` model consumes the 54 base features directly while `unsup_*` supports our anomaly consensus and nearest-twin forensic views.
 
 ---
 
-## 7. Theory
+## 4. Semi-Supervised Learning Setup, Data Splitting, and Evaluation
 
-### 7.1 Random Forest (baseline)
+### 4.1 Why Semi-Supervised Learning Fits Utility Operations
+In live electricity distribution, verified ground-truth labels exist only for the small subset of subscribers who received a physical crew inspection. Roughly 10% of meters carry confirmed `FLAG` labels, whereas roughly 90% stream consumption data without ever having been audited (`FLAG = -1`).
 
-_Owner: Nefsi Abdelouahab_ ✅
+To test what value the 90% unlabelled stream offers under realistic utility constraints, we structured our modeling study across four tracks:
+1. **Supervised learning on 10% labels:** Trains exclusively on the 2,716 active `labelled` meters.
+2. **Semi-supervised learning (10% labels + 90% unlabelled):** Combines the 2,716 labelled meters with the 24,988 unlabelled meters via Self-Training, graph Label Spreading, Conservative Weighted SSL, `unsup_*` geometric representations, and Conformal-Filtered SSL.
+3. **Unsupervised anomaly detection (0% labels):** Trains Isolation Forest and Local Outlier Factor without any theft labels to establish a cold-start fallback for newly instrumented zones.
+4. **100%-labels upper bound:** Trains Random Forest on all 27,704 active training meters (2,493 thieves) solely to measure the performance cost of hiding 90% of labels.
 
-A Random Forest [2] averages many decision trees, each trained on a bootstrap sample of the customers and
-choosing each split among a random subset of the features (`max_features`). Averaging decorrelated trees
-reduces variance without increasing bias. Two settings control overfitting: `min_samples_leaf` (a leaf must
-average at least that many customers instead of memorising one) and `max_features`. The number of trees only
-stabilises the average and does not overfit. With `class_weight='balanced'`, each thief weighs about ten times
-an honest customer, so the trees don't simply predict "honest". It needs no feature scaling and outputs a
-probability (`predict_proba`), which Self-Training requires.
+### 4.2 Stratified Data Splitting and Leakage Hygiene (`src/split.py`)
+Calling `make_split(labels, seed=42)` partitions all 42,372 meters into four stratified subsets preserving the ~8.53% theft rate, then filters each subset by `is_active()`. Because all teams share `split.csv`, every model trains on the exact same customers and scores on the exact same validation and test populations.
 
-### 7.2 Self-Training
+![Data split architecture](data_split_architecture.png)  
+*Figure 15: Four-way stratified split architecture (`seed=42`) mirroring 10% audited utilities alongside 90% uninspected streams.*
 
-_Owner: Nefsi Abdelouahab_ ✅
+| Split Partition | Total | All-Zero | **Active Scorable** | Active Thieves | Strict Operational Role |
+| :--- | :---: | :---: | :---: | :---: | :--- |
+| `labelled` | 2,966 | 250 | **2,716** | 250 (9.20%) | 10% of train pool; only labels visible during training and 5-fold CV |
+| `unlabelled` | 26,693 | 1,705 | **24,988** | Hidden (-1; 2,243 true) | 90% of train pool; used by SSL, `unsup_*`, drift baseline, archetypes |
+| `val` | 4,238 | 243 | **3,995** | 361 (9.04%) | Hyperparameter check, threshold freezing, conformal calibration |
+| `test` | 8,475 | 561 | **7,914** | 713 (9.01%) | Locked test split; evaluated once per winning generation |
+| **Total Fleet** | **42,372** | **2,759** | **39,613** | **3,567** (+48 inactive = 3,615) | Complete SGCC customer population |
 
-Self-Training [3] wraps a supervised classifier and uses the unlabelled data in rounds:
+### 4.3 Evaluation Metrics, Tie-Inflation Safeguard, and Selection Rules
+Accuracy is excluded from all tables because calling every subscriber honest yields 91.5% accuracy while detecting zero theft. Instead, `src/evaluation.py` evaluates predicted theft probabilities using the metrics below, anchored against a simple single-feature reference (`lvl_std` alone, scoring 0.253 PR-AUC and 52% Top-100 on `val`):
 
-1. train the classifier on the labelled customers;
-2. predict the unlabelled ones; every prediction whose probability exceeds a **confidence threshold** τ
-   (for either class) becomes a **pseudo-label**;
-3. add those customers to the training set and retrain; repeat until no new prediction passes τ, or a maximum
-   number of rounds (10 in scikit-learn's `SelfTrainingClassifier`).
+| Metric | Meaning | Role in Protocol |
+| :--- | :--- | :--- |
+| `PR-AUC` / `AP` | Quality of ranking thieves above honest meters (random baseline = 0.090) | Primary selection metric (5-fold CV OOF `AP` in v2-v4; `val` PR-AUC in v1) |
+| `top100_hits` | Share of true thieves inside the top-100 highest-probability meters | First tie-breaker and direct Sonelgaz ROI driver |
+| `F1` (at val thr) | Harmonic mean of precision and recall using `val`-frozen threshold | Second tie-breaker (`Watchlist` threshold) |
+| `ROC-AUC` | Global rank separation across all thresholds | Reported diagnostic |
+| `Brier` & `ECE` | Squared probability error and 10-bin Expected Calibration Error | Verifies predicted probabilities match real odds |
+| `VacFA@High` | False-alarm rate on the 518 vacation-like honest meters in `val` (`drop_longest_low_run >= 14d` and `0.75 <= drop_recovery_index <= 1.25`) | Guards customer trust and dispatch quality |
 
-The idea: confident predictions are probably right, and each round the model sees more data. Its weakness is
-the same idea: **a wrong pseudo-label is never corrected**. The next model learns from it and becomes confident
-about similar customers, so errors can grow round after round (_confirmation bias_). The threshold sets the
-trade-off: a low τ adds many customers and many mistakes, a high τ adds few. Self-Training therefore helps only
-when the first model's confident predictions are mostly right, which we measure directly in Section 8.1.3,
-because the hidden labels of the unlabelled customers are known to us.
-
-### 7.3 k-Nearest Neighbours and Label Spreading
-
-_Owner: Hathout Abdeslam_ ✅
-
-**k-Nearest Neighbours (supervised baseline).** k-NN predicts a meter's theft probability from the labels of its `k` closest labelled neighbours in the 13-dimensional feature space:
-
-- **Neighbourhood size `k`:** Under sparse supervision (only 250 labelled thieves), small `k` (such as default `k = 5`) tracks local label noise and produces only `k + 1` discrete probability levels—creating ties that artificially inflate trapezoidal PR-AUC (Section 8.1.1). Larger `k` smooths the local theft-rate estimate.
-- **Distance weighting (`weights='distance'`):** Weighting each neighbour by $1 / d(x, x_i)$ prioritizes closer matches and yields continuous probabilities across meters, eliminating discrete probability ties.
-- **Mandatory scaling:** Because `drop_longest_low_run` spans `[0, 1035]` while `drop_zero_ratio` lies in `[0, 1]` and consumption levels are strongly right-skewed, unscaled Euclidean distance is dominated by a few raw-scale columns. Fitting the scaler (`StandardScaler`, `RobustScaler`, or Yeo-Johnson `PowerTransformer`) strictly on training data inside a scikit-learn `Pipeline` avoids leakage and ensures identical scaling at deployment.
-
-**Label Spreading (graph-based semi-supervised model).** Label Spreading [4] builds a weighted k-NN affinity graph $W$ over **all** active training meters—both the 10% labelled nodes ($Y \in \{0, 1\}$) and the 90% unlabelled nodes ($Y = -1$, initialised to zero mass)—then forms the symmetrically normalised graph operator $S = D^{-1/2} W D^{-1/2}$, where $D_{ii} = \sum_j W_{ij}$. At each iteration:
-
-$$F(t + 1) = \alpha\, S\, F(t) + (1 - \alpha)\, Y$$
-
-- **Graph degree `k` (`n_neighbors`):** controls how locally or broadly labels diffuse across the 27,704-node graph.
-- **Clamping / propagation factor $\alpha \in (0, 1)$:** governs the balance between neighbour diffusion ($\alpha$) and anchoring to the initial labels ($1 - \alpha$). Higher $\alpha$ propagates further across unlabelled nodes and requires more iterations to converge (`max_iter = 200` at $\alpha = 0.8$).
-- **Inductive scoring and cluster assumption:** Validation meters are scored via `predict_proba()` from their `k` nearest transduced nodes in the graph. Label Spreading improves over supervised k-NN only when classes occupy well-separated dense clusters; when minority-class thieves overlap heavily with the 91% honest majority, graph diffusion risks diluting theft mass toward the background prior.
-
-### 7.4 Unsupervised anomaly detection: Isolation Forest and Local Outlier Factor
-
-_Owner: Kebouchi Imad_ ✅
-
-Unsupervised anomaly detection asks how effectively meter thieves can be prioritised using **zero theft labels**, treating illicit behaviour as structural deviation from normal residential usage across the 27,704 active training profiles (`labelled` + `unlabelled`). Even when surpassed by supervised models, a label-free model establishes a crucial reference baseline whenever verified field audits are absent or delayed.
-
-- **Isolation Forest [5]:** Builds an ensemble of random binary isolation trees (`iTree`) over feature subsamples of size $\psi$ (`max_samples`, default $256$). Each split selects a random feature and split point within its range. Points that lie far from dense residential clusters isolate near the root with short expected path length $E(h(x))$, which maps monotonically to a bounded anomaly score $s(x, \psi) = 2^{-E(h(x)) / c(\psi)} = -\text{score\_samples}(x) \in [0, 1]$, where $c(\psi)$ is the average path length of an unsuccessful BST search. Because splits act independently per axis, Isolation Forest is scale-invariant.
-- **Local Outlier Factor (LOF, `novelty=True`) [6]:** Compares the local reachability density ($\mathrm{lrd}_k$) of a query meter $x$ against the densities of its $k$ nearest training neighbours: $\mathrm{LOF}_k(x) = \frac{1}{k}\sum_{o \in N_k(x)} \mathrm{lrd}_k(o)/\mathrm{lrd}_k(x)$. Values near $1$ indicate uniform density, whereas values $\gg 1$ signal sparse regions. Because `-lof.score_samples(x)` equals $\mathrm{LOF}_k(x) \in [1, \infty)$, we convert it monotonically into $[0, 1)$ via $1 - 1 / \max(\mathrm{LOF}_k(x), 1)$ so `PR-AUC`, `ROC-AUC`, and `top100_hits` remain exact while thresholded `evaluate()` inputs stay bounded. Unlike Isolation Forest, LOF relies on Euclidean distances in $\mathbb{R}^{13}$ and is sensitive to feature scaling (`StandardScaler` vs `PowerTransformer`).
+During first-generation model auditing, we discovered that trapezoidal `auc(recall, precision)` (`pr_auc`) artificially inflates scores whenever a predictor emits tied discrete outputs (such as `drop_zero_ratio` alone reaching 0.256 despite 0.500 ROC-AUC, or uniform `k = 5` k-NN inflated by +0.029 to +0.037). Using step-function `average_precision_score` (`AP`) and distance-weighted continuous scores removes tie inflation completely.
 
 ---
 
-## 8. Results (validation set)
+## 5. First-Generation Models on 13 Features (v1)
 
-### 8.1 Random Forest and Self-Training
+The first generation (`notebooks/04` to `10`) evaluated 17 candidate models across three independent student tracks on the shared 13-feature table (`7 lvl_*` + `6 drop_*`).
 
-_Owner: Nefsi Abdelouahab_ ✅ · _Notebooks: `04_random_forest_baseline.ipynb`, `05_self_training.ipynb`, `06_features_comparison.ipynb`_
+### 5.1 Random Forest Baseline (Nefsi Abdelouahab)
+Trained on the 13 v1 features across the 2,716 labelled active meters (`class_weight='balanced'`, 5 seeds `0..4`), Random Forest [2] averages 300 decorrelated bootstrap decision trees without requiring feature scaling. Default fully grown trees (`min_samples_leaf=1`) overfit (`0.2109 +/- 0.0025` PR-AUC, 39.6% Top-100), trailing `lvl_std` alone (0.2527). Heavy leaf smoothing (`min_samples_leaf=50, max_features='sqrt'`) peaked at **0.2528 +/- 0.0033 PR-AUC** (45.4% Top-100, 0.7062 ROC-AUC, `val` F1 threshold 0.5587). Feature-set ablation confirmed both feature families are complementary, while `miss_gap_ratio` added no gain:
 
-Training: 2,716 labelled active customers (250 thieves). Validation: 3,995 active customers (361 thieves, random
-PR-AUC 0.090).
+| Feature Subset (`Random Forest, tuned`) | Count | Val PR-AUC | Val Top-100 | Val ROC-AUC |
+| :--- | :---: | :---: | :---: | :---: |
+| `lvl_` features only | 7 | 0.2350 +/- 0.0029 | 43.4% | 0.6852 |
+| `drop_` features only | 6 | 0.1421 +/- 0.0008 | 19.4% | 0.6273 |
+| **All 13 v1 features (`build_features()`)** | **13** | **0.2528 +/- 0.0033** | **45.4%** | **0.7062** |
+| All 13 + `miss_gap_ratio` | 14 | 0.2498 +/- 0.0023 | 45.6% | 0.7147 |
 
-#### 8.1.1 Random Forest baseline
+On 13 features with 250 labelled thieves, tuned Random Forest merely ties `lvl_std` alone (0.253), and `class_weight='balanced'` inflates raw probabilities (mean 0.422), causing 41.70% false alarms on vacationing honest meters at cutoff 0.50.
 
-| Model                                                                   | PR-AUC            | top100_hits | ROC-AUC |
-| :---------------------------------------------------------------------- | :---------------- | ----------: | ------: |
-| `lvl_std` alone (reference)                                             | 0.253             |        0.52 |   0.689 |
-| Random Forest, default (fully grown trees)                              | 0.211 ± 0.003     |        0.40 |   0.695 |
-| **Random Forest, tuned** (`min_samples_leaf=50`, `max_features='sqrt'`) | **0.253 ± 0.003** |        0.45 |   0.706 |
+| Tuned Random Forest PR curve vs. `lvl_std` | Gini feature importance (`lvl_*` vs. `drop_*`) |
+| :---: | :---: |
+| ![PR curve](figures/rf_01_pr_curve.png) | ![Feature importance](figures/rf_02_feature_importance.png) |
 
-- **The default forest overfits:** with only 250 thieves, fully grown trees memorise the training customers and
-  score worse than one feature alone.
-- **Tuning** (`min_samples_leaf` 1/5/20/50 × `max_features` sqrt/0.5/1.0, 5 seeds each): larger leaves help
-  steadily (0.211 → 0.253) and `sqrt` wins at every leaf size. 20 was at the edge of the first grid, so 50 was
-  added; a check at 100 fell to 0.232. Leaf 20 is 0.004 lower (about 1.5 std) with more thieves in the top 100
-  (0.51 vs 0.45); the rule puts PR-AUC first, so 50 is kept.
-- **300 trees**, a common starting point, was then checked: 50 / 100 trees score lower and less stably
-  (0.244 / 0.248), and 500 / 1,000 trees no higher (0.252) while training takes 1.6 / 3.4 times longer.
-- **The F1 threshold** chosen on validation is 0.56 (F1 0.29, precision 0.21, recall 0.46): one flag in five is a
-  thief, and almost half of the thieves are caught.
-- **Feature importance** (Figure 8.2): the level features take 79% of the importance, `lvl_vol_30d` (0.18) and
-  `lvl_std` (0.17) first; the best drop feature is `drop_regime_shift` (0.056).
+*Figures 16 & 17: Tuned Random Forest PR curve vs. `lvl_std` (left) and Gini feature importance: 79% `lvl_*`, 21% `drop_*` led by `drop_regime_shift` (right).*
 
-**Key finding: with 10% of the labels, the tuned forest only matches the best single feature (0.253).** This is
-the bar Self-Training must beat by using the 90% unlabelled customers.
+### 5.2 Self-Training (Nefsi Abdelouahab)
+Wrapping the tuned Random Forest inside scikit-learn's [13] `SelfTrainingClassifier` (`max_iter=10`) on the 2,716 labelled plus 24,988 unlabelled meters [3] degraded validation PR-AUC whenever pseudo-thieves entered training:
 
-**Why `lvl_std` is the reference.** Scored alone, `drop_zero_ratio` seems slightly better (PR-AUC 0.256), but
-its ROC-AUC is 0.500 (chance): 35% of the validation customers share the value 0, and the trapezoidal PR-AUC
-draws a straight line across that tie, adding area that isn't real. Without interpolation
-(`average_precision_score`) it scores 0.092, the same as random, while `lvl_std` keeps 0.255. The same tie effect
-can inflate the PR-AUC of k-NN, whose probabilities take only k + 1 values.
+| Self-Training Setting | Val PR-AUC | Val Top-100 | Pseudo-Thieves Wrong | Pseudo-Honest Thieves |
+| :--- | :---: | :---: | :---: | :---: |
+| Baseline (no Self-Training) | **0.2528 +/- 0.0033** | **45.4%** | None | None |
+| `threshold = 0.70` | 0.2086 +/- 0.0043 | 34.8% | 3,065 (**75% wrong**) | 21,410 (6.4%) |
+| `threshold = 0.85` | 0.2114 +/- 0.0037 | 36.8% | 1,545 (**70% wrong**) | 10,842 (4.0%) |
+| `threshold = 0.95` | 0.2528 +/- 0.0033 | 45.4% | 0 added | 0 added |
+| Honest-only (`p <= 0.15`) | 0.2493 +/- 0.0025 | 44.8% | 0 added | ~1,390 total (2.3%) |
 
-![PR curve](figures/rf_01_pr_curve.png)
-_Figure 8.1: precision–recall curve of the tuned Random Forest (seed 42) against `lvl_std` alone, with the chosen F1 threshold._
+Auditing hidden ground-truth labels on the unlabelled pool explained the failure: inside the forest's top 0.70-0.85 confidence band, only 33% were actual thieves. From Round 3 onward, retrained trees amplified those early mistakes until 89% (148 of 166) of Round-9 pseudo-thieves were honest customers. Adding clean honest-only pseudo-labels (`p <= 0.15`) scored 0.2493 because easy honest examples carry no boundary signal.
 
-![Feature importance](figures/rf_02_feature_importance.png)
-_Figure 8.2: feature importance of the tuned Random Forest (blue: level, orange: drop)._
+![Pseudo-labels per round](figures/st_01_pseudo_labels_per_round.png)  
+*Figure 18: Round-by-round confirmation bias in Self-Training (`threshold = 0.85`, seed 0): false pseudo-thieves surge from Round 3 onward.*
 
-#### 8.1.2 Self-Training
+### 5.3 k-Nearest Neighbours Baseline (Hathout Abdeslam)
+Because `drop_longest_low_run` spans `[0, 1035]` while `drop_zero_ratio` lies in `[0, 1]` and kWh readings are heavily skewed, feature normalization inside a training-fit pipeline is mandatory before computing Euclidean distances, and `weights='distance'` prevents discrete tie inflation. Sweeping scalers across `k in [5, 300]` raised performance from `StandardScaler, k=5, uniform` (0.1521 PR-AUC, 31% Top-100) through `StandardScaler, k=300, distance` (0.2545 PR-AUC, 57% Top-100) to **`PowerTransformer, k=150, distance` at 0.2678 PR-AUC (`AP = 0.2696`), 58.0% Top-100 hits, and 0.7070 ROC-AUC** (`val` F1 threshold 0.1448, F1 = 0.3007).
 
-The tuned forest, unchanged, inside `SelfTrainingClassifier`, trained on the labelled + 24,988 unlabelled active
-customers, 5 seeds per threshold:
-
-| Threshold τ                 | PR-AUC            | top100_hits | Pseudo-labelled as thief (wrong) | Pseudo-labelled as honest (actually thieves) |
-| :-------------------------- | :---------------- | ----------: | :------------------------------- | :------------------------------------------- |
-| Baseline (no Self-Training) | **0.253 ± 0.003** |       0.454 | –                                | –                                            |
-| 0.70                        | 0.209 ± 0.004     |       0.348 | 3,065 (**75%**)                  | 21,410 (6.4%)                                |
-| 0.85                        | 0.211 ± 0.004     |       0.368 | 1,545 (**70%**)                  | 10,842 (4.0%)                                |
-| 0.95                        | 0.253 ± 0.003     |       0.454 | 0                                | 0                                            |
-
-At 0.70 and 0.85 Self-Training is **clearly worse** (about 0.04 lower, more than 10 std). At 0.95 it adds no
-customer and is the baseline itself.
-
-#### 8.1.3 Why the pseudo-labels go wrong
-
-- **The forest is never very sure.** In round 1 its theft probabilities on the unlabelled customers range only
-  from 0.10 to 0.84, so τ = 0.95 never fires.
-- **Its confidence is unreliable on the theft side.** Among validation customers it scores 0.70–0.85, its most
-  confident band, only **33%** are thieves; below 0.30, only 3.2% are (random 9.0%). It recognises clear honest
-  customers, not thieves.
-- **Confirmation bias, round by round** (τ = 0.85, Figure 8.3): rounds 1–2 add only honest customers, 98.5%
-  correctly. From round 3 the forest, retrained on its own labels, grows over-confident and starts labelling
-  thieves: 140 of 272 wrong in round 3, up to 148 of 166 (89%) in round 9. Each wrong pseudo-thief teaches the
-  next forest that an honest profile is theft.
-- **Clean pseudo-labels don't help either.** A variant that adds only honest pseudo-labels (probability ≤ 0.15)
-  adds about 1,390 customers, only 2.3% of them hidden thieves, yet scores 0.249 ± 0.003, within 2 std of the
-  baseline: those customers are the easy, low-probability ones and teach nothing about the border between
-  thieves and honest customers.
-
-![Pseudo-labels per round](figures/st_01_pseudo_labels_per_round.png)
-_Figure 8.3: pseudo-labels added per round (τ = 0.85, seed 0), right vs wrong, for each class._
-
-**Conclusion.** Self-Training does not beat the Random Forest on this data: with 250 labelled thieves and
-features whose best single member is as good as the forest, the first model's confident predictions are right
-only about one time in three for thieves, and the model teaches itself its own mistakes.
-
-#### 8.1.4 Features comparison
-
-The tuned forest on four feature sets (5 seeds each):
-
-| Features                  |   n | PR-AUC            | top100_hits | ROC-AUC |
-| :------------------------ | --: | :---------------- | ----------: | ------: |
-| level only                |   7 | 0.235 ± 0.003     |       0.434 |   0.685 |
-| drop only                 |   6 | 0.142 ± 0.001     |       0.194 |   0.627 |
-| **all 13**                |  13 | **0.253 ± 0.003** |       0.454 |   0.706 |
-| all 13 + `miss_gap_ratio` |  14 | 0.250 ± 0.002     |       0.456 |   0.715 |
-
-- **The two families are complementary**: removing the drop features costs 0.018 (about 6 std), although they
-  carry only 21% of the importance; alone they are weak (0.142). Level says how much a customer consumes, drop
-  says how the consumption changes.
-- The forest on the 7 level features (0.235) is **below `lvl_std` used alone** (0.253): with 250 thieves, the
-  correlated level features add more noise than signal.
-- **`miss_gap_ratio` brings nothing inside the model** (−0.003, about 1 std; 0.2525 even after retuning), so the
-  shared table stays at 13 features.
-- Retuning each set with a small grid changes none of these conclusions.
-
-### 8.2 k-NN, Label Spreading and the 100%-labels upper bound
-
-_Owner: Hathout Abdeslam_ ✅ · _Notebooks: `04b_knn_baseline.ipynb`, `05b_label_spreading.ipynb`, `06b_rf_100pct_upper_bound.ipynb` · Results: `report/results/student*b*_\_val.csv`\*
-
-All models below are fit strictly on active customers (`2,716` labelled with `250` thieves; `24,988` unlabelled) and scored on the `3,995` active validation customers (`361` thieves, random PR-AUC `0.0904`). Deterministic models (`k-NN`, `Label Spreading`) have zero seed variance (`std = 0.0`).
-
-#### 8.2.1 k-NN baseline
-
-We swept `scaler ∈ {StandardScaler, RobustScaler, PowerTransformer}` × `k ∈ [5..300]` × `weights ∈ {'uniform', 'distance'}`:
-
-| Model                          | Settings                                |   PR-AUC   |     AP     | `top100_hits` |  ROC-AUC   | F1 @ 0.5 |
-| :----------------------------- | :-------------------------------------- | :--------: | :--------: | ------------: | :--------: | :------: |
-| `lvl_std` alone (reference)    | —                                       |   0.2527   |   0.255    |         0.520 |   0.6894   |  0.1772  |
-| `k-NN, default`                | `StandardScaler, k=5, uniform`          |   0.1521   |   0.1230   |         0.310 |   0.5710   |  0.0823  |
-| `k-NN, tuned (StandardScaler)` | `StandardScaler, k=300, distance`       |   0.2545   |   0.2566   |         0.570 |   0.6768   |  0.0000  |
-| **`k-NN, tuned`**              | **`PowerTransformer, k=150, distance`** | **0.2678** | **0.2696** |     **0.580** | **0.7070** |  0.0000  |
-
-- **Scaling & neighbourhood size matter:** Yeo-Johnson `PowerTransformer` normalises the heavily skewed consumption features, and smoothing over `k = 150` distance-weighted neighbours reaches **0.2678 PR-AUC** and **58 thieves in the top 100**—beating both `lvl_std` alone (`0.2527`) and Student A's tuned Random Forest (`0.2528 ± 0.0033`).
-- **Tie-inflation audit (Section 8.1.1):** At `k = 5` with `weights='uniform'`, outputs take only 6 discrete values, inflating trapezoidal `pr_auc` above `average_precision_score` (`AP`) by `+0.0291` to `+0.0368` across scalers (`0.1521` vs `0.1230` for `StandardScaler`). Switching to `weights='distance'` gives `3,995` distinct scores and removes tie inflation (`tie_gap = -0.0018` at `k = 150`).
-- **Why `F1 @ 0.5` is `0.000` at large `k`:** With 9.2% thieves in training, averaging over 150 neighbours keeps predicted probabilities centred near `0.09`, below `0.5`. The validation-chosen F1 threshold is **`0.1448`** (`F1 = 0.3034`, precision `0.369`, recall `0.258`).
-
-|              k-NN tuning across scalers               | PR curves: tuned k-NN vs default & `lvl_std`  |
-| :---------------------------------------------------: | :-------------------------------------------: |
+| k-NN validation PR-AUC vs. `k` across scalers | PR curve vs. default k-NN and `lvl_std` |
+| :---: | :---: |
 | ![k-NN tuning curve](figures/knn_01_tuning_curve.png) | ![k-NN PR curve](figures/knn_02_pr_curve.png) |
 
-_Figures 8.4 & 8.5: k-NN validation PR-AUC vs `k` across scalers (left) and precision–recall curve with optimal validation threshold `0.1448` (right)._
+*Figures 19 & 20: k-NN validation PR-AUC vs. `k` across scalers (left) and precision-recall curve vs. default k-NN and `lvl_std` (right).*
 
-#### 8.2.2 Label Spreading
+### 5.4 Label Spreading (Hathout Abdeslam)
+Label Spreading [4] builds a k-NN affinity graph `W` over all 27,704 active training meters (2,716 labelled, 24,988 unlabelled initialized at 0), forming `S = D^(-1/2) W D^(-1/2)` and iterating `F(t + 1) = alpha * S * F(t) + (1 - alpha) * Y` (`max_iter = 200`). Sweeping `k` and `alpha` peaked at `PowerTransformer, k=20, alpha=0.8` with 0.1943 PR-AUC (34% Top-100), while extending to `k = 100, alpha = 0.5` reached 0.2338 PR-AUC (43% Top-100, 0.6753 ROC-AUC). Because only 250 out of 27,704 nodes (0.90%) begin with label 1 and thieves overlap with honest meters in 13D space, Laplacian diffusion dilutes minority scores toward the 91% honest prior (mean transduced probability 0.076-0.080), leaving 62% to 78% false pseudo-thieves at `k = 20`.
 
-Using `LabelSpreading(kernel='knn', max_iter=200)` on the `27,704` active training meters (`2,716` labelled + `24,988` with `-1`), we evaluated the roadmap grid `k ∈ {10, 20, 30}` × `α ∈ {0.2, 0.5, 0.8}` (with scalers fit only on the `27,704` training meters), plus an extended-`k` check (`k ∈ {50, 100}`) to isolate small-`k` neighbourhood noise from graph diffusion itself:
-
-| Model                                            | Settings                            |   PR-AUC   | `top100_hits` |  ROC-AUC   | F1 @ 0.5 |
-| :----------------------------------------------- | :---------------------------------- | :--------: | ------------: | :--------: | :------: |
-| `Label Spreading, StandardScaler` (best roadmap) | `StandardScaler, k=30, α=0.5`       |   0.1510   |         0.310 |   0.6131   |  0.0055  |
-| `Label Spreading` (roadmap `k=10`)               | `PowerTransformer, k=10, α=0.8`     |   0.1778   |         0.320 |   0.6584   |  0.0109  |
-| **`Label Spreading` (best roadmap)**             | **`PowerTransformer, k=20, α=0.8`** | **0.1943** |         0.340 | **0.6652** |  0.0055  |
-| `Label Spreading` (roadmap `k=30`)               | `PowerTransformer, k=30, α=0.8`     |   0.1910   |         0.380 |   0.6641   |  0.0000  |
-| `Label Spreading, extended k`                    | `PowerTransformer, k=100, α=0.5`    |   0.2338   |         0.430 |   0.6753   |  0.0000  |
-
-_(All 18 roadmap runs converged within 8–52 iterations; `StandardScaler, k=10` produced 4 `NaN` predictions on isolated validation nodes, replaced with `0.0`, whereas `PowerTransformer` produced 0 `NaN`s. Validation F1 threshold for `k=100, α=0.5` is `0.1277`, `F1 = 0.2643`.)_
-
-**Why Label Spreading fails to beat k-NN.** Auditing `ls.label_distributions_` on the `24,988` unlabelled training nodes against their hidden ground truth (`k = 20`) explains the drop:
-
-- At `α = 0.2 / 0.5 / 0.8`, the model labels `1,076 / 635 / 66` unlabelled meters as thieves (`p >= 0.5`), of which **`842 (78%) / 473 (74%) / 41 (62%)`** are false alarms.
-- Mean transduced theft probability across the `24,988` unlabelled nodes is pulled down to **`0.080 → 0.076`**, yielding a transductive PR-AUC of only `0.162 → 0.177`.
-- Because only `250 / 27,704` (`0.90%`) of graph nodes start with label `1` and honest and thief profiles overlap in 13D space, iterative Laplacian diffusion washes out the minority thief signal toward the 91% honest majority. Even at `k = 100`, Label Spreading (`0.2338`) trails supervised `k-NN, tuned` (`0.2678`).
-
-|   Roadmap grid (`StandardScaler` vs `PowerTransformer`)    |                     Transductive scores & `α` sweep                      |
-| :--------------------------------------------------------: | :----------------------------------------------------------------------: |
+| Label Spreading `k x alpha` heatmap | Transductive score dilution vs. k-NN |
+| :---: | :---: |
 | ![Label Spreading heatmap](figures/ls_01_grid_heatmap.png) | ![Label Spreading transduction](figures/ls_02_transduction_analysis.png) |
 
-_Figures 8.6 & 8.7: Label Spreading validation PR-AUC heatmap (left) and transductive score overlap vs supervised k-NN baseline (right)._
+*Figures 21 & 22: Label Spreading validation heatmap across `k` and `alpha` (left) and transductive score dilution vs. k-NN (right).*
 
-#### 8.2.3 Random Forest on 100% of labels (upper bound)
+### 5.5 Unsupervised Anomaly Detection: Zero-Label Cold Start (Kebouchi Imad)
+Trained across all 27,704 training meters without reading a single label, **Isolation Forest** [5] (`n_estimators=200`) achieved **0.2259 +/- 0.0012 PR-AUC**, **43.4% Top-100 hits**, and **68.0% (34/50) in the Top-50** (7.53x random), proving strong cold-start triage value. By contrast, **Local Outlier Factor** (`novelty=True`, `StandardScaler, k=100`) [6] reached only 0.1427 PR-AUC (25.0% Top-100), and `PowerTransformer` reduced LOF to 0.123-0.126 by compressing extreme consumption outliers into dense regions.
 
-To measure the exact cost of hiding 90% of the labels, we trained `RandomForestClassifier` (`300` trees, `class_weight='balanced'`, 5 seeds `0..4`) on **all 27,704 active training meters** (`2,493` thieves — 10× more verified audits):
+| Isolation Forest grid & tree sensitivity | Isolation Forest vs. LOF comparison |
+| :---: | :---: |
+| ![Isolation Forest tuning](figures/anom_01_if_tuning.png) | ![Anomaly detection comparison](figures/anom_02_comparison.png) |
 
-| Experiment (`100%` labels)                    | Settings                                     |       PR-AUC        | `top100_hits` |  ROC-AUC   |
-| :-------------------------------------------- | :------------------------------------------- | :-----------------: | ------------: | :--------: |
-| `Random Forest, 100% labels (default)`        | `min_samples_leaf=1, max_features=sqrt`      |   0.3015 ± 0.0057   |         0.580 |   0.7386   |
-| `Random Forest, 100% labels (Day 6 settings)` | `min_samples_leaf=50, max_features=sqrt`     |   0.3027 ± 0.0013   |         0.588 |   0.7451   |
-| **`Random Forest, 100% labels (tuned)`**      | **`min_samples_leaf=10, max_features=sqrt`** | **0.3203 ± 0.0030** |         0.564 | **0.7494** |
+*Figures 23 & 24: Isolation Forest tuning sensitivity across 5 seeds (left) and unsupervised PR-AUC / Top-100 comparison (right).*
 
-- With 2,493 thieves instead of 250, trees no longer need `leaf = 50` to avoid overfitting; tuning down to `min_samples_leaf = 10` raises validation PR-AUC to **`0.3203 ± 0.0030`** (validation F1 threshold `0.5971`, `F1 = 0.3487`).
-- Across label budgets `10% → 25% → 50% → 100%` (`leaf = 10`), PR-AUC climbs steadily (`0.2750 → 0.3007 → 0.3002 → 0.3203`), establishing a **`+0.067` PR-AUC ceiling** over the 10%-label forest (`0.2528`) that neither Self-Training nor Label Spreading could bridge without real audit labels.
+### 5.6 100%-Labels Upper Bound, v1 Test Run, and Post-Audit Diagnostics
+Training tuned Random Forest (`min_samples_leaf=10`) on 100% of training labels (27,704 meters, 2,493 thieves) climbed monotonically across 10%, 25%, 50%, and 100% label budgets (0.2750, 0.3007, 0.3002, and **0.3203 +/- 0.0030** PR-AUC), establishing a +0.067 label-scarcity ceiling on 13 features.
 
-|            Label-budget learning curve (10% → 100%)            |     PR curves: 10% models vs 100% upper bound      |
-| :------------------------------------------------------------: | :------------------------------------------------: |
+| Random Forest learning curve (10% to 100% labels) | 10% tracks vs. 100%-labels upper bound |
+| :---: | :---: |
 | ![RF 100% learning curve](figures/rf100_01_learning_curve.png) | ![RF 100% PR curve](figures/rf100_02_pr_curve.png) |
 
-_Figures 8.8 & 8.9: validation PR-AUC as verified training labels increase from 10% to 100% (left) and precision–recall curves against the 100%-labels upper bound (right)._
+*Figures 25 & 26: Random Forest learning curve from 10% to 100% of labels (left) and PR comparison against 10%-label tracks (right).*
 
-### 8.3 Unsupervised anomaly detection
+As the v1 winner across 17 models, `k-NN, tuned` achieved **0.2267 PR-AUC**, **50.0% Top-100 hits** (5.55x lift), **0.6958 ROC-AUC**, and **0.2284 F1** (threshold 0.1448) in a single run on the 7,914 active test meters. Post-audit diagnostics in `notebooks/10_calibrated_cv_shap_stats.ipynb` then revealed three decisive lessons: (1) 5-fold CV AP predicts test generalization far better than static `val` (`0.2296 +/- 0.0526` for k-NN vs. 0.2267 test; `PowerTransformer + LogisticRegression` led 13D CV at `0.2514 +/- 0.0506`, `ECE = 0.0078`); (2) sigmoid `CalibratedClassifierCV` reduced ECE from 0.3318 to 0.0094, cut RF vacation false alarms (`p >= 0.20`) from 98.65% to 11.00%, and lowered thresholded vacation false alarms from 40.15% (raw `p >= 0.50`) to 14.86% (sigmoid `p >= 0.1724`, `McNemar exact p = 7.35e-40`); and (3) exact additive SHAP (k-NN Permutation SHAP `err <= 6.1e-16`; RF TreeSHAP `err <= 3.5e-6`) exposed `drop_regime_shift` (`+0.0211` in vacation false positives vs. `+0.0112` in thieves) overpowering `drop_recovery_index`, while paired bootstrap (`B = 2,000`) confirmed statistical significance.
 
-_Owner: Kebouchi Imad_ ✅ · _Notebook: `07_anomaly_detection.ipynb` · Results: `report/results/student_c_anomaly_detection_val.csv`_
+| 5-fold CV & probability calibration | Global SHAP rankings (k-NN & RF) |
+| :---: | :---: |
+| ![CV & Calibration](figures/diag_01_cv_calibration.png) | ![SHAP Global](figures/diag_02_shap_global.png) |
 
-Both unsupervised detectors were trained on the 27,704 active meters in `labelled + unlabelled` **without accessing a single label**, then scored on the 3,995 active validation meters (`361` thieves, `0.0904` random baseline):
+| Local SHAP case attributions | Paired bootstrap tests (`B=2,000`) |
+| :---: | :---: |
+| ![SHAP Local](figures/diag_03_shap_local_cases.png) | ![Statistical Tests](figures/diag_04_statistical_comparison.png) |
 
-| Model                             | Settings                                                             |     Val PR-AUC      | Top-100 hits |  F1 @ 0.5  | Val ROC-AUC |
-| :-------------------------------- | :------------------------------------------------------------------- | :-----------------: | :----------: | :--------: | :---------: |
-| **Isolation Forest, tuned**       | `n_estimators=200`, `max_samples=auto`, `max_features=1.0` (5 seeds) | **0.2259 ± 0.0012** |  **0.434**   | **0.2605** | **0.6398**  |
-| **Isolation Forest, default**     | `n_estimators=100`, `max_samples=auto`, `max_features=1.0` (5 seeds) |   0.2245 ± 0.0033   |    0.436     |   0.2605   |   0.6377    |
-| **Local Outlier Factor, tuned**   | `StandardScaler`, `n_neighbors=100`, `novelty=True`                  |       0.1427        |    0.250     |   0.0366   |   0.6136    |
-| **Local Outlier Factor, default** | `StandardScaler`, `n_neighbors=20`, `novelty=True`                   |       0.1300        |    0.200     |   0.0215   |   0.5947    |
-
-![Isolation Forest grid search and tree sensitivity](figures/anom_01_if_tuning.png)
-_Figure 8.10: Validation PR-AUC across the Isolation Forest (`max_samples × max_features`) grid (left) and `n_estimators` sensitivity with 5-seed error bars (right)._
-
-![Unsupervised anomaly detection comparison](figures/anom_02_comparison.png)
-_Figure 8.11: Unsupervised validation PR-AUC (left) and Top-100 inspector hit rate (right) against the 9.0% random baseline._
-
-Key findings from the label-free track:
-
-- **Nearly 5× lift with zero labels:** Default Isolation Forest achieves `0.2245 ± 0.0033` PR-AUC and `43.6%` Top-100 hits (`4.8×` random). Doubling `n_estimators` to `200` trims cross-seed variance nearly threefold (`0.0033 → 0.0012`) and nudges PR-AUC to `0.2259` (`ROC-AUC 0.6398`, best val F1 `0.2685` at threshold `0.508`). Fitting default IF on just the 2,716 labelled meters without reading labels yields `0.2241 ± 0.0028`, showing tree subsampling ($\psi = 256$) saturates quickly.
-- **Why LOF trails Isolation Forest (`0.1427` vs `0.2259`):** Power-transforming features (`0.123–0.126` PR-AUC) compresses heavy-tailed kWh outliers into dense Gaussian regions where high-consuming suspects look locally normal, whereas `StandardScaler` with wider neighbourhoods (`k = 100`) reaches `0.1427`. Global tree isolation handles skewed 13D commercial/residential consumption extremes far better than local Euclidean density.
-- **Label gap vs supervised models:** Tuned Isolation Forest stays `0.042` PR-AUC below tuned supervised `k-NN` (`0.2678`), confirming that verified field labels provide decisive separation inside moderate-consumption regions where thieves resemble normal households.
+*Figures 27-30: Post-audit CV calibration, global and local SHAP attributions, and paired bootstrap significance diagnostics.*
 
 ---
 
-## 9. Audit impact
+## 6. Feature Expansion, Gradient Boosting, and Stacking (v2, v3, and v4)
 
-_Owner: Kebouchi Imad_ ✅ · _Notebook: `08_audit_impact.ipynb` · Results: `report/results/audit_impact_val.csv`_
+### 6.1 Second Generation (v2): 36 Base and 45 Augmented Features (`src/train_v2.py`)
+Joining Category 3 (`raw_*`) and Category 4 (`tmp_*`) onto v1 yielded 36 base features (compared against 45 features with `9 unsup_*`). We evaluated regularized, sigmoid-calibrated LightGBM [8] (`num_leaves=15, max_depth=4, min_child_samples=35, L1=1.0, L2=5.0`), HistGradientBoosting, XGBoost [7], ExtraTrees, PowerTransformed LogisticRegression, a weighted soft-voting ensemble (`2x LGBM + 2x XGB + 1x ET + 1x LogReg + 1x kNN`), and a two-stage conservative SSL ensemble (adding high-confidence unlabelled pseudo-labels at weight 0.25):
 
-To translate validation scores into operational utility-crew ROI, we compare four models spanning all three learning paradigms against random door-to-door checks across realistic field inspection budgets (`50`, `100`, and `500` visits out of `3,995` active `val` meters, `361` thieves):
+| v2 Candidate Model | Feat | CV OOF AP | CV Mean +/- Std | Val AP | Val Top-100 | Val ROC | ECE | VacFA@Hi |
+| :--- | :---: | :---: | :---: | :---: | :---: | :---: | :---: | :---: |
+| **`v2_lgbm_36feat` (v2 Winner)** | **36** | **0.2564** | 0.2859 +/- 0.0781 | 0.3213 | 56.0% | 0.7555 | 0.0130 | 3.28% |
+| `v2_hgb_36feat` | 36 | 0.2559 | 0.2902 +/- 0.0759 | 0.3166 | 55.0% | 0.7554 | 0.0139 | **2.90%** |
+| `v2_calibrated_ensemble` | 45 | 0.2514 | 0.2868 +/- 0.0698 | 0.3246 | 57.0% | **0.7615** | 0.0141 | 3.09% |
+| `v2_logreg_45feat` | 45 | 0.2496 | 0.2720 +/- 0.0647 | 0.3048 | 53.0% | 0.7585 | **0.0081** | 3.09% |
+| `v2_xgb_45feat` | 45 | 0.2464 | 0.2711 +/- 0.0615 | 0.3111 | 53.0% | 0.7555 | 0.0135 | 3.28% |
+| `v2_hgb_45feat` | 45 | 0.2449 | 0.2798 +/- 0.0729 | 0.3154 | 53.0% | 0.7540 | 0.0145 | 3.47% |
+| `v2_lgbm_45feat` | 45 | 0.2411 | 0.2805 +/- 0.0649 | **0.3254** | 56.0% | 0.7571 | 0.0140 | 3.67% |
+| `v2_calibrated_ssl_ensemble` | 45 | 0.2365 | 0.2753 +/- 0.0625 | 0.3246 | 55.0% | 0.7584 | 0.0137 | 3.47% |
+| `v2_extratrees_45feat` | 45 | 0.2316 | 0.2564 +/- 0.0593 | 0.3032 | 56.0% | 0.7455 | 0.0111 | 3.28% |
+| `v1_knn_13feat` (v1 ref.) | 13 | 0.2150 | 0.2296 +/- 0.0526 | 0.2696 | **58.0%** | 0.7070 | 0.0125 | 4.25% |
+| `v2_knn_45feat` | 45 | 0.2104 | 0.2379 +/- 0.0675 | 0.2802 | 50.0% | 0.7283 | 0.0110 | 4.44% |
 
-| Budget (% of fleet) | Model                                | Thieves found | Hit rate (%) | Lift vs random | Thieves recovered (%) |
-| :-----------------: | :----------------------------------- | :-----------: | :----------: | :------------: | :-------------------: |
-|  **Top 50** (1.3%)  | Random inspection                    |      4.5      |     9.0%     |     1.00×      |         1.3%          |
-|                     | `k-NN, tuned` (Winner)               |      30       |    60.0%     |     6.64×      |         8.3%          |
-|                     | `Isolation Forest, tuned` (0 labels) |    **34**     |  **68.0%**   |   **7.53×**    |       **9.4%**        |
-|                     | `Label Spreading, k=100`             |      30       |    60.0%     |     6.64×      |         8.3%          |
-|                     | `Random Forest, tuned`               |      27       |    54.0%     |     5.98×      |         7.5%          |
-| **Top 100** (2.5%)  | Random inspection                    |      9.0      |     9.0%     |     1.00×      |         2.5%          |
-|                     | **`k-NN, tuned` (Winner)**           |    **58**     |  **58.0%**   |   **6.42×**    |       **16.1%**       |
-|                     | `Random Forest, tuned`               |      44       |    44.0%     |     4.87×      |         12.2%         |
-|                     | `Isolation Forest, tuned` (0 labels) |      44       |    44.0%     |     4.87×      |         12.2%         |
-|                     | `Label Spreading, k=100`             |      43       |    43.0%     |     4.76×      |         11.9%         |
-| **Top 500** (12.5%) | Random inspection                    |     45.2      |     9.0%     |     1.00×      |         12.5%         |
-|                     | **`k-NN, tuned` (Winner)**           |    **128**    |  **25.6%**   |   **2.83×**    |       **35.5%**       |
-|                     | `Random Forest, tuned`               |      121      |    24.2%     |     2.68×      |         33.5%         |
-|                     | `Label Spreading, k=100`             |      109      |    21.8%     |     2.41×      |         30.2%         |
-|                     | `Isolation Forest, tuned` (0 labels) |      107      |    21.4%     |     2.37×      |         29.6%         |
+Selected by #1 CV OOF AP (0.2564), `v2_lgbm_36feat` lifted untouched test PR-AUC from 0.2267 to **0.3109** (+37%), Test Top-100 from 50.0% to **69.0%** (7.66x random), Test ROC-AUC to 0.7614, Test ECE to 0.0121, and Test `VacFA@High` down to **2.73%**.
 
-![Inspection hit rate by field budget](figures/audit_01_budget_efficiency.png)
-_Figure 9.1: Audit hit rate and thieves recovered across inspection budgets of 50, 100, and 500 meters on the active validation split._
+### 6.2 Third Generation (v3): 54 Features, CatBoost, and 5-Model Stacking (`src/train_v3.py`)
+Adding Category 5 (`v3_*`) created 54 base features (tested against 63 features with `9 unsup_*`). Two modeling upgrades drove v3: (1) symmetric oblivious trees via **CatBoost** (`iterations=450, depth=4, lr=0.03, l2_leaf_reg=6.0`) [9] delivering strong calibration (`0.3300` Val AP, 61.0% Top-100, `ECE = 0.0122`); and (2) an out-of-fold 5-model **`StackingClassifier`** combining LightGBM, CatBoost, XGBoost, HistGradientBoosting, and `PowerTransformer + LogisticRegression` through a `LogisticRegression(C=0.5)` meta-learner:
 
-Visiting the **Top 100** meters ranked by `k-NN, tuned` (`2.5%` of active validation meters) catches **58 thieves vs 9 by chance** (`6.4×` lift, recovering `16.1%` of all thieves), outperforming every alternative model by 14–15 detections at the `100`-visit operating point. Notably, label-free Isolation Forest dominates the extreme tail (`34 / 50` thieves at budget `50`), reinforcing its value as a cold-start pre-filter before labels accrue.
+| v3 Candidate Model | Feat | CV OOF AP | CV Mean +/- Std | Val AP | Val Top-100 | Val ROC | ECE | VacFA@Hi |
+| :--- | :---: | :---: | :---: | :---: | :---: | :---: | :---: | :---: |
+| **`v3_stacking_54feat` (Live Winner)** | **54** | **0.2542** | 0.2786 +/- **0.0491** | 0.3331 | 60.0% | 0.7697 | 0.0230 | 3.09% |
+| `v3_stacking_63feat` (`+ unsup`) | 63 | 0.2526 | **0.2817** +/- 0.0560 | **0.3385** | **62.0%** | **0.7704** | 0.0245 | 3.28% |
+| `v3_logreg_63feat` | 63 | 0.2508 | 0.2675 +/- 0.0614 | 0.3139 | 56.0% | 0.7603 | **0.0059** | 3.86% |
+| `v3_lgbm_tuned_54feat` (inner CV) | 54 | 0.2450 | 0.2662 +/- 0.0535 | 0.3186 | 57.0% | 0.7636 | 0.0148 | **2.70%** |
+| `v2_lgbm_36feat` (v3 pipeline rerun) | 36 | 0.2441 | 0.2714 +/- 0.0708 | 0.3183 | 56.0% | 0.7565 | 0.0170 | **2.70%** |
+| `v3_lgbm_54feat` | 54 | 0.2420 | 0.2614 +/- 0.0486 | 0.3239 | 56.0% | 0.7643 | 0.0159 | 2.90% |
+| `v3_catboost_63feat` | 63 | 0.2408 | 0.2687 +/- 0.0661 | 0.3216 | **62.0%** | 0.7577 | 0.0101 | 3.09% |
+| `v3_catboost_54feat` | 54 | 0.2404 | 0.2639 +/- 0.0678 | 0.3300 | 61.0% | 0.7623 | 0.0122 | 2.90% |
+| `v3_lgbm_63feat` | 63 | 0.2397 | 0.2660 +/- 0.0571 | 0.3310 | 55.0% | 0.7660 | 0.0155 | 3.28% |
+| `v3_xgb_54feat` | 54 | 0.2396 | 0.2524 +/- **0.0424** | 0.3144 | 59.0% | 0.7629 | 0.0203 | 2.90% |
+| `v3_hgb_54feat` | 54 | 0.2385 | 0.2624 +/- 0.0532 | 0.3224 | 56.0% | 0.7638 | 0.0157 | 3.28% |
+| `v3_xgb_63feat` | 63 | 0.2313 | 0.2530 +/- 0.0508 | 0.3197 | 56.0% | 0.7675 | 0.0219 | 3.86% |
 
-We also test our Section 4 holiday hazard on the **518 vacation-like honest meters** in active `val` (`drop_longest_low_run >= 14` days and recovery ratio `0.75 <= drop_recovery_index <= 1.25`, `14.3%` of all 3,634 honest meters):
+*(Note: `v2_lgbm_36feat` is rerun inside the unified v3 pipeline yielding 0.2441 CV OOF AP vs. 0.2564 in its standalone v2 script.)* Beating the v2 reference on CV OOF AP (0.2542 vs. 0.2441), `v3_stacking_54feat` earned promotion to `test` (`report/results/v3_final_test_results.csv`), achieving **0.3254 PR-AUC** (`AP = 0.3263`), **0.7693 ROC-AUC**, **68.0% Top-100 hits** (7.55x random), **0.3521 F1** (at threshold 0.1314), **0.0725 Brier score**, **0.0227 ECE**, and **3.01% `VacFA@High`** (at threshold 0.3341).
 
-| Alert Rule                                                    | All honest false-alarm rate | Vacation-like honest false alarms | Strict recovery `[0.80, 1.20]` (`n=474`) |
-| :------------------------------------------------------------ | :-------------------------: | :-------------------------------: | :--------------------------------------: |
-| **`k-NN, tuned` High (`>= 0.1724`, Top-100 tier)**            |  **1.16%** (`42 / 3,634`)   |      **4.25%** (`22 / 518`)       |                **3.80%**                 |
-| **`k-NN, tuned` Watchlist (`>= 0.1448`, F1 tier)**            |    4.38% (`159 / 3,634`)    |        9.07% (`47 / 518`)         |                  8.86%                   |
-| `Isolation Forest, tuned` (`>= 0.508`)                        |    5.50% (`200 / 3,634`)    |        12.55% (`65 / 518`)        |                  13.08%                  |
-| `Random Forest, tuned` (`class_weight="balanced"`, `>= 0.50`) |  29.25% (`1,063 / 3,634`)   |       41.70% (`216 / 518`)        |                  40.51%                  |
+### 6.3 Fourth-Generation Ablation and Strict Promotion Gate (`src/train_v4.py`)
+After v3 deployment, we tested 20 classical v4 architectures combining 14 frozen grid-residual peer features (`src/features_v4.py`, 68D), 1,008 deterministic MiniROCKET PPV features (`src/minirocket_classical.py`) [12], 3-seed bagging, and Conformal-Filtered SSL (`alpha = 0.05`, adding +1,560 Theft and +1,200 Honest pseudo-labels at weight 0.4):
 
-![False-alarm rate on all honest vs vacation-like honest meters](figures/audit_02_vacation_false_alarms.png)
-_Figure 9.2: False-alarm rates across all 3,634 honest validation meters versus the 518 vacation-like honest meters._
+| v4 Ablation Candidate | Feat | CV OOF AP | CV Mean +/- Std | Val AP | Val Top-100 | Val ROC | ECE | VacFA@Hi |
+| :--- | :---: | :---: | :---: | :---: | :---: | :---: | :---: | :---: |
+| `v3_stacking_54feat` (Prod. Ref.) | 54 | 0.2542 | 0.2786 +/- **0.0491** | 0.3331 | 60.0% | 0.7697 | 0.0230 | 3.09% |
+| `v4_conformal_ssl_stack` (`alpha=0.05`) | 1,076 | **0.2566** | **0.2885** +/- 0.0735 | 0.3316 | 58.0% | 0.7731 | **0.0110** | 3.09% |
+| `v4_catboost_bag3_68` | 68 | 0.2516 | 0.2823 +/- 0.0777 | 0.3296 | 59.0% | 0.7742 | 0.0150 | 3.47% |
+| `v4_multiseed_bagged_stack_rocket` | 1,076 | 0.2512 | 0.2831 +/- 0.0654 | 0.3399 | **62.0%** | 0.7822 | 0.0294 | **2.70%** |
+| `v4_bagged_stack_77feat_rocket` | 1,085 | 0.2498 | 0.2805 +/- 0.0604 | 0.3399 | 61.0% | **0.7847** | 0.0300 | 3.09% |
+| `v4_stack_68feat_rocket` | 1,076 | 0.2478 | 0.2778 +/- 0.0650 | **0.3409** | **62.0%** | 0.7821 | 0.0301 | **2.70%** |
+| `v4_minirocket_logreg` (shape only) | 1,008 | 0.1761 | 0.1936 +/- 0.0533 | 0.2154 | 37.0% | 0.6817 | 0.0053 | 5.98% |
 
-At the `High` dispatch cutoff (`>= 0.1724`), `k-NN, tuned` misflags only **4.25%** (`22 / 518`) of vacationing customers compared with `12.55%` for Isolation Forest and `41.70%` for class-balanced Random Forest (`>= 0.50`), because `drop_recovery_index` distinguishes recovered trips from permanent meter bypasses. Even so, vacation-like meters still remain ~2–3× more likely than average honest meters to enter the `Watchlist`, directly motivating the on-site holiday check in Section 11.
-
----
-
-## 10. Comparative study, best model and selection criteria
-
-_Owner: together_ ✅ · _Notebook: `09_model_comparison.ipynb` · Results: `report/results/model_comparison_val.csv`, `report/results/final_test_results.csv`_
-
-All seven validation result files (`student_a_*`, `student_b_*`, `student_c_*`) were consolidated in `notebooks/09_model_comparison.ipynb` (`27` rows total: `1` single-feature reference, `7` ablation/upper-bound experiments, and `19` candidate rows collapsing to `17` unique candidate models after exact-score deduplication).
-
-![Final model comparison across all tracks on the validation set](figures/day8_01_model_comparison.png)
-_Figure 10.1: All 17 unique candidate models across the supervised, semi-supervised, and unsupervised tracks on the active validation split (`3,995` meters)._
-
-Applying the Section 6 selection rule gives an unambiguous verdict:
-
-- **Strict reading:** **`k-NN, tuned`** (`PowerTransformer, k=150, weights=distance`, Hathout Abdeslam) ranks #1 at **PR-AUC `0.2678`** (`top100_hits = 0.580`, `roc_auc = 0.7070`, `F1 = 0.3007` at val threshold `0.1448`).
-- **Noise (`2 std`) reading:** `k-NN, tuned` is deterministic (`std = 0.0`). Its gap to #2 (`k-NN, tuned (StandardScaler)`, `0.2545`, gap `0.0133 > 0.0`) and #3 (`Random Forest, tuned`, `0.2528 ± 0.0033`, gap `0.0150 > 2 std = 0.0065`) exceeds noise, so `k-NN, tuned` stands **alone** as the unique `tied with best = True` winner. No model triggers the tie-inflation flag (`check ties = False` throughout).
-
-The winning pipeline (`PowerTransformer() -> KNeighborsClassifier(n_neighbors=150, weights="distance")`) was fitted strictly on the `2,716` active `labelled` meters, exported to `models/winning_model.joblib` (with `.npz` cross-version training data), wired into `src/predict.py`, and evaluated **exactly once** end-to-end on the untouched active `test` split (`7,914` meters, `713` thieves, `9.01%` base rate) using the validation threshold `0.1448`:
-
-| Split                 | Active meters | Thieves (base rate) | Model & Settings                                    | Decision threshold |   PR-AUC   | F1 @ val thr |  ROC-AUC   |     Top-100 hits     |
-| :-------------------- | :-----------: | :-----------------: | :-------------------------------------------------- | :----------------: | :--------: | :----------: | :--------: | :------------------: |
-| **Validation**        |     3,995     |     361 (9.04%)     | `k-NN, tuned` (`PowerTransformer, k=150, distance`) |       0.1448       | **0.2678** |  **0.3007**  | **0.7070** | **0.5800** (`6.42×`) |
-| **Test (single run)** |   **7,914**   |   **713 (9.01%)**   | **`k-NN, tuned` (`src/predict.py` end-to-end)**     |     **0.1448**     | **0.2267** |  **0.2284**  | **0.6958** | **0.5000** (`5.55×`) |
-
-Evaluating the frozen validation operational cut-offs (`RISK_CUTOFFS`: `High >= 0.1724`, `Watchlist ∈ [0.1448, 0.1724)`, `Normal < 0.1448`) on the `7,914` test meters confirms clean monotonic risk stratification out-of-sample:
-
-- **`High` (`>= 0.1724`):** `161` meters flagged, **`71` real thieves (`44.1%` theft rate, `4.9×` base rate)**.
-- **`Watchlist` (`[0.1448, 0.1724)`):** `317` meters flagged, **`65` real thieves (`20.5%` theft rate, `2.3×` base rate)**.
-- **`Normal` (`< 0.1448`):** `7,436` meters, `577` thieves (`7.8%` theft rate).
-
-Generalisation from validation to test holds cleanly (`ROC-AUC` shifts only `0.7070 → 0.6958` and `Top-100` reaches `50 / 100` thieves caught on a `2×` larger pool), with zero retraining or retuning after unsealing `test`.
+Because no single v4 challenger improved on `v3_stacking_54feat` across **both** pooled 5-fold CV OOF AP (0.2542) and Validation AP (0.3331), the strict promotion gate kept `v3_stacking_54feat` in production and left `test` untouched by v4.
 
 ---
 
-## 11. Deployment: the web application
+## 7. Master Model Comparison and Winner Selection
 
-The application (Streamlit, `app/`) makes predictions on new meters introduced by the user. Every page calls the
-same `predict()`: `clean()` → `build_features()` → the saved winning model, so the pages don't depend on which
-model won.
+![All 17 v1 candidates](figures/day8_01_model_comparison.png)  
+*Figure 31: First-generation validation leaderboard across all 17 unique candidate models on 13 features (`09_model_comparison.ipynb`).*
 
-### 11.1 Meter inspector
+| Model & Version | Paradigm | Feat | CV OOF AP | Val PR-AUC | Val Top-100 | **Test PR-AUC** | **Test Top-100** | **Test ROC** | Status |
+| :--- | :--- | :---: | :---: | :---: | :---: | :---: | :---: | :---: | :--- |
+| `lvl_std` alone | Single-feature floor | 1 | n/a | 0.2527 | 52.0% | n/a | n/a | n/a | Floor |
+| `Isolation Forest, tuned` | Unsup. (0 labels) | 13 | n/a | 0.2259 | 43.4% | n/a | n/a | n/a | Cold-start |
+| `Self-Training` (0.85) | SSL pseudo-labels | 13 | n/a | 0.2114 | 36.8% | n/a | n/a | n/a | Rejected |
+| `Label Spreading` (k=100) | SSL graph diffusion | 13 | n/a | 0.2338 | 43.0% | n/a | n/a | n/a | Rejected |
+| `Random Forest, 100%` | Oracle (all labels) | 13 | n/a | 0.3203 | 56.4% | n/a | n/a | n/a | Ceiling |
+| `v1 k-NN, tuned` | Supervised (`PowerTr.`) | 13 | 0.2150 | 0.2678 | 58.0% | 0.2267 | 50.0% (5.55x) | 0.6958 | v1 fallback |
+| `v2_lgbm_36feat` | Calibrated LightGBM | 36 | 0.2564 / 0.2441 | 0.3201 | 56.0% | 0.3109 | **69.0%** (7.66x) | 0.7614 | v2 fallback |
+| **`v3_stacking_54feat`** | **5-Model Stacking** | **54** | **0.2542** | **0.3319** | **60.0%** | **0.3254** | **68.0%** (7.55x) | **0.7693** | **LIVE PROD** |
+| `v4_stack_68feat_rocket` | Grid + MiniROCKET | 1,076 | 0.2478 | **0.3395** | **62.0%** | Locked | Locked | Locked | Held at gate |
+| `v4_conformal_ssl_stack` | Conformal SSL Stack | 1,076 | **0.2566** | 0.3302 | 58.0% | Locked | Locked | Locked | Held at gate |
 
-_Owner: Nefsi Abdelouahab_ ✅ · _PDF Ticket: Kebouchi Imad_ ✅ · _Code: `app/app_pages/meter_inspector.py`, `app/ticket.py`, `app/utils.py`, `app/charts.py`_
-
-The user searches a meter ID or uploads a CSV in the `data.csv` format. The page shows, from top to bottom:
-
-- **Status:** the theft probability and its risk level (Low / Watchlist / High, cut-offs chosen on validation),
-  whether the meter consumes at all (`is_active()`), and the share of days with a real reading. An all-zero meter
-  is shown as "not scorable" instead of receiving a meaningless score.
-- **Consumption over time:** measured days, the values `clean()` filled in (drawn differently, over grey bands,
-  so a filled period is never mistaken for real consumption), a 30-day trend, capped spikes with their raw value,
-  and the longest low-use run.
-- **Month by month:** one line per year, so a month is compared with the same month of another year, and a
-  heatmap of the share of real readings per month.
-- **Data quality:** the problems of Section 3 for this meter, and what `clean()` changed, rule by rule.
-- **Compared with all meters:** the percentile of each of the 13 features among the active meters (descriptive,
-  not a score), short factual observations, and a one-click **Download inspection ticket (PDF)** button (`app/ticket.py`) that exports a single-page A4 field dispatch sheet with the risk badge, feature summary, daily sparkline, automated signal notes, and an on-site checklist.
-
-![Meter inspector](../docs/images/meter_inspector_overview.png)
-_Figure 11.1: the live connected Meter Inspector scoring meter `0387DD8A07E07FDA6271170F86AD9151`._
-
-### 11.2 Batch ranking and home page
-
-_Owner: Hathout Abdeslam_ ✅ · _Deployment: Kebouchi Imad_ ✅ · _Code: `app/app.py`, `app/app_pages/batch_ranking.py`, `app/batch_utils.py`, `src/predict.py`_
-
-Both pages reuse `.streamlit/config.toml` and `COLORS` / `apply_style()` from `app/charts.py` so the entire multi-page application (`streamlit run app/app.py`) shares one visual language:
-
-- **Home page (`app/app.py`):** Summarizes dataset scale (`42,372` meters, `39,613` active, `2,759` all-zero excluded), theft prevalence (`8.53%`), the `13` engineered features, live `predict()` connection status, and a dynamic **validation leaderboard** loaded automatically from `report/results/student_*_val.csv` (`17` candidate models), alongside direct navigation cards to **Meter Inspector** and **Batch Ranking**.
-- **Batch ranking (`app/app_pages/batch_ranking.py`):** Allows engineers to score a dataset batch (defaulting to the **Validation set** of `4,238` meters so `test` stays protected, or `500` / `2,000` / all `42,372` meters) or an uploaded CSV validated against the `data.csv` schema:
-  - **Live inference (`src/predict.py`) & honest fallbacks:** Calls the exported winning pipeline (`models/winning_model.joblib` with deterministic `.npz` refit across scikit-learn versions) and applies validation-calibrated cut-offs (`RISK_CUTOFFS`: `Watchlist >= 0.1448`, `High >= 0.1724`). If `predict()` raises `NotImplementedError`, the UI falls back to a gray `Not connected` badge without inventing probabilities; all-zero meters are always marked `Not scorable` and excluded from ranking.
-  - **Audit queue & metrics:** Ranks active meters descending by `theft_probability`, reports **Top-100** (`58.0%`) and **Budget-K** hit rates (with `6.4×` lift over random checks and live `0.2678` PR-AUC / `0.7070` ROC-AUC whenever `FLAG` labels are present), plots the probability distribution, audit lift curve, and risk-tier counts, supports filtering/CSV download, and lets the user copy a flagged `CONS_NO` straight into the **Meter Inspector**.
-
-![Batch ranking overview](../docs/images/batch_ranking_overview.png)
-_Figure 11.2: the live connected Batch Ranking audit queue scoring the active validation batch._
+Four conclusions explain the final winner:
+1. **Feature engineering drove the biggest gain:** Expanding from 13 to 36 to 54 behavioral features raised untouched Test PR-AUC by +43.5% (0.2267 to 0.3254) and Test Top-100 precision by +18 thieves per 100 visits (50 to 68), lifting 100-visit net ROI from +92.6% to +161.9%.
+2. **Hard pseudo-labelling failed under overlap while indirect SSL succeeded:** Naive Self-Training and Label Spreading generated 62% to 78% false pseudo-thieves under 9% minority prevalence, whereas using the 24,988 unlabelled meters in cold-start Isolation Forest scoring, drift baselines, theft archetypes, and Conformal SSL (`ECE 0.0110` in v4) proved reliable.
+3. **54 base features beat 63 in live Stacking:** Adding 9 `unsup_*` features nudged validation AP up slightly (0.3385 vs. 0.3331) but lowered 5-fold CV OOF AP (0.2526 vs. 0.2542) and increased fold variance (+/-0.0560 vs. +/-0.0491).
+4. **Stacking outperformed single learners:** Blending leaf-wise, symmetric oblivious, depth-wise, histogram, and linear estimators lowered fold variance (+/-0.0491) while delivering the highest Test PR-AUC (0.3254) and Test ROC-AUC (0.7693).
 
 ---
 
-## 12. Conclusion and limitations
+## 8. Operational Intelligence and Field Safeguards
 
-_Owner: together_ ✅
+### 8.1 Calibrated Risk Tiers and Mondrian Conformal Guarantees (`src/conformal.py`)
+Production probabilities are split at validation-frozen cutoffs: **Low** (< 0.1314), **Watchlist** ([0.1314, 0.3341), the `val` F1-optimal threshold giving 0.3646 F1 on `val` and 0.3521 on `test`), and **High** (>= 0.3341, holding test vacation false alarms at 3.01%). Using `MondrianConformalClassifier` (`alpha = 0.10`, calibrated on `val` [11]), empirical coverage reaches **90.04%** on honest meters and **90.30%** on thieves (**90.06%** overall), categorizing predictions into *Certain Honest* (36.07%), *Certain Theft* (12.92%), and *Uncertain* (51.01%).
 
-1. **Both feature families and honest cleaning matter:** Preserving raw zero/gap structure in `clean()` and pairing `lvl_` level/volatility statistics with `drop_` recovery/seasonality descriptors is essential—removing `drop_` loses `0.018` PR-AUC (`~6 std`), while adding `miss_gap_ratio` yields no gain.
-2. **Smooth supervised k-NN beats trees and semi-supervised methods under 9% imbalance:** With only `250` labelled thieves (`10%`), `PowerTransformer + KNeighborsClassifier(k=150, weights="distance")` reaches **`0.2678` PR-AUC** on validation and **`0.2267` PR-AUC (`50.0%` Top-100 hits, `5.55×` random lift)** on the untouched test set (`High` tier `>= 0.1724` achieves a `44.1%` thief rate). Both Self-Training (`70–75%` false pseudo-thieves) and Label Spreading (`62–78%` false pseudo-thieves diluted by the `91%` honest prior) degrade performance because minority thieves overlap honest households in feature space.
-3. **Unsupervised detection provides a viable cold-start option:** With zero labels, tuned Isolation Forest achieves `0.2259` validation PR-AUC (`43.4%` Top-100 hits, and `68.0%` in the Top 50), proving immediate triage value before labelled audits accumulate.
-4. **Verified labels remain the primary bottleneck:** The `100%`-labels Random Forest upper bound reaches `0.3203` PR-AUC (`+0.067` over `10%` RF), showing that closing the remaining gap requires verified field inspection labels rather than algorithmic post-hoc propagation.
+### 8.2 Forensic Explainability, Archetypes, and Counterfactuals
+Each suspect meter receives four field-ready diagnostics (`src/forensics.py`, `src/archetypes.py`, `src/counterfactuals.py`): (1) a **tamper-onset changepoint and DZD loss estimator** (`pre_mean >= 1.0`, `post_mean <= 0.72 * pre_mean`, billed at 5.35 DZD/kWh); (2) exact **TreeSHAP drivers** [10], **Nearest-Twin curve overlays**, and **3-model consensus** (Stacking v3 + calibrated k-NN + Isolation Forest percentile); (3) **4 K-Means theft archetypes** (*Sustained Line Bypass*, *Seasonal / Summer AC Tampering*, *Meter Unplugging & Reporting Gaps*, *Erratic / Intermittent Toggling*); and (4) **1-2 feature counterfactual recourse** showing what minimal change brings risk below threshold.
 
-### Key limitations
+### 8.3 Audit Budget Efficiency and Vacation Protection
 
-- **Tabular aggregation vs. sequence shape:** Condensing `1,035` daily readings into 13 summary features discards fine temporal phase shifts and short periodic tampering bursts (compare CNN/sequence benchmarks on raw SGCC panels [1]).
-- **Single grid region & temporal drift:** SGCC covers one utility cohort (`2014–2016`), so absolute kWh thresholds (such as the `p75 >= 1.0` kWh/day vacation gate) require recalibration for Sonelgaz or other residential tariffs.
-- **Residual holiday false alarms & uncalibrated tree probabilities:** While `k-NN, tuned` keeps `High`-tier false alarms on vacation-like honest meters to `4.25%` (vs `41.70%` for class-balanced RF at `0.50`), `Watchlist` alerts (`9.07%`) still double the average honest rate, and all-zero `Not scorable` meters (`6.5%` of fleet) still require routine on-site check to distinguish vacancies from total meter disconnection.
+| Budget | Model | Thieves | Hit Rate | Lift vs. Random | Fleet Recall |
+| :--- | :--- | :---: | :---: | :---: | :---: |
+| Top 50 (1.3%) | Random inspection | 4.5 | 9.0% | 1.00x | 1.3% |
+| Top 50 (1.3%) | `Isolation Forest, tuned` (0 labels) | **34** | **68.0%** | **7.53x** | **9.4%** |
+| Top 50 (1.3%) | `k-NN, tuned` (v1 val) | 30 | 60.0% | 6.64x | 8.3% |
+| Top 100 (2.5%) | Random inspection | 9.0 | 9.0% | 1.00x | 2.5% |
+| Top 100 (2.5%) | `k-NN, tuned` (v1 val / test) | 58 / 50 | 58.0% / 50.0% | 6.42x / 5.55x | 16.1% (val) |
+| Top 100 (2.5%) | `v2_lgbm_36feat` (val / test) | 56 / **69** | 56.0% / **69.0%** | 6.20x / **7.66x** | 15.5% (val) |
+| Top 100 (2.5%) | **`v3_stacking_54feat` (val / test)** | **60** / **68** | **60.0%** / **68.0%** | **6.64x** / **7.55x** | **16.6%** (val) |
+| Top 500 (12.5%) | Random inspection | 45.2 | 9.0% | 1.00x | 12.5% |
+| Top 500 (12.5%) | `k-NN, tuned` (v1 val) | **128** | **25.6%** | **2.83x** | **35.5%** |
+
+| Audit yield across budgets (50-500) | Vacation vs. all-honest false alarms |
+| :---: | :---: |
+| ![Audit budget efficiency](figures/audit_01_budget_efficiency.png) | ![Vacation false alarms](figures/audit_02_vacation_false_alarms.png) |
+
+*Figures 32 & 33: Thieves found across 50-500 visit budgets (left) and false-alarm rates on honest vs. vacation-like meters (right).*
+
+### 8.4 Early Detection, Active Learning, and Drift Monitoring
+- **Early detection horizons (`src/early_detection.py`):** Benchmarking truncated histories shows strong predictive utility long before 34 months accumulate:
+
+| Horizon | Months | LightGBM Val AP (`Top-100`) | CatBoost Val AP (`Top-100`) | Operational Implication |
+| :---: | :---: | :---: | :---: | :--- |
+| 180 days | 5.9 | 0.2095 (40%) | **0.2217 (44%)** | Nearly 5x random lift within 6 months |
+| 365 days | 12.0 | **0.2488 (55%)** | 0.2361 (50%) | Well above breakeven after 1 full year |
+| 730 days | 24.0 | **0.2788 (59%)** | 0.2726 (58%) | YoY comparison unlocks near-full accuracy |
+| 1,034 days | 34.0 | 0.3239 (56%) | **0.3300 (61%)** | Full multi-year benchmark |
+
+- **Active learning (`src/active_learning.py`):** Over 6 rounds adding 25 audits per round (+150 labels from `Val AP = 0.3125`), random sampling uncovered only 11 thieves (`Val AP -> 0.3211`), `high_risk` recovered **110 thieves** (`Val AP -> 0.3388`), and `uncertainty` recovered **78 thieves** while lifting validation AP to **0.3401** (+0.0276, 61% Top-100 at Round 5) with under-1-second retraining.
+- **Drift monitor (`src/monitoring.py`):** `detect_batch_drift()` computes per-feature `PSI` (< 0.10 Healthy, 0.10-0.25 Moderate, >= 0.25 Severe) and two-sample Kolmogorov-Smirnov tests against a 2,000-meter training baseline.
 
 ---
 
-## 13. References
+## 9. Deployed System and Field Workflow
 
-1. Z. Zheng, Y. Yang, X. Niu, H.-N. Dai, Y. Zhou, "Wide and Deep Convolutional Neural Networks for
-   Electricity-Theft Detection to Secure Smart Grids", _IEEE Transactions on Industrial Informatics_, 14(4),
-   pp. 1606–1615, 2018.
-2. L. Breiman, "Random Forests", _Machine Learning_, 45(1), pp. 5–32, 2001.
-3. D. Yarowsky, "Unsupervised Word Sense Disambiguation Rivaling Supervised Methods", _Proceedings of ACL_,
-   pp. 189–196, 1995.
-4. D. Zhou, O. Bousquet, T. N. Lal, J. Weston, B. Schölkopf, "Learning with Local and Global Consistency",
-   _Advances in Neural Information Processing Systems 16_, 2004.
-5. F. T. Liu, K. M. Ting, Z.-H. Zhou, "Isolation Forest", _Proceedings of the IEEE International Conference on
-   Data Mining_, pp. 413–422, 2008.
-6. M. M. Breunig, H.-P. Kriegel, R. T. Ng, J. Sander, "LOF: Identifying Density-Based Local Outliers",
-   _Proceedings of ACM SIGMOD_, pp. 93–104, 2000.
-7. F. Pedregosa et al., "Scikit-learn: Machine Learning in Python", _Journal of Machine Learning Research_, 12,
-   pp. 2825–2830, 2011.
+### 9.1 Production Inference Contract (`src/predict.py`)
+Every UI page and REST endpoint invokes `predict()` (`model_v3_bundle.joblib`, falling back `v3 -> v2 -> v1`), stripping `FLAG` automatically, preserving exact single-meter versus batch parity, and marking inactive all-zero meters `Not scorable`. Automated verification runs through `pytest` (`tests/test_ml_pipeline.py`, `tests/test_api.py`).
+
+### 9.2 FastAPI and Next.js Control Room (`backend/`, `frontend/`)
+The production web platform exposes 18 FastAPI endpoints (`backend/main.py`) consumed by a Next.js 15 + Tailwind + Recharts interface across `/` (Grid Overview), `/queue` (Batch Ranking, ROI optimizer, CSV/Excel export), `/inspector` (Forensics, Twin Overlay, Tamper Lab, PDF ticket, and SQLite persistent case tracker in `backend/case_store.py`), `/active-learning`, `/models`, and `/grid-3d`.
+
+### 9.3 Legacy Streamlit App and Printable Inspection Ticket (`app/`)
+The original multi-page Streamlit UI and shared ReportLab A4 PDF Inspection Ticket (`app/ticket.py`) remain preserved:
+
+| Deployed Home leaderboard | Single-meter Inspector |
+| :---: | :---: |
+| ![Home overview](../docs/images/home_overview.png) | ![Meter Inspector](../docs/images/meter_inspector_overview.png) |
+
+| Month-by-month YoY & data quality | Ranked Batch Audit queue |
+| :---: | :---: |
+| ![Month by month](../docs/images/meter_inspector_month_and_quality.png) | ![Batch ranking](../docs/images/batch_ranking_overview.png) |
+
+*Figures 34-37: Deployed interfaces covering fleet overview, meter diagnostics, seasonal/missingness checks, and ranked field dispatch queues.*
+
+---
+
+## 10. Conclusion, Limitations, and Sonelgaz Rollout Roadmap
+
+### 10.1 Summary of Results
+Converting 42,372 noisy daily smart-meter series into 54 strictly per-customer behavioral features and training a calibrated 5-model `StackingClassifier` (`v3_stacking_54feat`) improved untouched test PR-AUC from 0.2267 (v1) to 0.3109 (v2) to **0.3254 (v3)**. On a 100-meter inspection queue, precision reaches **68.0%** (7.55x random checks), turning Sonelgaz audit economics from a -65.3% loss into a +161.9% net gain while restricting High-tier false alarms on vacationing honest subscribers to **3.01%**. Meanwhile, label-free Isolation Forest reaches 68.0% precision in the Top-50 without a single audit label, offering immediate cold-start utility.
+
+### 10.2 Honest Limitations and Next Steps for Sonelgaz Production
+1. **Regional tariff and baseline recalibration:** SGCC originates from China (2014-2016). Before deploying on Algerian wilayas, fixed kWh parameters (such as the `P75 >= 1.0` kWh/day activity gate) and regional DZD tariff/visit costs must be calibrated on local pilot feeds via the active-learning loop.
+2. **Unscoreable all-zero meters (6.51%):** The 2,759 identically zero meters cannot be ranked from kWh curves alone and still require routine administrative verification to distinguish vacant residences from total meter disconnections.
+3. **Daily resolution vs. transformer feeder balance:** Daily kWh totals miss intra-day voltage sags, power factor (cos phi), and feeder energy balance (MV/LV *poste* meter minus sum of downstream subscriber meters). Combining Sonelgaz feeder-balance residuals with our 54 behavioral features is the natural next upgrade to expose constant-fraction bypasses.
+4. **Residual Watchlist vacation overlap:** While High-tier alerts hold vacation false alarms at 3.01%, Watchlist alerts (14.09% on `val`) still call for the on-site residency verification built into our PDF dispatch ticket.
+
+---
+
+## 11. References
+
+1. Z. Zheng, Y. Yang, X. Niu, H.-N. Dai, Y. Zhou, "Wide and Deep Convolutional Neural Networks for Electricity-Theft Detection to Secure Smart Grids", *IEEE Transactions on Industrial Informatics*, 14(4), pp. 1606-1615, 2018.
+2. L. Breiman, "Random Forests", *Machine Learning*, 45(1), pp. 5-32, 2001.
+3. D. Yarowsky, "Unsupervised Word Sense Disambiguation Rivaling Supervised Methods", *Proceedings of ACL*, pp. 189-196, 1995.
+4. D. Zhou, O. Bousquet, T. N. Lal, J. Weston, B. Schölkopf, "Learning with Local and Global Consistency", *Advances in Neural Information Processing Systems 16 (NeurIPS)*, 2004.
+5. F. T. Liu, K. M. Ting, Z.-H. Zhou, "Isolation Forest", *Proceedings of IEEE ICDM*, pp. 413-422, 2008.
+6. M. M. Breunig, H.-P. Kriegel, R. T. Ng, J. Sander, "LOF: Identifying Density-Based Local Outliers", *Proceedings of ACM SIGMOD*, pp. 93-104, 2000.
+7. T. Chen, C. Guestrin, "XGBoost: A Scalable Tree Boosting System", *Proceedings of ACM SIGKDD*, pp. 785-794, 2016.
+8. G. Ke et al., "LightGBM: A Highly Efficient Gradient Boosting Decision Tree", *Advances in Neural Information Processing Systems 30 (NeurIPS)*, 2017.
+9. L. Prokhorenkova, G. Gusev, A. Vorobev, A. V. Dorogush, A. Gulin, "CatBoost: unbiased boosting with categorical features", *Advances in Neural Information Processing Systems 31 (NeurIPS)*, 2018.
+10. S. M. Lundberg, S.-I. Lee, "A Unified Approach to Interpreting Model Predictions (SHAP)", *Advances in Neural Information Processing Systems 30 (NeurIPS)*, 2017.
+11. V. Vovk, A. Gammerman, G. Shafer, *Algorithmic Learning in a Random World*, Springer, 2005.
+12. A. Dempster, D. F. Schmidt, G. I. Webb, "MiniRocket: A Very Fast (Almost) Deterministic Transform for Time Series Classification", *Proceedings of ACM SIGKDD*, pp. 248-257, 2021.
+13. F. Pedregosa et al., "Scikit-learn: Machine Learning in Python", *Journal of Machine Learning Research*, 12, pp. 2825-2830, 2011.
