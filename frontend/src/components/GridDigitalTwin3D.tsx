@@ -9,9 +9,13 @@ import { Sky } from "three/examples/jsm/objects/Sky.js";
 import {
   Camera,
   CheckCircle2,
+  ChevronLeft,
+  ChevronRight,
   Eye,
   FileDown,
   Layers,
+  Maximize2,
+  Minimize2,
   Moon,
   Pause,
   Play,
@@ -24,6 +28,7 @@ import {
 } from "lucide-react";
 import { api, type BatchResponse, type CaseStatus } from "@/lib/api";
 import { RiskBadge } from "@/components/RiskBadge";
+import { useToast } from "@/components/ToastProvider";
 import {
   createAsphaltTextures,
   createConcreteTextures,
@@ -228,7 +233,9 @@ export function GridDigitalTwin3D({
   queue: QueueRow[];
   onCaseUpdated: (consNo: string, status: CaseStatus, notes: string) => void;
 }) {
+  const toast = useToast();
   const containerRef = useRef<HTMLDivElement | null>(null);
+  const viewportRef = useRef<HTMLDivElement | null>(null);
 
   const [timeOfDay, setTimeOfDay] = useState<TimeOfDay>("morning");
   const [visualMode, setVisualMode] = useState<VisualMode>("architectural");
@@ -242,6 +249,8 @@ export function GridDigitalTwin3D({
   const [showDispatchRoute, setShowDispatchRoute] = useState(true);
   const [animateFlow, setAnimateFlow] = useState(true);
   const [selectedId, setSelectedId] = useState<string | null>(null);
+  const [activePreset, setActivePreset] = useState<CameraPresetKey | null>("overview");
+  const [isFullscreen, setIsFullscreen] = useState(false);
   const [webglError, setWebglError] = useState<string | null>(null);
 
   // Case editor state for selected building
@@ -262,7 +271,13 @@ export function GridDigitalTwin3D({
   }, [queue]);
 
   const lots = useMemo(() => buildUrbanLots(sceneMeters), [sceneMeters]);
+  const highLots = useMemo(() => lots.filter((l) => l.meter.risk_tier === "High"), [lots]);
+  const sortedLots = useMemo(() => [...lots].sort((a, b) => a.meter.rank - b.meter.rank), [lots]);
   const selectedLot = useMemo(() => lots.find((l) => l.meter.cons_no === selectedId) || null, [lots, selectedId]);
+  const activeHighIndex = useMemo(
+    () => (selectedId ? highLots.findIndex((l) => l.meter.cons_no === selectedId) : -1),
+    [highLots, selectedId]
+  );
 
   useEffect(() => {
     if (!selectedLot) return;
@@ -310,12 +325,78 @@ export function GridDigitalTwin3D({
 
   const focusBuilding = useCallback(
     (lot: BuildingLot) => {
+      setActivePreset(null);
       setSelectedId(lot.meter.cons_no);
       const offsetZ = lot.z < 0 ? 22 : -22;
       glideTo([lot.x + 14, Math.max(12, lot.h * 0.78 + 4), lot.z + offsetZ], [lot.x, lot.h * 0.45, lot.z]);
     },
     [glideTo]
   );
+
+  const stepHighRisk = useCallback(
+    (dir: -1 | 1) => {
+      if (highLots.length === 0) return;
+      const nextIdx =
+        activeHighIndex < 0
+          ? dir > 0
+            ? 0
+            : highLots.length - 1
+          : (activeHighIndex + dir + highLots.length) % highLots.length;
+      focusBuilding(highLots[nextIdx]);
+    },
+    [highLots, activeHighIndex, focusBuilding]
+  );
+
+  // Keyboard shortcuts ('Escape' closes drawer, '[' and ']' step through High-risk suspects) & fullscreen listener
+  useEffect(() => {
+    const onKeyDown = (e: KeyboardEvent) => {
+      const target = e.target as HTMLElement | null;
+      const tag = target?.tagName?.toLowerCase();
+      const typing = tag === "input" || tag === "textarea" || tag === "select" || Boolean(target?.isContentEditable);
+      if (e.key === "Escape") {
+        setSelectedId(null);
+        return;
+      }
+      if (!typing && e.key === "[") {
+        e.preventDefault();
+        stepHighRisk(-1);
+      } else if (!typing && e.key === "]") {
+        e.preventDefault();
+        stepHighRisk(1);
+      }
+    };
+    const onFullscreenChange = () => {
+      setIsFullscreen(document.fullscreenElement === viewportRef.current);
+    };
+    window.addEventListener("keydown", onKeyDown);
+    document.addEventListener("fullscreenchange", onFullscreenChange);
+    return () => {
+      window.removeEventListener("keydown", onKeyDown);
+      document.removeEventListener("fullscreenchange", onFullscreenChange);
+    };
+  }, [stepHighRisk]);
+
+  // Clear active camera preset badge when user starts dragging the 3D canvas
+  useEffect(() => {
+    const el = containerRef.current;
+    if (!el) return;
+    const onPointerDown = () => setActivePreset(null);
+    el.addEventListener("pointerdown", onPointerDown);
+    return () => el.removeEventListener("pointerdown", onPointerDown);
+  }, []);
+
+  const toggleFullscreen = async () => {
+    if (!viewportRef.current) return;
+    try {
+      if (document.fullscreenElement === viewportRef.current) {
+        await document.exitFullscreen();
+      } else {
+        await viewportRef.current.requestFullscreen();
+      }
+    } catch {
+      toast.error("Fullscreen mode unavailable in this browser context");
+    }
+  };
 
   // Build WebGL scene once when lots change cleanly
   useEffect(() => {
@@ -1056,6 +1137,10 @@ export function GridDigitalTwin3D({
       const saved = await api.upsertCase(selectedLot.meter.cons_no, statusToSave, drawerNotes);
       onCaseUpdated(saved.cons_no, saved.status, saved.notes);
       setSavedToast(`Saved (${saved.status.replace("_", " ")})`);
+      toast.success(`Saved ${selectedLot.meter.cons_no.slice(0, 10)}... as ${saved.status.replace("_", " ")}`);
+    } catch (err) {
+      const msg = err instanceof Error ? err.message : String(err);
+      toast.error(`Failed to update case: ${msg}`);
     } finally {
       setSavingCase(false);
     }
@@ -1081,9 +1166,9 @@ export function GridDigitalTwin3D({
 
   return (
     <div className="space-y-4">
-      {/* Control Ribbon */}
+      {/* Grouped Control Ribbon */}
       <div className="panel p-3.5 flex flex-wrap items-center justify-between gap-3">
-        <div className="flex flex-wrap items-center gap-1.5">
+        <div className="flex flex-wrap items-center gap-1.5" role="group" aria-label="Time of day lighting">
           {(
             [
               ["morning", Sunrise, "Morning"],
@@ -1094,7 +1179,9 @@ export function GridDigitalTwin3D({
           ).map(([key, Icon, label]) => (
             <button
               key={key}
+              type="button"
               onClick={() => setTimeOfDay(key)}
+              aria-pressed={timeOfDay === key}
               className="inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg text-xs font-semibold border cursor-pointer"
               style={{
                 backgroundColor: timeOfDay === key ? "var(--accent)" : "var(--bg-canvas)",
@@ -1102,15 +1189,19 @@ export function GridDigitalTwin3D({
                 color: timeOfDay === key ? "#ffffff" : "var(--text-secondary)",
               }}
             >
-              <Icon className="w-3.5 h-3.5" />
+              <Icon className="w-3.5 h-3.5" aria-hidden="true" />
               {label}
             </button>
           ))}
         </div>
 
-        <div className="flex flex-wrap items-center gap-1.5">
+        <div className="hidden xl:block w-px h-5" style={{ backgroundColor: "var(--border-subtle)" }} aria-hidden="true" />
+
+        <div className="flex flex-wrap items-center gap-1.5" role="group" aria-label="Rendering mode and grid overlays">
           <button
+            type="button"
             onClick={() => setVisualMode(visualMode === "architectural" ? "thermal" : "architectural")}
+            aria-pressed={visualMode === "thermal"}
             className="inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg text-xs font-semibold border cursor-pointer"
             style={{
               backgroundColor: visualMode === "thermal" ? "var(--accent-soft)" : "var(--bg-canvas)",
@@ -1118,12 +1209,14 @@ export function GridDigitalTwin3D({
               color: visualMode === "thermal" ? "var(--accent)" : "var(--text-secondary)",
             }}
           >
-            <Layers className="w-3.5 h-3.5" />
+            <Layers className="w-3.5 h-3.5" aria-hidden="true" />
             {visualMode === "architectural" ? "Architectural PBR" : "Thermal Risk GIS"}
           </button>
 
           <button
+            type="button"
             onClick={() => setShowDispatchRoute((v) => !v)}
+            aria-pressed={showDispatchRoute}
             className="inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg text-xs font-semibold border cursor-pointer"
             style={{
               backgroundColor: showDispatchRoute ? "var(--accent-soft)" : "var(--bg-canvas)",
@@ -1131,15 +1224,19 @@ export function GridDigitalTwin3D({
               color: showDispatchRoute ? "var(--accent)" : "var(--text-secondary)",
             }}
           >
-            <Route className="w-3.5 h-3.5" /> Dispatch route
+            <Route className="w-3.5 h-3.5" aria-hidden="true" /> Dispatch route
           </button>
 
+          <div className="hidden sm:block w-px h-5 mx-0.5" style={{ backgroundColor: "var(--border-subtle)" }} aria-hidden="true" />
+
           <button
+            type="button"
             onClick={() => setShowCables((v) => !v)}
+            aria-pressed={showCables}
             className="px-2.5 py-1.5 rounded-lg text-xs font-medium border cursor-pointer"
             style={{
               backgroundColor: showCables ? "var(--bg-subtle)" : "var(--bg-canvas)",
-              borderColor: "var(--border-strong)",
+              borderColor: showCables ? "var(--border-strong)" : "var(--border-subtle)",
               color: "var(--text-secondary)",
             }}
           >
@@ -1147,11 +1244,13 @@ export function GridDigitalTwin3D({
           </button>
 
           <button
+            type="button"
             onClick={() => setShowBypassMarkers((v) => !v)}
+            aria-pressed={showBypassMarkers}
             className="px-2.5 py-1.5 rounded-lg text-xs font-medium border cursor-pointer"
             style={{
               backgroundColor: showBypassMarkers ? "var(--bg-subtle)" : "var(--bg-canvas)",
-              borderColor: "var(--border-strong)",
+              borderColor: showBypassMarkers ? "var(--border-strong)" : "var(--border-subtle)",
               color: "var(--text-secondary)",
             }}
           >
@@ -1159,26 +1258,31 @@ export function GridDigitalTwin3D({
           </button>
 
           <button
+            type="button"
             onClick={() => setAnimateFlow((v) => !v)}
-            className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg text-xs font-medium border cursor-pointer"
-            style={{ borderColor: "var(--border-strong)", color: "var(--text-secondary)" }}
+            aria-pressed={animateFlow}
+            className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg text-xs font-medium cursor-pointer btn-secondary"
             title="Toggle telemetry energy pulse animation"
           >
-            {animateFlow ? <Pause className="w-3.5 h-3.5" /> : <Play className="w-3.5 h-3.5" />}
+            {animateFlow ? <Pause className="w-3.5 h-3.5" aria-hidden="true" /> : <Play className="w-3.5 h-3.5" aria-hidden="true" />}
             {animateFlow ? "Live pulse" : "Paused"}
           </button>
         </div>
       </div>
 
       {/* Interactive 3D Viewport + Floating HUDs */}
-      <div className="relative w-full h-[640px] rounded-xl overflow-hidden border" style={{ borderColor: "var(--border-subtle)" }}>
+      <div
+        ref={viewportRef}
+        className={`relative w-full ${isFullscreen ? "h-screen" : "h-[640px]"} rounded-xl overflow-hidden border`}
+        style={{ borderColor: "var(--border-subtle)" }}
+      >
         <div ref={containerRef} className="w-full h-full" aria-label="Interactive 3D Smart Grid Digital Twin" />
 
-        {/* Top-Left Camera Presets + Risk Tier Filter */}
+        {/* Top-Left Camera Presets, High-Risk Quick Stepper, Building Jump & Tier Filter */}
         <div className="hud-glass absolute top-3 left-3 p-3 space-y-2.5 max-w-[330px]">
           <div className="flex items-center justify-between gap-2 text-xs">
             <span className="font-semibold flex items-center gap-1.5">
-              <Camera className="w-3.5 h-3.5" style={{ color: "var(--accent)" }} />
+              <Camera className="w-3.5 h-3.5" style={{ color: "var(--accent)" }} aria-hidden="true" />
               48-Building Feeder Sector
             </span>
             <span className="font-mono-code text-[11px]" style={{ color: "var(--text-secondary)" }}>
@@ -1187,20 +1291,79 @@ export function GridDigitalTwin3D({
           </div>
 
           <div className="grid grid-cols-2 gap-1.5">
-            {(Object.keys(CAMERA_PRESETS) as CameraPresetKey[]).map((key) => (
+            {(Object.keys(CAMERA_PRESETS) as CameraPresetKey[]).map((key) => {
+              const isPresetActive = activePreset === key;
+              return (
+                <button
+                  key={key}
+                  type="button"
+                  onClick={() => {
+                    setActivePreset(key);
+                    glideTo(CAMERA_PRESETS[key].pos, CAMERA_PRESETS[key].target);
+                  }}
+                  aria-pressed={isPresetActive}
+                  className="px-2 py-1 rounded text-[11px] font-medium border text-left truncate cursor-pointer"
+                  style={{
+                    backgroundColor: isPresetActive ? "var(--accent-soft)" : "var(--bg-surface)",
+                    borderColor: isPresetActive ? "var(--accent)" : "var(--border-strong)",
+                    color: isPresetActive ? "var(--accent)" : "var(--text-primary)",
+                  }}
+                >
+                  {CAMERA_PRESETS[key].label}
+                </button>
+              );
+            })}
+          </div>
+
+          {/* High-Risk Stepper + Meter Jump */}
+          <div className="space-y-1.5 pt-1 border-t" style={{ borderColor: "var(--border-subtle)" }}>
+            <div className="flex items-center justify-between gap-1.5">
               <button
-                key={key}
-                onClick={() => glideTo(CAMERA_PRESETS[key].pos, CAMERA_PRESETS[key].target)}
-                className="px-2 py-1 rounded text-[11px] font-medium border text-left truncate cursor-pointer"
-                style={{
-                  backgroundColor: "var(--bg-surface)",
-                  borderColor: "var(--border-strong)",
-                  color: "var(--text-primary)",
-                }}
+                type="button"
+                disabled={highLots.length === 0}
+                onClick={() => stepHighRisk(-1)}
+                className="inline-flex items-center gap-0.5 px-2 py-1 rounded text-[11px] font-semibold cursor-pointer btn-secondary"
+                title="Previous High-Risk Suspect ([)"
               >
-                {CAMERA_PRESETS[key].label}
+                <ChevronLeft className="w-3 h-3" /> Prev High
               </button>
-            ))}
+              <span className="font-mono-code text-[11px]" style={{ color: "var(--signal-high)" }}>
+                {highLots.length > 0
+                  ? `High ${activeHighIndex >= 0 ? activeHighIndex + 1 : 0}/${highLots.length}`
+                  : "0 High"}
+              </span>
+              <button
+                type="button"
+                disabled={highLots.length === 0}
+                onClick={() => stepHighRisk(1)}
+                className="inline-flex items-center gap-0.5 px-2 py-1 rounded text-[11px] font-semibold cursor-pointer btn-secondary"
+                title="Next High-Risk Suspect (])"
+              >
+                Next High <ChevronRight className="w-3 h-3" />
+              </button>
+            </div>
+
+            <select
+              aria-label="Jump to plotted meter lot"
+              value={selectedId || ""}
+              onChange={(e) => {
+                const lot = lots.find((l) => l.meter.cons_no === e.target.value);
+                if (lot) focusBuilding(lot);
+              }}
+              className="w-full px-2 py-1 rounded border text-[11px] font-mono-code"
+              style={{
+                backgroundColor: "var(--bg-surface)",
+                borderColor: "var(--border-strong)",
+                color: "var(--text-primary)",
+              }}
+            >
+              <option value="">Jump to any of {sortedLots.length} lots...</option>
+              {sortedLots.map((l) => (
+                <option key={l.meter.cons_no} value={l.meter.cons_no}>
+                  #{l.meter.rank} · {l.meter.cons_no.slice(0, 12)}.. ({(l.meter.probability * 100).toFixed(0)}% {l.meter.risk_tier})
+                </option>
+              ))}
+            </select>
           </div>
 
           <div className="flex flex-wrap items-center gap-1.5 pt-1 border-t" style={{ borderColor: "var(--border-subtle)" }}>
@@ -1209,7 +1372,9 @@ export function GridDigitalTwin3D({
               return (
                 <button
                   key={tier}
+                  type="button"
                   onClick={() => setTierFilter((prev) => ({ ...prev, [tier]: !prev[tier] }))}
+                  aria-pressed={active}
                   className="px-2 py-0.5 rounded-full text-[11px] font-semibold border cursor-pointer"
                   style={{
                     backgroundColor: active ? "var(--accent-soft)" : "transparent",
@@ -1224,9 +1389,41 @@ export function GridDigitalTwin3D({
           </div>
         </div>
 
-        {/* Bottom-Left Navigation Hint */}
-        <div className="hud-glass absolute bottom-3 left-3 px-3 py-1.5 text-[11px]" style={{ color: "var(--text-secondary)" }}>
-          Drag to orbit · Scroll to zoom · Right-drag to pan · <strong style={{ color: "var(--text-primary)" }}>Click any building</strong> to inspect
+        {/* Fullscreen Button (Top-Right when drawer closed, or shifted left of drawer) */}
+        <button
+          type="button"
+          onClick={toggleFullscreen}
+          className={`hud-glass absolute top-3 ${selectedLot ? "right-[360px]" : "right-3 md:right-[276px]"} p-2 cursor-pointer transition-all`}
+          style={{ color: "var(--text-primary)" }}
+          aria-label={isFullscreen ? "Exit fullscreen" : "Enter fullscreen"}
+          title={isFullscreen ? "Exit fullscreen" : "Fullscreen 3D view"}
+        >
+          {isFullscreen ? <Minimize2 className="w-4 h-4" /> : <Maximize2 className="w-4 h-4" />}
+        </button>
+
+        {/* Bottom-Left Compact Color Legend & Navigation Hint */}
+        <div
+          className="hud-glass absolute bottom-3 left-3 px-3 py-2 text-[11px] space-y-1 max-w-[calc(100%-24px)]"
+          style={{ color: "var(--text-secondary)" }}
+        >
+          <div className="flex flex-wrap items-center gap-3">
+            <span className="inline-flex items-center gap-1.5">
+              <span className="w-2.5 h-2.5 rounded-full" style={{ backgroundColor: TIER_COLORS.High }} /> High
+            </span>
+            <span className="inline-flex items-center gap-1.5">
+              <span className="w-2.5 h-2.5 rounded-full" style={{ backgroundColor: TIER_COLORS.Watchlist }} /> Watchlist
+            </span>
+            <span className="inline-flex items-center gap-1.5">
+              <span className="w-2.5 h-2.5 rounded-full" style={{ backgroundColor: TIER_COLORS.Low }} /> Low
+            </span>
+            <span className="inline-flex items-center gap-1.5">
+              <span className="w-3 h-1 rounded-full" style={{ backgroundColor: "#2563eb" }} /> Dispatch Route
+            </span>
+          </div>
+          <div>
+            Drag to orbit · Scroll to zoom · Keys <kbd className="font-mono-code">[ ]</kbd> step High risk ·{" "}
+            <strong style={{ color: "var(--text-primary)" }}>Click any building</strong> to inspect
+          </div>
         </div>
 
         {/* Right Floating Telemetry & SQLite Case Drawer */}

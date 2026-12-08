@@ -12,9 +12,16 @@ import {
   YAxis,
 } from "recharts";
 import type { MonthlyPoint } from "@/lib/api";
+import {
+  CHART_AXIS_TICK,
+  CHART_GRID_STROKE,
+  CHART_TOOLTIP_CONTENT_STYLE,
+  CHART_TOOLTIP_ITEM_STYLE,
+  CHART_TOOLTIP_LABEL_STYLE,
+  YEAR_SERIES_COLORS,
+} from "@/lib/chartTheme";
 
 const MONTH_NAMES = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
-const YEAR_COLORS = ["#93c5fd", "#2563eb", "#0f172a", "#d97706"];
 
 export function MonthlyYoYChart({ monthly }: { monthly: MonthlyPoint[] }) {
   if (!monthly || monthly.length === 0) return null;
@@ -34,23 +41,14 @@ export function MonthlyYoYChart({ monthly }: { monthly: MonthlyPoint[] }) {
     <div className="w-full h-[270px]">
       <ResponsiveContainer width="100%" height="100%">
         <LineChart data={rows} margin={{ top: 10, right: 16, left: 0, bottom: 4 }}>
-          <CartesianGrid stroke="var(--border-subtle)" strokeDasharray="3 3" vertical={false} />
-          <XAxis dataKey="month" tick={{ fontSize: 11, fill: "var(--text-secondary)" }} tickLine={false} />
-          <YAxis
-            tick={{ fontSize: 11, fill: "var(--text-secondary)" }}
-            tickLine={false}
-            axisLine={false}
-            unit=" kWh"
-            width={58}
-          />
+          <CartesianGrid stroke={CHART_GRID_STROKE} strokeDasharray="3 3" vertical={false} />
+          <XAxis dataKey="month" tick={CHART_AXIS_TICK} tickLine={false} />
+          <YAxis tick={CHART_AXIS_TICK} tickLine={false} axisLine={false} unit=" kWh" width={58} />
           <Tooltip
-            contentStyle={{
-              backgroundColor: "var(--bg-surface)",
-              border: "1px solid var(--border-strong)",
-              borderRadius: 8,
-              fontSize: 12,
-              color: "var(--text-primary)",
-            }}
+            contentStyle={CHART_TOOLTIP_CONTENT_STYLE}
+            labelStyle={CHART_TOOLTIP_LABEL_STYLE}
+            itemStyle={CHART_TOOLTIP_ITEM_STYLE}
+            formatter={(val: unknown, name: string) => [`${Number(val).toFixed(2)} kWh`, name]}
           />
           <Legend wrapperStyle={{ fontSize: 12 }} />
           {years.map((yr, idx) => (
@@ -59,7 +57,7 @@ export function MonthlyYoYChart({ monthly }: { monthly: MonthlyPoint[] }) {
               type="monotone"
               dataKey={String(yr)}
               name={String(yr)}
-              stroke={YEAR_COLORS[idx % YEAR_COLORS.length]}
+              stroke={YEAR_SERIES_COLORS[idx % YEAR_SERIES_COLORS.length]}
               strokeWidth={idx === years.length - 1 ? 2.4 : 1.7}
               dot={{ r: 3 }}
               connectNulls={false}

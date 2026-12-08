@@ -1,9 +1,18 @@
 "use client";
 
-import React, { useEffect, useState } from "react";
+import React, { useCallback, useEffect, useRef, useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { ArrowRight, Box, CheckCircle2, Search, ShieldCheck, TrendingUp, Zap } from "lucide-react";
+import {
+  ArrowRight,
+  Box,
+  ClipboardCheck,
+  RefreshCw,
+  Search,
+  ShieldCheck,
+  TrendingUp,
+  Zap,
+} from "lucide-react";
 import {
   Bar,
   BarChart,
@@ -16,21 +25,87 @@ import {
   XAxis,
   YAxis,
 } from "recharts";
-import { api, type OverviewPayload } from "@/lib/api";
+import { api, type CaseStatus, type OverviewPayload, type SearchMeterItem } from "@/lib/api";
 import { RiskBadge } from "@/components/RiskBadge";
+import {
+  CHART_AXIS_TICK,
+  CHART_COLORS,
+  CHART_GRID_STROKE,
+  CHART_TOOLTIP_CONTENT_STYLE,
+  CHART_TOOLTIP_ITEM_STYLE,
+  CHART_TOOLTIP_LABEL_STYLE,
+} from "@/lib/chartTheme";
 
 export default function OverviewPage() {
   const router = useRouter();
   const [data, setData] = useState<OverviewPayload | null>(null);
+  const [caseCounts, setCaseCounts] = useState<Record<CaseStatus, number> | null>(null);
   const [error, setError] = useState<string | null>(null);
+  const [retrying, setRetrying] = useState(false);
+
   const [quickId, setQuickId] = useState("");
+  const [quickMatches, setQuickMatches] = useState<SearchMeterItem[]>([]);
+  const [showDropdown, setShowDropdown] = useState(false);
+  const lookupRef = useRef<HTMLFormElement | null>(null);
+
+  const loadDashboard = useCallback(() => {
+    setRetrying(true);
+    setError(null);
+    Promise.allSettled([api.overview(), api.cases()])
+      .then(([ovRes, casesRes]) => {
+        if (ovRes.status === "fulfilled") {
+          setData(ovRes.value);
+        } else {
+          setError(ovRes.reason instanceof Error ? ovRes.reason.message : String(ovRes.reason));
+        }
+        if (casesRes.status === "fulfilled") {
+          setCaseCounts(casesRes.value.counts);
+        }
+      })
+      .finally(() => setRetrying(false));
+  }, []);
 
   useEffect(() => {
-    api.overview().then(setData).catch((err) => setError(err.message));
+    loadDashboard();
+  }, [loadDashboard]);
+
+  // Debounced live autocomplete for hero quick lookup
+  useEffect(() => {
+    const trimmed = quickId.trim();
+    if (!trimmed) {
+      setQuickMatches([]);
+      return;
+    }
+    let active = true;
+    const t = window.setTimeout(() => {
+      api
+        .searchMeters(trimmed, 5, "all")
+        .then((res) => {
+          if (active) setQuickMatches(res.items);
+        })
+        .catch(() => {
+          if (active) setQuickMatches([]);
+        });
+    }, 180);
+    return () => {
+      active = false;
+      window.clearTimeout(t);
+    };
+  }, [quickId]);
+
+  useEffect(() => {
+    const handleClickOutside = (e: MouseEvent) => {
+      if (lookupRef.current && !lookupRef.current.contains(e.target as Node)) {
+        setShowDropdown(false);
+      }
+    };
+    document.addEventListener("mousedown", handleClickOutside);
+    return () => document.removeEventListener("mousedown", handleClickOutside);
   }, []);
 
   const handleQuickInspect = (e: React.FormEvent) => {
     e.preventDefault();
+    setShowDropdown(false);
     const cleaned = quickId.trim();
     if (cleaned) {
       router.push(`/inspector?id=${encodeURIComponent(cleaned)}`);
@@ -41,23 +116,55 @@ export default function OverviewPage() {
 
   if (error) {
     return (
-      <div className="panel p-6">
-        <h1 className="text-xl font-semibold mb-2">Backend connection unavailable</h1>
-        <p className="text-sm" style={{ color: "var(--text-secondary)" }}>
-          Start the FastAPI backend on port 8000 (`uvicorn backend.main:app --port 8000`) and reload. Details: {error}
-        </p>
+      <div className="panel p-6 space-y-3">
+        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+          <div>
+            <h1 className="text-xl font-semibold">Backend connection unavailable</h1>
+            <p className="text-sm mt-1" style={{ color: "var(--text-secondary)" }}>
+              Start the FastAPI backend on port 8000 and retry. Details: {error}
+            </p>
+          </div>
+          <button
+            type="button"
+            onClick={loadDashboard}
+            disabled={retrying}
+            className="inline-flex items-center gap-1.5 px-4 py-2 rounded-lg text-xs font-semibold cursor-pointer btn-primary shrink-0"
+          >
+            <RefreshCw className={`w-3.5 h-3.5 ${retrying ? "animate-spin" : ""}`} />
+            {retrying ? "Connecting..." : "Retry connection"}
+          </button>
+        </div>
+        <pre
+          className="p-3 rounded-lg border text-xs font-mono-code overflow-x-auto"
+          style={{ backgroundColor: "var(--bg-subtle)", borderColor: "var(--border-subtle)" }}
+        >
+          <code>uvicorn backend.main:app --host 127.0.0.1 --port 8000</code>
+        </pre>
       </div>
     );
   }
 
   if (!data) {
     return (
-      <div className="space-y-4">
-        <div className="panel p-8 animate-pulse h-40" />
-        <div className="grid grid-cols-1 md:grid-cols-4 gap-4">
+      <div className="space-y-6">
+        <div className="panel p-6 sm:p-8 space-y-5 animate-pulse">
+          <div className="h-4 w-56 rounded" style={{ backgroundColor: "var(--bg-subtle)" }} />
+          <div className="h-8 w-3/4 rounded" style={{ backgroundColor: "var(--bg-subtle)" }} />
+          <div className="h-12 w-full rounded" style={{ backgroundColor: "var(--bg-subtle)" }} />
+          <div className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4 gap-3 pt-2">
+            {[0, 1, 2, 3].map((i) => (
+              <div key={i} className="h-24 rounded-lg" style={{ backgroundColor: "var(--bg-subtle)" }} />
+            ))}
+          </div>
+        </div>
+        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
           {[0, 1, 2, 3].map((i) => (
-            <div key={i} className="panel p-6 animate-pulse h-28" />
+            <div key={i} className="panel p-5 animate-pulse h-28" />
           ))}
+        </div>
+        <div className="grid grid-cols-1 lg:grid-cols-2 gap-5">
+          <div className="panel p-5 animate-pulse h-[320px]" />
+          <div className="panel p-5 animate-pulse h-[320px]" />
         </div>
       </div>
     );
@@ -116,10 +223,16 @@ export default function OverviewPage() {
     };
   });
 
+  const v1PrAuc = Number(v1t?.pr_auc ?? 0.2267);
+  const v1Top100 = Number(v1t?.top100_hits ?? 0.5);
   const testPrAuc = Number(v3t?.pr_auc ?? 0.3254);
   const testTop100 = Number(v3t?.top100_hits ?? 0.68);
   const testRoc = Number(v3t?.roc_auc ?? 0.7693);
   const vacFa = Number(v3t?.vac_fa_high_pct ?? 3.01);
+
+  const prAucDelta = testPrAuc - v1PrAuc;
+  const top100DeltaPts = (testTop100 - v1Top100) * 100;
+  const baseRate = data.dataset_summary.base_theft_rate || 0.0901;
 
   return (
     <div className="space-y-6">
@@ -128,8 +241,10 @@ export default function OverviewPage() {
         <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-6">
           <div className="max-w-2xl space-y-2.5">
             <div className="flex items-center gap-2 text-xs font-medium" style={{ color: "var(--accent)" }}>
-              <Zap className="w-4 h-4" />
-              <span>Classical ML v{data.model_meta.version} · {data.model_meta.model_name}</span>
+              <Zap className="w-4 h-4" aria-hidden="true" />
+              <span>
+                Classical ML v{data.model_meta.version} · {data.model_meta.model_name}
+              </span>
             </div>
             <h1 className="text-2xl sm:text-3xl font-bold leading-tight">
               Catch electricity bypasses without flagging vacationing households
@@ -137,15 +252,15 @@ export default function OverviewPage() {
             <p className="text-sm leading-relaxed" style={{ color: "var(--text-secondary)" }}>
               Random door-to-door field checks recover under 9% thieves. Watchdog combines{" "}
               <strong className="font-semibold" style={{ color: "var(--text-primary)" }}>
-                54 behavioral smart-meter features
+                {data.model_meta.n_model_features} behavioral smart-meter features
               </strong>{" "}
               with a 5-model calibrated stack (LightGBM, CatBoost, XGBoost, HistGBM, LogReg), Mondrian conformal
               confidence guarantees, and Sonelgaz DZD revenue recovery.
             </p>
           </div>
 
-          <form onSubmit={handleQuickInspect} className="w-full lg:w-96 space-y-2">
-            <label className="block text-xs font-medium" style={{ color: "var(--text-secondary)" }}>
+          <form ref={lookupRef} onSubmit={handleQuickInspect} className="w-full lg:w-96 space-y-2 relative">
+            <label htmlFor="overview-quick-lookup" className="block text-xs font-medium" style={{ color: "var(--text-secondary)" }}>
               Quick meter lookup
             </label>
             <div className="flex gap-2">
@@ -153,12 +268,18 @@ export default function OverviewPage() {
                 <Search
                   className="w-4 h-4 absolute left-3 top-1/2 -translate-y-1/2"
                   style={{ color: "var(--text-muted)" }}
+                  aria-hidden="true"
                 />
                 <input
+                  id="overview-quick-lookup"
                   type="text"
                   value={quickId}
-                  onChange={(e) => setQuickId(e.target.value)}
-                  placeholder="CONS_NO (optional)"
+                  onFocus={() => setShowDropdown(true)}
+                  onChange={(e) => {
+                    setQuickId(e.target.value);
+                    setShowDropdown(true);
+                  }}
+                  placeholder="CONS_NO (or Ctrl+K)..."
                   className="w-full pl-9 pr-3 py-2 text-sm rounded-lg border font-mono-code focus:outline-none"
                   style={{
                     backgroundColor: "var(--bg-canvas)",
@@ -169,20 +290,75 @@ export default function OverviewPage() {
               </div>
               <button
                 type="submit"
-                className="px-4 py-2 rounded-lg text-sm font-semibold text-white cursor-pointer shrink-0"
-                style={{ backgroundColor: "var(--accent)" }}
+                className="px-4 py-2 rounded-lg text-sm font-semibold cursor-pointer shrink-0 btn-primary"
               >
                 Inspect
               </button>
             </div>
+            {showDropdown && quickId.trim() && quickMatches.length > 0 ? (
+              <div
+                className="absolute left-0 right-0 top-full mt-1.5 z-30 panel p-1.5 space-y-1"
+                style={{ boxShadow: "var(--shadow-elevated)", borderColor: "var(--border-strong)" }}
+              >
+                {quickMatches.map((m) => (
+                  <button
+                    key={m.cons_no}
+                    type="button"
+                    onClick={() => {
+                      setShowDropdown(false);
+                      router.push(`/inspector?id=${encodeURIComponent(m.cons_no)}`);
+                    }}
+                    className="w-full flex items-center justify-between gap-2 px-2.5 py-2 rounded-md text-left text-xs cursor-pointer table-row-hover"
+                  >
+                    <span className="font-mono-code font-medium truncate">{m.cons_no}</span>
+                    <span className="flex items-center gap-2 shrink-0">
+                      <span className="font-mono-code tabular-nums" style={{ color: "var(--text-secondary)" }}>
+                        {m.probability !== null ? `${(m.probability * 100).toFixed(1)}%` : "0 kWh"}
+                      </span>
+                      <RiskBadge tier={m.risk_tier} />
+                    </span>
+                  </button>
+                ))}
+              </div>
+            ) : null}
           </form>
         </div>
 
-      {/* Showcase quick links + 3D Feeder Portal */}
-        <div className="mt-6 pt-5 border-t space-y-4" style={{ borderColor: "var(--border-subtle)" }}>
+        {/* Live Field Audit Pipeline strip */}
+        {caseCounts ? (
+          <div
+            className="mt-5 p-3 rounded-xl border flex flex-wrap items-center justify-between gap-3 text-xs"
+            style={{ backgroundColor: "var(--bg-subtle)", borderColor: "var(--border-subtle)" }}
+          >
+            <div className="flex items-center gap-2 font-semibold">
+              <ClipboardCheck className="w-4 h-4" style={{ color: "var(--accent)" }} aria-hidden="true" />
+              <span>Live Field Audit Pipeline (SQLite)</span>
+            </div>
+            <div className="flex flex-wrap items-center gap-2">
+              <span className="px-2.5 py-1 rounded-full border font-mono-code" style={{ backgroundColor: "var(--bg-surface)", borderColor: "var(--border-subtle)" }}>
+                Queued: <strong>{caseCounts.queued ?? 0}</strong>
+              </span>
+              <span className="px-2.5 py-1 rounded-full border font-mono-code" style={{ backgroundColor: "var(--accent-soft)", borderColor: "var(--accent)", color: "var(--accent)" }}>
+                Dispatched: <strong>{caseCounts.dispatched ?? 0}</strong>
+              </span>
+              <span className="px-2.5 py-1 rounded-full border font-mono-code" style={{ backgroundColor: "rgba(220,38,38,0.12)", borderColor: "rgba(220,38,38,0.3)", color: "var(--signal-high)" }}>
+                Confirmed Theft: <strong>{caseCounts.confirmed_theft ?? 0}</strong>
+              </span>
+              <span className="px-2.5 py-1 rounded-full border font-mono-code" style={{ backgroundColor: "rgba(5,150,105,0.12)", borderColor: "rgba(5,150,105,0.3)", color: "var(--signal-low)" }}>
+                False Alarm: <strong>{caseCounts.false_alarm ?? 0}</strong>
+              </span>
+              <Link href="/queue" className="inline-flex items-center gap-1 font-semibold hover:underline ml-1" style={{ color: "var(--accent)" }}>
+                Manage queue <ArrowRight className="w-3.5 h-3.5" />
+              </Link>
+            </div>
+          </div>
+        ) : null}
+
+        {/* Showcase quick links + 3D Feeder Portal */}
+        <div className="mt-5 pt-5 border-t space-y-4" style={{ borderColor: "var(--border-subtle)" }}>
           <Link
             href="/grid-3d"
-            className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 p-4 rounded-xl border transition-colors"
+            className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 p-4 rounded-xl border card-interactive"
             style={{
               backgroundColor: "var(--accent-soft)",
               borderColor: "var(--border-strong)",
@@ -193,12 +369,15 @@ export default function OverviewPage() {
                 className="w-10 h-10 rounded-lg flex items-center justify-center shrink-0 text-white"
                 style={{ backgroundColor: "var(--accent)" }}
               >
-                <Box className="w-5 h-5" />
+                <Box className="w-5 h-5" aria-hidden="true" />
               </div>
               <div>
-                <div className="text-sm font-semibold flex items-center gap-2">
+                <div className="text-sm font-semibold flex flex-wrap items-center gap-2">
                   <span>Explore the Interactive 3D Urban Feeder Digital Twin</span>
-                  <span className="px-1.5 py-0.5 rounded text-[10px] font-mono-code font-bold text-white" style={{ backgroundColor: "var(--accent)" }}>
+                  <span
+                    className="px-1.5 py-0.5 rounded text-[10px] font-mono-code font-bold text-white"
+                    style={{ backgroundColor: "var(--accent)" }}
+                  >
                     WebGL2 PBR
                   </span>
                 </div>
@@ -220,7 +399,7 @@ export default function OverviewPage() {
               <Link
                 key={m.key}
                 href={`/inspector?id=${encodeURIComponent(m.cons_no)}`}
-                className="panel-subtle p-3.5 hover:border-blue-500 transition-colors flex flex-col justify-between gap-2"
+                className="panel-subtle p-3.5 card-interactive flex flex-col justify-between gap-2"
               >
                 <div className="flex items-center justify-between gap-2">
                   <span className="text-sm font-semibold">{m.label}</span>
@@ -229,11 +408,11 @@ export default function OverviewPage() {
                 <p className="text-xs leading-snug" style={{ color: "var(--text-secondary)" }}>
                   {m.description}
                 </p>
-                <div className="flex items-center justify-between pt-1 text-xs">
+                <div className="flex items-center justify-between pt-1.5 border-t text-xs" style={{ borderColor: "var(--border-subtle)" }}>
                   <span className="font-mono-code" style={{ color: "var(--text-muted)" }}>
-                    {m.cons_no.slice(0, 12)}...
+                    {m.lvl_mean.toFixed(1)} kWh/d · {m.drop_longest_low_run}d low
                   </span>
-                  <span className="font-semibold tabular-nums" style={{ color: "var(--accent)" }}>
+                  <span className="font-semibold font-mono-code tabular-nums" style={{ color: "var(--accent)" }}>
                     {(m.probability * 100).toFixed(1)}%
                   </span>
                 </div>
@@ -250,8 +429,12 @@ export default function OverviewPage() {
             Untouched test PR-AUC
           </div>
           <div className="mt-1.5 text-3xl font-bold font-display tabular-nums">{testPrAuc.toFixed(4)}</div>
-          <div className="mt-1 text-xs font-medium" style={{ color: "var(--signal-low)" }}>
-            +0.0987 over v1 baseline (0.2267)
+          <div
+            className="mt-1 text-xs font-medium"
+            style={{ color: prAucDelta >= 0 ? "var(--signal-low)" : "var(--signal-high)" }}
+          >
+            {prAucDelta >= 0 ? "+" : ""}
+            {prAucDelta.toFixed(4)} over v1 baseline ({v1PrAuc.toFixed(4)})
           </div>
         </div>
         <div className="panel p-5 border-t-2" style={{ borderTopColor: "var(--signal-low)" }}>
@@ -260,7 +443,8 @@ export default function OverviewPage() {
           </div>
           <div className="mt-1.5 text-3xl font-bold font-display tabular-nums">{(testTop100 * 100).toFixed(1)}%</div>
           <div className="mt-1 text-xs font-medium" style={{ color: "var(--signal-low)" }}>
-            {(testTop100 / 0.0901).toFixed(2)}x random door-to-door lift
+            {(testTop100 / baseRate).toFixed(2)}x random lift ({top100DeltaPts >= 0 ? "+" : ""}
+            {top100DeltaPts.toFixed(1)} pts vs v1)
           </div>
         </div>
         <div className="panel p-5 border-t-2" style={{ borderTopColor: "var(--accent)" }}>
@@ -290,28 +474,26 @@ export default function OverviewPage() {
             <div>
               <h2 className="text-base font-semibold">v1 to v3 untouched test progression</h2>
               <p className="text-xs" style={{ color: "var(--text-secondary)" }}>
-                PR-AUC &amp; ROC-AUC across frozen test holdout (7,914 meters)
+                PR-AUC &amp; ROC-AUC across frozen test holdout ({data.dataset_summary.test_active.toLocaleString()} meters)
               </p>
             </div>
-            <TrendingUp className="w-4 h-4" style={{ color: "var(--accent)" }} />
+            <TrendingUp className="w-4 h-4" style={{ color: "var(--accent)" }} aria-hidden="true" />
           </div>
           <div className="w-full h-[260px]">
             <ResponsiveContainer width="100%" height="100%">
               <BarChart data={progressionData} margin={{ top: 8, right: 16, left: 0, bottom: 4 }}>
-                <CartesianGrid stroke="var(--border-subtle)" strokeDasharray="3 3" vertical={false} />
-                <XAxis dataKey="stage" tick={{ fontSize: 11, fill: "var(--text-secondary)" }} tickLine={false} />
-                <YAxis tick={{ fontSize: 11, fill: "var(--text-secondary)" }} tickLine={false} domain={[0, 0.9]} />
+                <CartesianGrid stroke={CHART_GRID_STROKE} strokeDasharray="3 3" vertical={false} />
+                <XAxis dataKey="stage" tick={CHART_AXIS_TICK} tickLine={false} />
+                <YAxis tick={CHART_AXIS_TICK} tickLine={false} domain={[0, 0.9]} />
                 <Tooltip
-                  contentStyle={{
-                    backgroundColor: "var(--bg-surface)",
-                    border: "1px solid var(--border-strong)",
-                    borderRadius: 8,
-                    fontSize: 12,
-                  }}
+                  contentStyle={CHART_TOOLTIP_CONTENT_STYLE}
+                  labelStyle={CHART_TOOLTIP_LABEL_STYLE}
+                  itemStyle={CHART_TOOLTIP_ITEM_STYLE}
+                  formatter={(value: unknown, name: string) => [Number(value).toFixed(4), name]}
                 />
                 <Legend wrapperStyle={{ fontSize: 12 }} />
-                <Bar dataKey="pr_auc" name="Test PR-AUC" fill="#1d4ed8" radius={[4, 4, 0, 0]} />
-                <Bar dataKey="roc_auc" name="Test ROC-AUC" fill="#059669" radius={[4, 4, 0, 0]} />
+                <Bar dataKey="pr_auc" name="Test PR-AUC" fill={CHART_COLORS.primary} radius={[4, 4, 0, 0]} />
+                <Bar dataKey="roc_auc" name="Test ROC-AUC" fill={CHART_COLORS.emerald} radius={[4, 4, 0, 0]} />
               </BarChart>
             </ResponsiveContainer>
           </div>
@@ -329,28 +511,21 @@ export default function OverviewPage() {
           <div className="w-full h-[260px]">
             <ResponsiveContainer width="100%" height="100%">
               <LineChart data={horizonRows} margin={{ top: 8, right: 16, left: 0, bottom: 4 }}>
-                <CartesianGrid stroke="var(--border-subtle)" strokeDasharray="3 3" vertical={false} />
-                <XAxis dataKey="label" tick={{ fontSize: 11, fill: "var(--text-secondary)" }} tickLine={false} />
-                <YAxis
-                  tick={{ fontSize: 11, fill: "var(--text-secondary)" }}
-                  tickLine={false}
-                  unit="%"
-                  domain={[30, 70]}
-                />
+                <CartesianGrid stroke={CHART_GRID_STROKE} strokeDasharray="3 3" vertical={false} />
+                <XAxis dataKey="label" tick={CHART_AXIS_TICK} tickLine={false} />
+                <YAxis tick={CHART_AXIS_TICK} tickLine={false} unit="%" domain={[30, 70]} />
                 <Tooltip
-                  contentStyle={{
-                    backgroundColor: "var(--bg-surface)",
-                    border: "1px solid var(--border-strong)",
-                    borderRadius: 8,
-                    fontSize: 12,
-                  }}
+                  contentStyle={CHART_TOOLTIP_CONTENT_STYLE}
+                  labelStyle={CHART_TOOLTIP_LABEL_STYLE}
+                  itemStyle={CHART_TOOLTIP_ITEM_STYLE}
+                  formatter={(value: unknown, name: string) => [`${value}%`, name]}
                 />
                 <Legend wrapperStyle={{ fontSize: 12 }} />
                 <Line
                   type="monotone"
                   dataKey="LightGBM_Top100"
                   name="LightGBM (v3)"
-                  stroke="#1d4ed8"
+                  stroke={CHART_COLORS.primary}
                   strokeWidth={2.3}
                   dot={{ r: 4 }}
                 />
@@ -358,7 +533,7 @@ export default function OverviewPage() {
                   type="monotone"
                   dataKey="CatBoost_Top100"
                   name="CatBoost (v3)"
-                  stroke="#d97706"
+                  stroke={CHART_COLORS.amber}
                   strokeWidth={2.3}
                   dot={{ r: 4 }}
                 />
@@ -375,12 +550,13 @@ export default function OverviewPage() {
             <div>
               <h2 className="text-base font-semibold">Active learning yield (6 rounds x 25 field audits)</h2>
               <p className="text-xs" style={{ color: "var(--text-secondary)" }}>
-                Cumulative thieves uncovered across 150 inspections from the 24,988 unlabelled pool
+                Cumulative thieves uncovered across 150 inspections from the{" "}
+                {data.dataset_summary.unlabelled_active.toLocaleString()} unlabelled pool
               </p>
             </div>
             <Link
               href="/active-learning"
-              className="text-xs font-semibold flex items-center gap-1"
+              className="text-xs font-semibold flex items-center gap-1 hover:underline shrink-0"
               style={{ color: "var(--accent)" }}
             >
               Open lab <ArrowRight className="w-3.5 h-3.5" />
@@ -389,25 +565,34 @@ export default function OverviewPage() {
           <div className="w-full h-[240px]">
             <ResponsiveContainer width="100%" height="100%">
               <LineChart data={alRows} margin={{ top: 8, right: 16, left: 0, bottom: 4 }}>
-                <CartesianGrid stroke="var(--border-subtle)" strokeDasharray="3 3" vertical={false} />
-                <XAxis dataKey="audits" tick={{ fontSize: 11, fill: "var(--text-secondary)" }} tickLine={false} />
-                <YAxis tick={{ fontSize: 11, fill: "var(--text-secondary)" }} tickLine={false} />
+                <CartesianGrid stroke={CHART_GRID_STROKE} strokeDasharray="3 3" vertical={false} />
+                <XAxis dataKey="audits" tick={CHART_AXIS_TICK} tickLine={false} />
+                <YAxis tick={CHART_AXIS_TICK} tickLine={false} />
                 <Tooltip
-                  contentStyle={{
-                    backgroundColor: "var(--bg-surface)",
-                    border: "1px solid var(--border-strong)",
-                    borderRadius: 8,
-                    fontSize: 12,
-                  }}
+                  contentStyle={CHART_TOOLTIP_CONTENT_STYLE}
+                  labelStyle={CHART_TOOLTIP_LABEL_STYLE}
+                  itemStyle={CHART_TOOLTIP_ITEM_STYLE}
                 />
                 <Legend wrapperStyle={{ fontSize: 12 }} />
-                <Line type="monotone" dataKey="HighRisk" name="High-Risk Querying" stroke="#dc2626" strokeWidth={2.3} />
-                <Line type="monotone" dataKey="Uncertainty" name="Uncertainty Sampling" stroke="#1d4ed8" strokeWidth={2.3} />
+                <Line
+                  type="monotone"
+                  dataKey="HighRisk"
+                  name="High-Risk Querying"
+                  stroke={CHART_COLORS.red}
+                  strokeWidth={2.3}
+                />
+                <Line
+                  type="monotone"
+                  dataKey="Uncertainty"
+                  name="Uncertainty Sampling"
+                  stroke={CHART_COLORS.primary}
+                  strokeWidth={2.3}
+                />
                 <Line
                   type="monotone"
                   dataKey="Random"
                   name="Random Audits"
-                  stroke="#64748b"
+                  stroke={CHART_COLORS.muted}
                   strokeWidth={1.8}
                   strokeDasharray="4 3"
                 />
@@ -419,62 +604,94 @@ export default function OverviewPage() {
         <div className="panel p-5 flex flex-col justify-between">
           <div>
             <div className="flex items-center gap-2 mb-2">
-              <ShieldCheck className="w-4 h-4" style={{ color: "var(--signal-low)" }} />
+              <ShieldCheck className="w-4 h-4" style={{ color: "var(--signal-low)" }} aria-hidden="true" />
               <h2 className="text-base font-semibold">Mondrian conformal guarantee</h2>
             </div>
-            <p className="text-xs mb-4" style={{ color: "var(--text-secondary)" }}>
-              Finite-sample class-conditional error control calibrated on {data.dataset_summary.val_active.toLocaleString()}{" "}
-              validation meters at 90% target coverage.
+            <p className="text-xs mb-3" style={{ color: "var(--text-secondary)" }}>
+              Finite-sample class-conditional error control calibrated on{" "}
+              {data.dataset_summary.val_active.toLocaleString()} validation meters at 90% target coverage.
             </p>
             {data.conformal_val_coverage ? (
-              <div className="space-y-2.5 text-sm">
-                <div className="flex justify-between py-1.5 border-b" style={{ borderColor: "var(--border-subtle)" }}>
-                  <span style={{ color: "var(--text-secondary)" }}>Honest empirical coverage</span>
-                  <span className="font-mono-code font-semibold">
-                    {(data.conformal_val_coverage.honest_coverage * 100).toFixed(2)}%
-                  </span>
+              <div className="space-y-3">
+                {/* Visual verdict split bar */}
+                <div className="space-y-1.5">
+                  <div className="h-2.5 w-full rounded-full overflow-hidden flex" style={{ backgroundColor: "var(--bg-subtle)" }}>
+                    <div
+                      style={{
+                        width: `${data.conformal_val_coverage.certain_honest_pct}%`,
+                        backgroundColor: CHART_COLORS.emerald,
+                      }}
+                      title={`Certain Honest: ${data.conformal_val_coverage.certain_honest_pct}%`}
+                    />
+                    <div
+                      style={{
+                        width: `${data.conformal_val_coverage.uncertain_pct}%`,
+                        backgroundColor: CHART_COLORS.amber,
+                      }}
+                      title={`Uncertain: ${data.conformal_val_coverage.uncertain_pct}%`}
+                    />
+                    <div
+                      style={{
+                        width: `${data.conformal_val_coverage.certain_theft_pct}%`,
+                        backgroundColor: CHART_COLORS.red,
+                      }}
+                      title={`Certain Theft: ${data.conformal_val_coverage.certain_theft_pct}%`}
+                    />
+                  </div>
+                  <div className="flex items-center justify-between text-[10px]" style={{ color: "var(--text-muted)" }}>
+                    <span className="inline-flex items-center gap-1">
+                      <span className="w-2 h-2 rounded-full" style={{ backgroundColor: CHART_COLORS.emerald }} /> Honest
+                    </span>
+                    <span className="inline-flex items-center gap-1">
+                      <span className="w-2 h-2 rounded-full" style={{ backgroundColor: CHART_COLORS.amber }} /> Uncertain
+                    </span>
+                    <span className="inline-flex items-center gap-1">
+                      <span className="w-2 h-2 rounded-full" style={{ backgroundColor: CHART_COLORS.red }} /> Theft
+                    </span>
+                  </div>
                 </div>
-                <div className="flex justify-between py-1.5 border-b" style={{ borderColor: "var(--border-subtle)" }}>
-                  <span style={{ color: "var(--text-secondary)" }}>Theft empirical coverage</span>
-                  <span className="font-mono-code font-semibold">
-                    {(data.conformal_val_coverage.theft_coverage * 100).toFixed(2)}%
-                  </span>
-                </div>
-                <div className="flex justify-between py-1.5 border-b" style={{ borderColor: "var(--border-subtle)" }}>
-                  <span style={{ color: "var(--text-secondary)" }}>Certain Honest verdicts</span>
-                  <span className="font-mono-code font-semibold" style={{ color: "var(--signal-low)" }}>
-                    {data.conformal_val_coverage.certain_honest_pct}%
-                  </span>
-                </div>
-                <div className="flex justify-between py-1.5 border-b" style={{ borderColor: "var(--border-subtle)" }}>
-                  <span style={{ color: "var(--text-secondary)" }}>Certain Theft verdicts</span>
-                  <span className="font-mono-code font-semibold" style={{ color: "var(--signal-high)" }}>
-                    {data.conformal_val_coverage.certain_theft_pct}%
-                  </span>
-                </div>
-                <div className="flex justify-between py-1.5">
-                  <span style={{ color: "var(--text-secondary)" }}>Uncertain (needs audit)</span>
-                  <span className="font-mono-code font-semibold" style={{ color: "var(--signal-watch)" }}>
-                    {data.conformal_val_coverage.uncertain_pct}%
-                  </span>
+
+                <div className="space-y-2 text-sm">
+                  <div className="flex justify-between py-1 border-b" style={{ borderColor: "var(--border-subtle)" }}>
+                    <span style={{ color: "var(--text-secondary)" }}>Honest empirical coverage</span>
+                    <span className="font-mono-code font-semibold">
+                      {(data.conformal_val_coverage.honest_coverage * 100).toFixed(2)}%
+                    </span>
+                  </div>
+                  <div className="flex justify-between py-1 border-b" style={{ borderColor: "var(--border-subtle)" }}>
+                    <span style={{ color: "var(--text-secondary)" }}>Theft empirical coverage</span>
+                    <span className="font-mono-code font-semibold">
+                      {(data.conformal_val_coverage.theft_coverage * 100).toFixed(2)}%
+                    </span>
+                  </div>
+                  <div className="flex justify-between py-1 border-b" style={{ borderColor: "var(--border-subtle)" }}>
+                    <span style={{ color: "var(--text-secondary)" }}>Certain Honest verdicts</span>
+                    <span className="font-mono-code font-semibold" style={{ color: "var(--signal-low)" }}>
+                      {data.conformal_val_coverage.certain_honest_pct}%
+                    </span>
+                  </div>
+                  <div className="flex justify-between py-1 border-b" style={{ borderColor: "var(--border-subtle)" }}>
+                    <span style={{ color: "var(--text-secondary)" }}>Certain Theft verdicts</span>
+                    <span className="font-mono-code font-semibold" style={{ color: "var(--signal-high)" }}>
+                      {data.conformal_val_coverage.certain_theft_pct}%
+                    </span>
+                  </div>
+                  <div className="flex justify-between py-1">
+                    <span style={{ color: "var(--text-secondary)" }}>Uncertain (needs audit)</span>
+                    <span className="font-mono-code font-semibold" style={{ color: "var(--signal-watch)" }}>
+                      {data.conformal_val_coverage.uncertain_pct}%
+                    </span>
+                  </div>
                 </div>
               </div>
             ) : null}
           </div>
 
           <div className="pt-4 mt-4 border-t flex gap-2" style={{ borderColor: "var(--border-subtle)" }}>
-            <Link
-              href="/queue"
-              className="flex-1 text-center py-2 rounded-lg text-xs font-semibold text-white"
-              style={{ backgroundColor: "var(--accent)" }}
-            >
+            <Link href="/queue" className="flex-1 text-center py-2 rounded-lg text-xs font-semibold btn-primary">
               Audit queue &amp; ROI
             </Link>
-            <Link
-              href="/models"
-              className="flex-1 text-center py-2 rounded-lg text-xs font-semibold border"
-              style={{ borderColor: "var(--border-strong)" }}
-            >
+            <Link href="/models" className="flex-1 text-center py-2 rounded-lg text-xs font-semibold btn-secondary">
               12-model lab
             </Link>
           </div>
