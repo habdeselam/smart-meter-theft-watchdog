@@ -1,19 +1,31 @@
 "use client";
 
 import React, { useCallback, useEffect, useMemo, useState } from "react";
-import { ArrowDown, ArrowUp, ArrowUpDown, Award, RefreshCw, Upload } from "lucide-react";
+import Link from "next/link";
+import {
+  ArrowDown,
+  ArrowUp,
+  ArrowUpDown,
+  Award,
+  BookOpen,
+  Download,
+  RefreshCw,
+  ShieldAlert,
+  Upload,
+} from "lucide-react";
 import {
   Bar,
   BarChart,
   CartesianGrid,
   Cell,
+  Legend,
   ReferenceLine,
   ResponsiveContainer,
   Tooltip,
   XAxis,
   YAxis,
 } from "recharts";
-import { api, type DriftResponse, type OverviewPayload } from "@/lib/api";
+import { api, type DriftResponse, type OverviewPayload, type ResearchSummaryPayload } from "@/lib/api";
 import { RiskBadge } from "@/components/RiskBadge";
 import { useToast } from "@/components/ToastProvider";
 import {
@@ -32,6 +44,8 @@ const DRIFT_SCENARIOS = [
   { key: "commercial_surge", label: "Commercial surge (2.8x)" },
 ];
 
+type GenTab = "master" | "v1" | "v2" | "v3" | "v4";
+
 type ModelSortKey =
   | "n_features"
   | "cv_ap_oof"
@@ -42,6 +56,8 @@ type ModelSortKey =
   | "val_ece"
   | "vac_fa_high_pct";
 
+type V1SortKey = "pr_auc" | "top100_hits" | "roc_auc" | "f1 at 0.5";
+
 const CHART_METRICS: Array<{ key: ModelSortKey; label: string; isPct?: boolean }> = [
   { key: "cv_ap_oof", label: "CV OOF AP" },
   { key: "val_ap", label: "Val AP" },
@@ -50,9 +66,34 @@ const CHART_METRICS: Array<{ key: ModelSortKey; label: string; isPct?: boolean }
   { key: "vac_fa_high_pct", label: "Vac FA@High %" },
 ];
 
+function StatusBadge({ status }: { status: string }) {
+  const s = status.toLowerCase();
+  let bg = "var(--bg-subtle)";
+  let color = "var(--text-secondary)";
+  if (s.includes("live") || s.includes("#1")) {
+    bg = "var(--signal-low)";
+    color = "#ffffff";
+  } else if (s.includes("cold-start") || s.includes("held") || s.includes("gate")) {
+    bg = "var(--accent-soft)";
+    color = "var(--accent)";
+  } else if (s.includes("rejected")) {
+    bg = "rgba(220,38,38,0.12)";
+    color = "var(--signal-high)";
+  } else if (s.includes("oracle")) {
+    bg = "rgba(217,119,6,0.14)";
+    color = "var(--signal-watch)";
+  }
+  return (
+    <span className="px-2 py-0.5 rounded-full text-[10px] font-semibold whitespace-nowrap" style={{ backgroundColor: bg, color }}>
+      {status}
+    </span>
+  );
+}
+
 export default function ModelAndDriftLabPage() {
   const toast = useToast();
   const [overview, setOverview] = useState<OverviewPayload | null>(null);
+  const [research, setResearch] = useState<ResearchSummaryPayload | null>(null);
   const [overviewError, setOverviewError] = useState<string | null>(null);
 
   const [scenario, setScenario] = useState("normal");
@@ -61,21 +102,26 @@ export default function ModelAndDriftLabPage() {
   const [driftLoading, setDriftLoading] = useState(false);
   const [driftError, setDriftError] = useState<string | null>(null);
 
+  const [genTab, setGenTab] = useState<GenTab>("master");
   const [chartMetric, setChartMetric] = useState<ModelSortKey>("cv_ap_oof");
   const [sortKey, setSortKey] = useState<ModelSortKey>("cv_ap_oof");
   const [sortDir, setSortDir] = useState<"asc" | "desc">("desc");
+  const [v1SortKey, setV1SortKey] = useState<V1SortKey>("pr_auc");
+  const [v1SortDir, setV1SortDir] = useState<"asc" | "desc">("desc");
 
-  const loadOverview = useCallback(() => {
+  const loadOverviewAndResearch = useCallback(() => {
     setOverviewError(null);
-    api
-      .overview()
-      .then(setOverview)
+    Promise.all([api.overview(), api.researchSummary()])
+      .then(([ov, res]) => {
+        setOverview(ov);
+        setResearch(res);
+      })
       .catch((err) => setOverviewError(err instanceof Error ? err.message : String(err)));
   }, []);
 
   useEffect(() => {
-    loadOverview();
-  }, [loadOverview]);
+    loadOverviewAndResearch();
+  }, [loadOverviewAndResearch]);
 
   const loadScenarioDrift = useCallback((scen: string) => {
     setDriftLoading(true);
@@ -123,28 +169,58 @@ export default function ModelAndDriftLabPage() {
       }));
   }, [drift]);
 
-  const sortedLeaderboard = useMemo(() => {
-    if (!overview) return [];
-    const rows = [...overview.leaderboard_v3];
+  const activeCvRows = useMemo(() => {
+    if (genTab === "v2") return research?.v2_leaderboard ?? [];
+    if (genTab === "v4") return research?.v4_leaderboard ?? [];
+    return research?.v3_leaderboard ?? overview?.leaderboard_v3 ?? [];
+  }, [genTab, research, overview]);
+
+  const sortedCvRows = useMemo(() => {
+    const rows = [...activeCvRows];
     rows.sort((a, b) => {
       const av = Number(a[sortKey] ?? -Infinity);
       const bv = Number(b[sortKey] ?? -Infinity);
       return sortDir === "asc" ? av - bv : bv - av;
     });
     return rows;
-  }, [overview, sortKey, sortDir]);
+  }, [activeCvRows, sortKey, sortDir]);
 
   const topCvModelName = useMemo(() => {
-    if (!overview || overview.leaderboard_v3.length === 0) return "";
-    const best = [...overview.leaderboard_v3].sort((a, b) => Number(b.cv_ap_oof ?? 0) - Number(a.cv_ap_oof ?? 0))[0];
+    if (activeCvRows.length === 0) return "";
+    const best = [...activeCvRows].sort((a, b) => Number(b.cv_ap_oof ?? 0) - Number(a.cv_ap_oof ?? 0))[0];
     return String(best?.model ?? "");
-  }, [overview]);
+  }, [activeCvRows]);
+
+  const topValModelName = useMemo(() => {
+    if (activeCvRows.length === 0) return "";
+    const best = [...activeCvRows].sort((a, b) => Number(b.val_ap ?? 0) - Number(a.val_ap ?? 0))[0];
+    return String(best?.model ?? "");
+  }, [activeCvRows]);
+
+  const sortedV1Rows = useMemo(() => {
+    if (!research) return [];
+    const rows = [...research.v1_leaderboard];
+    rows.sort((a, b) => {
+      const av = Number(a[v1SortKey] ?? -Infinity);
+      const bv = Number(b[v1SortKey] ?? -Infinity);
+      return v1SortDir === "asc" ? av - bv : bv - av;
+    });
+    return rows;
+  }, [research, v1SortKey, v1SortDir]);
+
+  const masterChartData = useMemo(() => {
+    if (!research) return [];
+    return research.master_progression.map((m) => ({
+      model: m.model.replace(" (PowerTr.)", "").replace(", tuned", ""),
+      val_pr_auc: Number(m.val_pr_auc.toFixed(4)),
+      test_pr_auc: m.test_pr_auc !== null ? Number(m.test_pr_auc.toFixed(4)) : 0,
+    }));
+  }, [research]);
 
   const chartMetricCfg = CHART_METRICS.find((m) => m.key === chartMetric) ?? CHART_METRICS[0];
 
   const modelChartData = useMemo(() => {
-    if (!overview) return [];
-    return [...overview.leaderboard_v3]
+    return [...activeCvRows]
       .map((row) => {
         const raw = Number(row[chartMetric] ?? 0);
         const val = chartMetricCfg.isPct ? Number((raw * 100).toFixed(2)) : Number(raw.toFixed(4));
@@ -153,12 +229,17 @@ export default function ModelAndDriftLabPage() {
           model: name.length > 24 ? `${name.slice(0, 22)}...` : name,
           fullModel: name,
           value: val,
-          isTop: name === topCvModelName || name === overview.model_meta.model_name,
+          isTop: name === topCvModelName || name === overview?.model_meta.model_name,
         };
       })
       .sort((a, b) => (chartMetric === "vac_fa_high_pct" ? a.value - b.value : b.value - a.value))
       .reverse();
-  }, [overview, chartMetric, chartMetricCfg.isPct, topCvModelName]);
+  }, [activeCvRows, chartMetric, chartMetricCfg.isPct, topCvModelName, overview?.model_meta.model_name]);
+
+  const pairedBootstrapTests = useMemo(() => {
+    if (!research) return [];
+    return research.statistical_tests.filter((t) => String(t.test_type) === "paired_bootstrap_delta_ap");
+  }, [research]);
 
   const handleSort = (key: ModelSortKey) => {
     if (sortKey === key) {
@@ -166,6 +247,15 @@ export default function ModelAndDriftLabPage() {
     } else {
       setSortKey(key);
       setSortDir(key === "val_ece" || key === "vac_fa_high_pct" ? "asc" : "desc");
+    }
+  };
+
+  const handleV1Sort = (key: V1SortKey) => {
+    if (v1SortKey === key) {
+      setV1SortDir((d) => (d === "asc" ? "desc" : "asc"));
+    } else {
+      setV1SortKey(key);
+      setV1SortDir("desc");
     }
   };
 
@@ -178,13 +268,32 @@ export default function ModelAndDriftLabPage() {
     );
   };
 
+  const V1SortIcon = ({ col }: { col: V1SortKey }) => {
+    if (v1SortKey !== col) return <ArrowUpDown className="w-3 h-3 opacity-45" aria-hidden="true" />;
+    return v1SortDir === "asc" ? (
+      <ArrowUp className="w-3 h-3" style={{ color: "var(--accent)" }} aria-hidden="true" />
+    ) : (
+      <ArrowDown className="w-3 h-3" style={{ color: "var(--accent)" }} aria-hidden="true" />
+    );
+  };
+
   return (
     <div className="space-y-6">
-      <div>
-        <h1 className="text-2xl font-bold">Drift Monitoring &amp; 12-Model Benchmark Lab</h1>
-        <p className="text-sm" style={{ color: "var(--text-secondary)" }}>
-          Compare all v3 classical ML candidates (5-fold CV &amp; validation) and simulate PSI / KS production drift.
-        </p>
+      <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-3">
+        <div>
+          <h1 className="text-2xl font-bold">Drift Monitor &amp; 4-Generation Comparative Study (59+ Models)</h1>
+          <p className="text-sm" style={{ color: "var(--text-secondary)" }}>
+            Compare Semi-Supervised, Unsupervised, and Supervised tracks across v1 (17), v2 (11), v3 (12), and v4 (20),
+            audit calibration/statistical tests, and simulate live PSI / KS drift.
+          </p>
+        </div>
+        <Link
+          href="/methodology"
+          className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-lg text-xs font-semibold btn-secondary shrink-0"
+        >
+          <BookOpen className="w-3.5 h-3.5" aria-hidden="true" />
+          <span>Data &amp; SSL Study</span>
+        </Link>
       </div>
 
       {/* Drift Simulator */}
@@ -241,6 +350,16 @@ export default function ModelAndDriftLabPage() {
                 }}
               />
             </label>
+
+            <a
+              href={api.sampleCsvUrl("batch")}
+              download="sample_batch_25_meters.csv"
+              className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg text-xs font-medium btn-secondary"
+              title="Download a 25-meter wide-format sample CSV to test drift or batch upload"
+            >
+              <Download className="w-3.5 h-3.5" aria-hidden="true" />
+              <span>Sample CSV</span>
+            </a>
           </div>
         </div>
 
@@ -280,15 +399,11 @@ export default function ModelAndDriftLabPage() {
               </div>
               <div className="panel-subtle p-3">
                 <div style={{ color: "var(--text-secondary)" }}>Max PSI</div>
-                <div className="text-lg font-bold font-display mt-0.5 tabular-nums">
-                  {drift.max_psi.toFixed(4)}
-                </div>
+                <div className="text-lg font-bold font-display mt-0.5 tabular-nums">{drift.max_psi.toFixed(4)}</div>
               </div>
               <div className="panel-subtle p-3">
                 <div style={{ color: "var(--text-secondary)" }}>Mean PSI</div>
-                <div className="text-lg font-bold font-display mt-0.5 tabular-nums">
-                  {drift.mean_psi.toFixed(4)}
-                </div>
+                <div className="text-lg font-bold font-display mt-0.5 tabular-nums">{drift.mean_psi.toFixed(4)}</div>
               </div>
               <div className="panel-subtle p-3">
                 <div style={{ color: "var(--text-secondary)" }}>Drifted features</div>
@@ -298,7 +413,6 @@ export default function ModelAndDriftLabPage() {
               </div>
             </div>
 
-            {/* PSI Horizontal Bar Chart */}
             {psiChartData.length > 0 ? (
               <div className="panel-subtle p-4 space-y-2">
                 <div className="flex flex-wrap items-center justify-between gap-2 text-xs">
@@ -315,7 +429,7 @@ export default function ModelAndDriftLabPage() {
                     </span>
                   </div>
                 </div>
-                <div className="w-full h-[260px]">
+                <div className="w-full h-[250px]">
                   <ResponsiveContainer width="100%" height="100%">
                     <BarChart data={psiChartData} layout="vertical" margin={{ top: 6, right: 20, left: 6, bottom: 4 }}>
                       <CartesianGrid stroke={CHART_GRID_STROKE} strokeDasharray="3 3" horizontal={false} />
@@ -334,7 +448,7 @@ export default function ModelAndDriftLabPage() {
                         labelFormatter={(_label, payload) => payload?.[0]?.payload?.label || String(_label)}
                         formatter={(val: unknown) => [Number(val).toFixed(4), "PSI"]}
                       />
-                      <ReferenceLine x={0.10} stroke={CHART_COLORS.amber} strokeDasharray="4 3" />
+                      <ReferenceLine x={0.1} stroke={CHART_COLORS.amber} strokeDasharray="4 3" />
                       <ReferenceLine x={0.25} stroke={CHART_COLORS.red} strokeDasharray="4 3" />
                       <Bar dataKey="psi" radius={[4, 4, 4, 4]} isAnimationActive={false}>
                         {psiChartData.map((entry) => (
@@ -343,7 +457,7 @@ export default function ModelAndDriftLabPage() {
                             fill={
                               entry.psi >= 0.25
                                 ? CHART_COLORS.red
-                                : entry.psi >= 0.10
+                                : entry.psi >= 0.1
                                   ? CHART_COLORS.amber
                                   : CHART_COLORS.emerald
                             }
@@ -356,9 +470,9 @@ export default function ModelAndDriftLabPage() {
               </div>
             ) : null}
 
-            <div className="overflow-x-auto">
+            <div className="overflow-x-auto max-h-72 overflow-y-auto">
               <table className="w-full text-left text-xs">
-                <thead className="border-b" style={{ borderColor: "var(--border-subtle)", color: "var(--text-secondary)" }}>
+                <thead className="border-b sticky top-0" style={{ borderColor: "var(--border-subtle)", backgroundColor: "var(--bg-surface)", color: "var(--text-secondary)" }}>
                   <tr>
                     <th className="py-2 pr-3 font-medium">Feature</th>
                     <th className="py-2 pr-3 font-medium">Status</th>
@@ -410,31 +524,45 @@ export default function ModelAndDriftLabPage() {
         ) : null}
       </section>
 
-      {/* 12-Model Leaderboard */}
-      <section className="panel p-5 space-y-4">
-        <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-3">
+      {/* 4-Generation Comparative Benchmark */}
+      <section className="panel p-5 space-y-5">
+        <div className="flex flex-col xl:flex-row xl:items-center justify-between gap-3">
           <div>
-            <h2 className="text-base font-semibold">v3 Classical ML leaderboard (5-fold CV &amp; validation)</h2>
+            <h2 className="text-base font-semibold">4-Generation Comparative Study &amp; Winner Selection</h2>
             <p className="text-xs" style={{ color: "var(--text-secondary)" }}>
-              Winner selected strictly by 5-fold OOF CV average precision on 2,716 active labelled meters.
+              All candidate algorithms evaluated on identical stratified splits (`2,716 labelled` + `24,988 unlabelled`,
+              checked on `3,995 val`, verified once on `7,914 locked test`).
             </p>
           </div>
 
-          <div className="flex flex-wrap items-center gap-1.5">
-            {CHART_METRICS.map((m) => (
+          <div
+            className="flex flex-wrap gap-1 p-1 rounded-xl border w-fit"
+            style={{ backgroundColor: "var(--bg-subtle)", borderColor: "var(--border-subtle)" }}
+            role="tablist"
+            aria-label="Model benchmark generations"
+          >
+            {(
+              [
+                ["master", "Master (v1-v4)"],
+                ["v1", "v1 Track (17)"],
+                ["v2", "v2 Boosting (11)"],
+                ["v3", "v3 Stacking (12)"],
+                ["v4", "v4 MiniROCKET & SSL (20)"],
+              ] as const
+            ).map(([key, label]) => (
               <button
-                key={m.key}
+                key={key}
                 type="button"
-                onClick={() => setChartMetric(m.key)}
-                aria-pressed={chartMetric === m.key}
-                className="px-2.5 py-1 rounded-md text-xs font-semibold border cursor-pointer"
+                role="tab"
+                aria-selected={genTab === key}
+                onClick={() => setGenTab(key)}
+                className="px-3 py-1.5 rounded-lg text-xs font-semibold cursor-pointer transition-colors"
                 style={{
-                  backgroundColor: chartMetric === m.key ? "var(--accent)" : "var(--bg-surface)",
-                  borderColor: chartMetric === m.key ? "var(--accent)" : "var(--border-strong)",
-                  color: chartMetric === m.key ? "#ffffff" : "var(--text-secondary)",
+                  backgroundColor: genTab === key ? "var(--accent)" : "transparent",
+                  color: genTab === key ? "#ffffff" : "var(--text-secondary)",
                 }}
               >
-                {m.label}
+                {label}
               </button>
             ))}
           </div>
@@ -445,28 +573,309 @@ export default function ModelAndDriftLabPage() {
             className="panel-subtle p-3 flex items-center justify-between gap-2 text-xs"
             style={{ borderColor: "var(--signal-high)", color: "var(--signal-high)" }}
           >
-            <span>Failed to load model leaderboard: {overviewError}</span>
+            <span>Failed to load model benchmarks: {overviewError}</span>
             <button
               type="button"
-              onClick={loadOverview}
+              onClick={loadOverviewAndResearch}
               className="inline-flex items-center gap-1 px-2.5 py-1 rounded border font-semibold cursor-pointer btn-secondary"
             >
               <RefreshCw className="w-3 h-3" /> Retry
             </button>
           </div>
-        ) : !overview ? (
+        ) : !overview || !research ? (
           <div className="space-y-3">
             <div className="panel-subtle animate-pulse h-64" />
             <div className="panel-subtle animate-pulse h-48" />
           </div>
-        ) : (
-          <>
-            {/* Visual Model Comparison Chart */}
+        ) : genTab === "master" ? (
+          <div className="space-y-5">
             <div className="panel-subtle p-4">
               <div className="text-xs font-semibold mb-2">
-                Candidate comparison by {chartMetricCfg.label}
+                Cross-Generation PR-AUC Progression (Validation vs. Locked Test Holdout)
               </div>
-              <div className="w-full h-[270px]">
+              <div className="w-full h-[260px]">
+                <ResponsiveContainer width="100%" height="100%">
+                  <BarChart data={masterChartData} margin={{ top: 8, right: 16, left: 0, bottom: 24 }}>
+                    <CartesianGrid stroke={CHART_GRID_STROKE} strokeDasharray="3 3" vertical={false} />
+                    <XAxis
+                      dataKey="model"
+                      tick={{ fontSize: 10, fill: "var(--text-secondary)" }}
+                      tickLine={false}
+                      interval={0}
+                      angle={-18}
+                      textAnchor="end"
+                      height={54}
+                    />
+                    <YAxis tick={CHART_AXIS_TICK} tickLine={false} domain={[0, 0.38]} />
+                    <Tooltip
+                      contentStyle={CHART_TOOLTIP_CONTENT_STYLE}
+                      labelStyle={CHART_TOOLTIP_LABEL_STYLE}
+                      itemStyle={CHART_TOOLTIP_ITEM_STYLE}
+                      formatter={(v: unknown, n: string) => [Number(v) === 0 ? "Locked / n/a" : Number(v).toFixed(4), n]}
+                    />
+                    <Legend wrapperStyle={{ fontSize: 11 }} />
+                    <Bar dataKey="val_pr_auc" name="Val PR-AUC" fill={CHART_COLORS.primary} radius={[4, 4, 0, 0]} />
+                    <Bar dataKey="test_pr_auc" name="Test PR-AUC (unlocked winners)" fill={CHART_COLORS.emerald} radius={[4, 4, 0, 0]} />
+                  </BarChart>
+                </ResponsiveContainer>
+              </div>
+            </div>
+
+            <div className="overflow-x-auto">
+              <table className="w-full text-left text-xs">
+                <thead className="border-b" style={{ borderColor: "var(--border-subtle)", color: "var(--text-secondary)" }}>
+                  <tr>
+                    <th className="py-2 pr-3 font-medium">Model &amp; Version</th>
+                    <th className="py-2 pr-3 font-medium">Paradigm</th>
+                    <th className="py-2 pr-3 font-medium">Feats</th>
+                    <th className="py-2 pr-3 font-medium">CV OOF AP</th>
+                    <th className="py-2 pr-3 font-medium">Val PR-AUC</th>
+                    <th className="py-2 pr-3 font-medium">Val Top-100</th>
+                    <th className="py-2 pr-3 font-medium">Test PR-AUC</th>
+                    <th className="py-2 pr-3 font-medium">Test Top-100</th>
+                    <th className="py-2 pr-3 font-medium">Test ROC</th>
+                    <th className="py-2 font-medium">Status</th>
+                  </tr>
+                </thead>
+                <tbody className="divide-y" style={{ borderColor: "var(--border-subtle)" }}>
+                  {research.master_progression.map((row) => (
+                    <tr
+                      key={row.model}
+                      className="table-row-hover"
+                      style={{ backgroundColor: row.status === "LIVE PROD" ? "var(--accent-soft)" : undefined }}
+                    >
+                      <td className="py-2.5 pr-3 font-mono-code font-semibold">{row.model}</td>
+                      <td className="py-2.5 pr-3">{row.paradigm}</td>
+                      <td className="py-2.5 pr-3 font-mono-code">{row.n_features.toLocaleString()}</td>
+                      <td className="py-2.5 pr-3 font-mono-code">
+                        {row.cv_ap_oof !== null ? row.cv_ap_oof.toFixed(4) : "n/a"}
+                      </td>
+                      <td className="py-2.5 pr-3 font-mono-code">{row.val_pr_auc.toFixed(4)}</td>
+                      <td className="py-2.5 pr-3 font-mono-code">{(row.val_top100 * 100).toFixed(1)}%</td>
+                      <td className="py-2.5 pr-3 font-mono-code font-semibold" style={{ color: "var(--accent)" }}>
+                        {row.test_pr_auc !== null ? row.test_pr_auc.toFixed(4) : "Locked"}
+                      </td>
+                      <td className="py-2.5 pr-3 font-mono-code font-semibold">
+                        {row.test_top100 !== null ? `${(row.test_top100 * 100).toFixed(1)}%` : "Locked"}
+                      </td>
+                      <td className="py-2.5 pr-3 font-mono-code">
+                        {row.test_roc !== null ? row.test_roc.toFixed(4) : "Locked"}
+                      </td>
+                      <td className="py-2.5">
+                        <StatusBadge status={row.status} />
+                      </td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+          </div>
+        ) : genTab === "v1" ? (
+          <div className="space-y-6">
+            <div className="overflow-x-auto">
+              <table className="w-full text-left text-xs">
+                <thead className="border-b" style={{ borderColor: "var(--border-subtle)", color: "var(--text-secondary)" }}>
+                  <tr>
+                    <th className="py-2 pr-3 font-medium">v1 Candidate (13 features)</th>
+                    <th className="py-2 pr-3 font-medium">Paradigm</th>
+                    <th className="py-2 pr-3 font-medium">Settings</th>
+                    <th className="py-2 pr-3 font-medium">
+                      <button type="button" onClick={() => handleV1Sort("pr_auc")} className="inline-flex items-center gap-1 cursor-pointer hover:underline">
+                        Val PR-AUC <V1SortIcon col="pr_auc" />
+                      </button>
+                    </th>
+                    <th className="py-2 pr-3 font-medium">
+                      <button type="button" onClick={() => handleV1Sort("top100_hits")} className="inline-flex items-center gap-1 cursor-pointer hover:underline">
+                        Top-100 <V1SortIcon col="top100_hits" />
+                      </button>
+                    </th>
+                    <th className="py-2 pr-3 font-medium">
+                      <button type="button" onClick={() => handleV1Sort("roc_auc")} className="inline-flex items-center gap-1 cursor-pointer hover:underline">
+                        ROC-AUC <V1SortIcon col="roc_auc" />
+                      </button>
+                    </th>
+                    <th className="py-2 font-medium">
+                      <button type="button" onClick={() => handleV1Sort("f1 at 0.5")} className="inline-flex items-center gap-1 cursor-pointer hover:underline">
+                        F1 @ 0.5 <V1SortIcon col="f1 at 0.5" />
+                      </button>
+                    </th>
+                  </tr>
+                </thead>
+                <tbody className="divide-y" style={{ borderColor: "var(--border-subtle)" }}>
+                  {sortedV1Rows.map((row) => (
+                    <tr
+                      key={`${row.model}-${row.settings}`}
+                      className="table-row-hover"
+                      style={{ backgroundColor: row["tied with best"] ? "var(--accent-soft)" : undefined }}
+                    >
+                      <td className="py-2 pr-3 font-semibold">
+                        <div className="flex items-center gap-2">
+                          <span>{row.model}</span>
+                          {row["tied with best"] ? <StatusBadge status="#1 v1" /> : null}
+                        </div>
+                      </td>
+                      <td className="py-2 pr-3">
+                        <StatusBadge status={row.paradigm} />
+                      </td>
+                      <td className="py-2 pr-3 font-mono-code text-[11px]" style={{ color: "var(--text-secondary)" }}>
+                        {row.settings}
+                      </td>
+                      <td className="py-2 pr-3 font-mono-code font-semibold">
+                        {Number(row.pr_auc).toFixed(4)}
+                        {row["pr_auc std"] ? ` +/- ${Number(row["pr_auc std"]).toFixed(4)}` : ""}
+                      </td>
+                      <td className="py-2 pr-3 font-mono-code">{(Number(row.top100_hits) * 100).toFixed(1)}%</td>
+                      <td className="py-2 pr-3 font-mono-code">{Number(row.roc_auc).toFixed(4)}</td>
+                      <td className="py-2 font-mono-code">{Number(row["f1 at 0.5"]).toFixed(4)}</td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+
+            <div className="grid grid-cols-1 lg:grid-cols-2 gap-5">
+              {/* Self-training audit */}
+              <div className="panel-subtle p-4 space-y-2.5">
+                <div className="text-xs font-semibold">Self-Training Confirmation-Bias Audit (vs. Hidden Unlabelled Truth)</div>
+                <div className="overflow-x-auto">
+                  <table className="w-full text-left text-xs">
+                    <thead className="border-b" style={{ borderColor: "var(--border-subtle)", color: "var(--text-secondary)" }}>
+                      <tr>
+                        <th className="py-1.5 pr-2 font-medium">Setting</th>
+                        <th className="py-1.5 pr-2 font-medium">Val PR-AUC</th>
+                        <th className="py-1.5 pr-2 font-medium">Top-100</th>
+                        <th className="py-1.5 font-medium">Pseudo-Thieves Wrong</th>
+                      </tr>
+                    </thead>
+                    <tbody className="divide-y" style={{ borderColor: "var(--border-subtle)" }}>
+                      {research.v1_self_training_audit.map((st) => (
+                        <tr key={st.setting}>
+                          <td className="py-1.5 pr-2 font-mono-code">{st.setting}</td>
+                          <td className="py-1.5 pr-2 font-mono-code">{Number(st.pr_auc).toFixed(4)}</td>
+                          <td className="py-1.5 pr-2 font-mono-code">{(Number(st.top100_hits) * 100).toFixed(1)}%</td>
+                          <td className="py-1.5 font-medium" style={{ color: st.pseudo_thieves_wrong.includes("wrong") ? "var(--signal-high)" : "var(--text-secondary)" }}>
+                            {st.pseudo_thieves_wrong}
+                          </td>
+                        </tr>
+                      ))}
+                    </tbody>
+                  </table>
+                </div>
+              </div>
+
+              {/* Audit Budget Yield */}
+              <div className="panel-subtle p-4 space-y-2.5">
+                <div className="text-xs font-semibold">Audit Budget Efficiency (Top 50 / 100 / 500 Field Visits)</div>
+                <div className="overflow-x-auto max-h-56 overflow-y-auto">
+                  <table className="w-full text-left text-xs">
+                    <thead className="border-b sticky top-0" style={{ borderColor: "var(--border-subtle)", backgroundColor: "var(--bg-subtle)", color: "var(--text-secondary)" }}>
+                      <tr>
+                        <th className="py-1.5 pr-2 font-medium">Budget</th>
+                        <th className="py-1.5 pr-2 font-medium">Model</th>
+                        <th className="py-1.5 pr-2 font-medium">Thieves</th>
+                        <th className="py-1.5 pr-2 font-medium">Hit Rate</th>
+                        <th className="py-1.5 font-medium">Lift</th>
+                      </tr>
+                    </thead>
+                    <tbody className="divide-y" style={{ borderColor: "var(--border-subtle)" }}>
+                      {research.v1_audit_budget.map((b, idx) => (
+                        <tr key={`${b.budget}-${b.model}-${idx}`}>
+                          <td className="py-1.5 pr-2 font-mono-code">Top {b.budget}</td>
+                          <td className="py-1.5 pr-2">{b.model}</td>
+                          <td className="py-1.5 pr-2 font-mono-code">{b.thieves_found}</td>
+                          <td className="py-1.5 pr-2 font-mono-code font-semibold">{b.hit_rate_pct}%</td>
+                          <td className="py-1.5 font-mono-code">{b.lift_vs_random}x</td>
+                        </tr>
+                      ))}
+                    </tbody>
+                  </table>
+                </div>
+              </div>
+            </div>
+
+            <div className="grid grid-cols-1 lg:grid-cols-2 gap-4">
+              <div className="panel-subtle p-3 space-y-2">
+                <div className="text-xs font-semibold">All 17 First-Generation Candidates (13 Features)</div>
+                <div className="rounded-lg border bg-white p-2" style={{ borderColor: "var(--border-subtle)" }}>
+                  <img
+                    src={api.reportFigureUrl("day8_01_model_comparison.png")}
+                    alt="First-generation validation leaderboard across 17 models"
+                    className="w-full h-72 object-contain mx-auto"
+                    loading="lazy"
+                  />
+                </div>
+              </div>
+              <div className="panel-subtle p-3 space-y-2">
+                <div className="text-xs font-semibold">Zero-Label Unsupervised Cold-Start Comparison</div>
+                <div className="rounded-lg border bg-white p-2" style={{ borderColor: "var(--border-subtle)" }}>
+                  <img
+                    src={api.reportFigureUrl("anom_02_comparison.png")}
+                    alt="Unsupervised Isolation Forest vs Local Outlier Factor comparison"
+                    className="w-full h-72 object-contain mx-auto"
+                    loading="lazy"
+                  />
+                </div>
+              </div>
+            </div>
+          </div>
+        ) : (
+          /* v2, v3, v4 CV/Val Unified View */
+          <div className="space-y-4">
+            {genTab === "v4" ? (
+              <div
+                className="panel-subtle p-4 flex items-start gap-3 text-xs"
+                style={{ borderColor: "var(--accent)", backgroundColor: "var(--accent-soft)" }}
+              >
+                <ShieldAlert className="w-4 h-4 shrink-0 mt-0.5" style={{ color: "var(--accent)" }} aria-hidden="true" />
+                <div className="space-y-1">
+                  <div className="font-semibold text-sm">Dual Promotion-Gate Verdict: Kept `v3_stacking_54feat` Live</div>
+                  <p style={{ color: "var(--text-secondary)" }}>
+                    {research.v4_promotion_gate.decision} Reference:{" "}
+                    <strong className="font-mono-code">
+                      CV OOF AP {research.v4_promotion_gate.ref_cv_ap_oof} / Val AP {research.v4_promotion_gate.ref_val_ap}
+                    </strong>
+                    . Best CV challenger: <strong className="font-mono-code">{research.v4_promotion_gate.best_cv_challenger}</strong>{" "}
+                    ({research.v4_promotion_gate.best_cv_ap_oof} CV AP, ECE 0.0110). Best Val challenger:{" "}
+                    <strong className="font-mono-code">{research.v4_promotion_gate.best_val_challenger}</strong> (
+                    {research.v4_promotion_gate.best_val_ap} Val AP, 2.70% VacFA).
+                  </p>
+                </div>
+              </div>
+            ) : null}
+
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <div className="text-xs" style={{ color: "var(--text-secondary)" }}>
+                {genTab === "v2"
+                  ? "v2 expanded from 13 to 36 (+9 unsup = 45) features and calibrated gradient boosting (v2 winner: v2_lgbm_36feat, Test PR-AUC 0.3109)."
+                  : genTab === "v3"
+                    ? "v3 added 18 behavioral/velocity features (54 total) + CatBoost + 5-model OOF Stacking (Live Production Winner: v3_stacking_54feat)."
+                    : "v4 tested 14 frozen grid-residual features, 1,008 deterministic MiniROCKET PPV kernels, 3-seed bagging, and alpha=0.05 Conformal SSL."}
+              </div>
+              <div className="flex flex-wrap items-center gap-1.5">
+                {CHART_METRICS.map((m) => (
+                  <button
+                    key={m.key}
+                    type="button"
+                    onClick={() => setChartMetric(m.key)}
+                    aria-pressed={chartMetric === m.key}
+                    className="px-2.5 py-1 rounded-md text-xs font-semibold border cursor-pointer"
+                    style={{
+                      backgroundColor: chartMetric === m.key ? "var(--accent)" : "var(--bg-surface)",
+                      borderColor: chartMetric === m.key ? "var(--accent)" : "var(--border-strong)",
+                      color: chartMetric === m.key ? "#ffffff" : "var(--text-secondary)",
+                    }}
+                  >
+                    {m.label}
+                  </button>
+                ))}
+              </div>
+            </div>
+
+            <div className="panel-subtle p-4">
+              <div className="text-xs font-semibold mb-2">
+                {genTab.toUpperCase()} Candidate Comparison by {chartMetricCfg.label}
+              </div>
+              <div className="w-full" style={{ height: `${Math.max(250, modelChartData.length * 22 + 40)}px` }}>
                 <ResponsiveContainer width="100%" height="100%">
                   <BarChart data={modelChartData} layout="vertical" margin={{ top: 4, right: 20, left: 6, bottom: 4 }}>
                     <CartesianGrid stroke={CHART_GRID_STROKE} strokeDasharray="3 3" horizontal={false} />
@@ -479,7 +888,7 @@ export default function ModelAndDriftLabPage() {
                     <YAxis
                       type="category"
                       dataKey="model"
-                      width={165}
+                      width={175}
                       tick={{ fontSize: 11, fill: "var(--text-primary)" }}
                       tickLine={false}
                     />
@@ -495,10 +904,7 @@ export default function ModelAndDriftLabPage() {
                     />
                     <Bar dataKey="value" radius={[4, 4, 4, 4]} isAnimationActive={false}>
                       {modelChartData.map((entry) => (
-                        <Cell
-                          key={entry.fullModel}
-                          fill={entry.isTop ? CHART_COLORS.emerald : CHART_COLORS.primary}
-                        />
+                        <Cell key={entry.fullModel} fill={entry.isTop ? CHART_COLORS.emerald : CHART_COLORS.primary} />
                       ))}
                     </Bar>
                   </BarChart>
@@ -554,20 +960,19 @@ export default function ModelAndDriftLabPage() {
                   </tr>
                 </thead>
                 <tbody className="divide-y" style={{ borderColor: "var(--border-subtle)" }}>
-                  {sortedLeaderboard.map((row) => {
+                  {sortedCvRows.map((row) => {
                     const modelName = String(row.model);
                     const isDeployed = modelName === overview.model_meta.model_name;
                     const isTopCv = modelName === topCvModelName;
+                    const isTopVal = modelName === topValModelName && !isTopCv;
                     return (
                       <tr
                         key={modelName}
                         className="table-row-hover"
-                        style={{
-                          backgroundColor: isDeployed || isTopCv ? "var(--accent-soft)" : undefined,
-                        }}
+                        style={{ backgroundColor: isDeployed || isTopCv ? "var(--accent-soft)" : undefined }}
                       >
                         <td className="py-2.5 pr-3 font-mono-code font-semibold">
-                          <div className="flex flex-wrap items-center gap-2">
+                          <div className="flex flex-wrap items-center gap-1.5">
                             <span>{modelName}</span>
                             {isTopCv ? (
                               <span
@@ -577,6 +982,7 @@ export default function ModelAndDriftLabPage() {
                                 <Award className="w-2.5 h-2.5" aria-hidden="true" /> #1 CV
                               </span>
                             ) : null}
+                            {isTopVal ? <StatusBadge status="#1 Val" /> : null}
                             {isDeployed ? (
                               <span
                                 className="px-1.5 py-0.5 rounded text-[10px] font-sans font-semibold text-white"
@@ -593,9 +999,7 @@ export default function ModelAndDriftLabPage() {
                         <td className="py-2.5 pr-3 font-mono-code font-semibold" style={{ color: "var(--accent)" }}>
                           {Number(row.val_ap).toFixed(4)}
                         </td>
-                        <td className="py-2.5 pr-3 font-mono-code">
-                          {(Number(row.val_top100_hits) * 100).toFixed(1)}%
-                        </td>
+                        <td className="py-2.5 pr-3 font-mono-code">{(Number(row.val_top100_hits) * 100).toFixed(1)}%</td>
                         <td className="py-2.5 pr-3 font-mono-code">{Number(row.val_roc_auc).toFixed(4)}</td>
                         <td className="py-2.5 pr-3 font-mono-code">{Number(row.val_ece).toFixed(4)}</td>
                         <td className="py-2.5 font-mono-code">{Number(row.vac_fa_high_pct).toFixed(2)}%</td>
@@ -605,9 +1009,114 @@ export default function ModelAndDriftLabPage() {
                 </tbody>
               </table>
             </div>
-          </>
+          </div>
         )}
       </section>
+
+      {/* Post-Audit Calibration & Statistical Tests */}
+      {research ? (
+        <section className="panel p-5 space-y-5">
+          <div>
+            <h2 className="text-base font-semibold">Post-Audit Probability Calibration &amp; Statistical Significance</h2>
+            <p className="text-xs" style={{ color: "var(--text-secondary)" }}>
+              Diagnostics proving why Sigmoid calibration and CV OOF selection replaced raw class-weighted trees before
+              advancing to v2/v3.
+            </p>
+          </div>
+
+          <div className="grid grid-cols-1 lg:grid-cols-2 gap-5">
+            <div className="panel-subtle p-4 space-y-2.5">
+              <div className="text-xs font-semibold">Calibration Impact on Vacation False Alarms (13D v1 Diagnostics)</div>
+              <div className="overflow-x-auto">
+                <table className="w-full text-left text-xs">
+                  <thead className="border-b" style={{ borderColor: "var(--border-subtle)", color: "var(--text-secondary)" }}>
+                    <tr>
+                      <th className="py-1.5 pr-2 font-medium">Model</th>
+                      <th className="py-1.5 pr-2 font-medium">Calib.</th>
+                      <th className="py-1.5 pr-2 font-medium">Val ECE</th>
+                      <th className="py-1.5 pr-2 font-medium">Mean Prob</th>
+                      <th className="py-1.5 font-medium">Vac FA (p&gt;=0.20)</th>
+                    </tr>
+                  </thead>
+                  <tbody className="divide-y" style={{ borderColor: "var(--border-subtle)" }}>
+                    {research.post_audit_calibration.map((row, idx) => (
+                      <tr key={`${row.model}-${row.calibration}-${idx}`}>
+                        <td className="py-1.5 pr-2 font-medium">{String(row.model)}</td>
+                        <td className="py-1.5 pr-2 font-mono-code">{String(row.calibration)}</td>
+                        <td className="py-1.5 pr-2 font-mono-code">{Number(row.val_ece).toFixed(4)}</td>
+                        <td className="py-1.5 pr-2 font-mono-code">{Number(row.mean_pred_prob).toFixed(4)}</td>
+                        <td className="py-1.5 font-mono-code font-semibold">
+                          {Number(row["vac_fa_p>=0.20_pct"]).toFixed(2)}%
+                        </td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </div>
+            </div>
+
+            <div className="panel-subtle p-4 space-y-2.5">
+              <div className="text-xs font-semibold">
+                Paired Bootstrap AP Difference Tests (B = 2,000) &amp; McNemar Audit
+              </div>
+              <div className="overflow-x-auto">
+                <table className="w-full text-left text-xs">
+                  <thead className="border-b" style={{ borderColor: "var(--border-subtle)", color: "var(--text-secondary)" }}>
+                    <tr>
+                      <th className="py-1.5 pr-2 font-medium">Comparison</th>
+                      <th className="py-1.5 pr-2 font-medium">Delta AP [95% CI]</th>
+                      <th className="py-1.5 pr-2 font-medium">Holm p</th>
+                      <th className="py-1.5 font-medium">Delta Top-100</th>
+                    </tr>
+                  </thead>
+                  <tbody className="divide-y" style={{ borderColor: "var(--border-subtle)" }}>
+                    {pairedBootstrapTests.map((t) => (
+                      <tr key={String(t.name)}>
+                        <td className="py-1.5 pr-2 font-medium">{String(t.name)}</td>
+                        <td className="py-1.5 pr-2 font-mono-code">
+                          {Number(t.estimate) >= 0 ? "+" : ""}
+                          {Number(t.estimate).toFixed(4)} [{Number(t.ci95_low).toFixed(3)}, {Number(t.ci95_high).toFixed(3)}]
+                        </td>
+                        <td className="py-1.5 pr-2 font-mono-code">{Number(t.p_holm).toFixed(4)}</td>
+                        <td className="py-1.5 font-mono-code">+{Math.round(Number(t.delta_top100) * 100)} pts</td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </div>
+              <p className="text-[11px]" style={{ color: "var(--text-secondary)" }}>
+                McNemar exact test on Random Forest raw vs. Sigmoid calibration:{" "}
+                <strong className="font-mono-code">p = 7.35e-40</strong> (vacation false alarms cut from 40.15% to 14.86%).
+              </p>
+            </div>
+          </div>
+
+          <div className="grid grid-cols-1 lg:grid-cols-2 gap-4">
+            <div className="panel-subtle p-3 space-y-2">
+              <div className="text-xs font-semibold">5-Fold CV Calibration Curves (Unscaled vs. Sigmoid)</div>
+              <div className="rounded-lg border bg-white p-2" style={{ borderColor: "var(--border-subtle)" }}>
+                <img
+                  src={api.reportFigureUrl("diag_01_cv_calibration.png")}
+                  alt="5-fold CV calibration curve comparison"
+                  className="w-full h-64 object-contain mx-auto"
+                  loading="lazy"
+                />
+              </div>
+            </div>
+            <div className="panel-subtle p-3 space-y-2">
+              <div className="text-xs font-semibold">Paired Bootstrap Statistical Difference Distribution</div>
+              <div className="rounded-lg border bg-white p-2" style={{ borderColor: "var(--border-subtle)" }}>
+                <img
+                  src={api.reportFigureUrl("diag_04_statistical_comparison.png")}
+                  alt="Paired bootstrap statistical comparison"
+                  className="w-full h-64 object-contain mx-auto"
+                  loading="lazy"
+                />
+              </div>
+            </div>
+          </div>
+        </section>
+      ) : null}
     </div>
   );
 }

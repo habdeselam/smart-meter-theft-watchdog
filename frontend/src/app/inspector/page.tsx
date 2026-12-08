@@ -12,6 +12,7 @@ import {
   CheckCircle2,
   ClipboardCheck,
   Copy,
+  Download,
   FileDown,
   Layers,
   RefreshCw,
@@ -599,6 +600,13 @@ function InspectorContent() {
             </div>
 
             <div className="flex items-center gap-2 shrink-0">
+              <a
+                href={api.sampleCsvUrl("single")}
+                download="sample_meter_upload.csv"
+                className="inline-flex items-center gap-1.5 px-3 py-2 rounded-lg text-xs font-semibold btn-secondary"
+              >
+                <Download className="w-3.5 h-3.5" aria-hidden="true" /> Sample CSV
+              </a>
               {uploadFile ? (
                 <button
                   type="button"

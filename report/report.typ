@@ -1,5 +1,5 @@
 // Smart Meter Electricity Theft & Consumption Anomaly Watchdog
-// Publication-grade Typst technical report for ESI-SBA / Dr. N. DIF
+// Publication-grade Typst technical report for ESI-SBA
 
 #let navy = rgb("#162C4E")
 #let amber = rgb("#B86B20")
@@ -10,8 +10,8 @@
 #let row_alt = rgb("#FAFBFD")
 
 #set document(
-  title: "Smart Meter Electricity Theft & Consumption Anomaly Watchdog",
-  author: ("Nefsi Abdelouahab", "Hathout Abdeslam", "Kebouchi Imad"),
+  title: "Smart Meter Electricity Theft & Consumption Anomaly Watchdog using Semi-Supervised Learning",
+  author: ("Hathout Abdeselam", "Nefsi Abdelwaheb", "Kebouchi Bouzid Imad Eddine"),
 )
 
 // Editorial serif body + modern sans headings & tables
@@ -140,73 +140,76 @@
 }
 
 // =========================================================================
-// COVER PAGE
+// COVER PAGE (PAGE DE GARDE)
 // =========================================================================
 #page(
   paper: "a4",
-  margin: (left: 28mm, right: 24mm, top: 26mm, bottom: 24mm),
+  margin: (left: 24mm, right: 24mm, top: 22mm, bottom: 24mm),
   header: none,
   footer: none,
-  background: place(top + left)[
-    #rect(width: 7.5mm, height: 100%, fill: navy)
-    #place(top + left, dx: 7.5mm)[#rect(width: 1.4mm, height: 100%, fill: amber)]
-  ],
+  background: none,
 )[
-  #text(font: ("Segoe UI", "Calibri"), size: 9pt, weight: "bold", tracking: 1.2pt, fill: navy)[
-    ÉCOLE SUPÉRIEURE EN INFORMATIQUE (ESI-SBA)
+  #set text(font: ("Segoe UI", "Calibri"), fill: ink)
+
+  #align(center)[
+    #text(size: 13.5pt, fill: ink)[
+      République Algérienne Démocratique et Populaire
+    ]\
+    #v(3pt)
+    #text(size: 10pt, fill: ink)[
+      Ministère de l'Enseignement Supérieur et de la Recherche Scientifique
+    ]
   ]
-  #v(2pt)
-  #text(font: ("Segoe UI", "Calibri"), size: 8.8pt, fill: muted)[
-    08 Mai 1945 · Sidi Bel Abbès · Machine Learning Mini-Project Report
+
+  #v(16pt)
+  #line(length: 100%, stroke: 0.7pt + ink)
+  #v(18pt)
+
+  #align(center)[
+    #image("/report/figures/esi_sba_logo.png", width: 58mm)
+    #v(12pt)
+    #text(size: 11pt, fill: ink)[
+      École Nationale Supérieure d'Informatique Sidi-Bel-Abbès
+    ]
+  ]
+
+  #v(16pt)
+  #line(length: 100%, stroke: 0.7pt + ink)
+  #v(16pt)
+
+  #align(center)[
+    #text(size: 19.5pt, fill: ink)[
+      #set text(hyphenate: false)
+      #set par(justify: false, leading: 0.55em)
+      Smart Meter Electricity Theft & Consumption Anomaly Watchdog\
+      using Semi-Supervised Learning
+    ]
+  ]
+
+  #v(16pt)
+  #line(length: 100%, stroke: 0.7pt + ink)
+  #v(24pt)
+
+  #text(size: 12pt, weight: "bold", fill: ink)[#underline(offset: 2.5pt, stroke: 0.8pt + ink)[Group members:]]
+  #v(8pt)
+  #pad(left: 12pt)[
+    #set text(size: 11.5pt, fill: ink)
+    #set par(justify: false, leading: 0.85em)
+    Hathout Abdeselam\
+    Nefsi Abdelwaheb\
+    Kebouchi Bouzid Imad Eddine
   ]
 
   #v(1fr)
+  #line(length: 100%, stroke: 0.7pt + ink)
+  #v(18pt)
 
-  #text(font: ("Segoe UI", "Calibri"), size: 8.5pt, weight: "bold", tracking: 1.3pt, fill: amber)[
-    TECHNICAL PROJECT REPORT
+  #align(center)[
+    #text(size: 11pt, weight: "bold", fill: ink)[
+      Academic Year 2026-2027
+    ]
   ]
-  #v(6pt)
-  #text(font: ("Segoe UI", "Calibri"), size: 23.5pt, weight: "bold", fill: navy)[
-    #set text(hyphenate: false)
-    #set par(justify: false, leading: 0.45em)
-    Smart Meter Electricity Theft & Consumption Anomaly Watchdog
-  ]
-  #v(8pt)
-  #text(font: ("Libertinus Serif", "Georgia"), size: 12pt, style: "italic", fill: muted)[
-    Transforming 42,372 daily smart-meter consumption series into calibrated theft predictions, forensic evidence, and profitable field audits for Sonelgaz
-  ]
-  #v(14pt)
-  #line(length: 42mm, stroke: 2.2pt + amber)
-
-  #v(1.2fr)
-
-  #line(length: 100%, stroke: 0.6pt + rule_gray)
-  #v(10pt)
-  #set text(font: ("Segoe UI", "Calibri"), size: 9pt)
-  #grid(
-    columns: (1.1fr, 1fr),
-    gutter: 14pt,
-    [
-      #text(size: 7.8pt, weight: "bold", tracking: 0.8pt, fill: muted)[PROJECT TEAM]\
-      #v(4pt)
-      *Nefsi Abdelouahab*\
-      #text(size: 8.2pt, fill: muted)[Self-Training track, `clean()` & `lvl_*` features, Meter Inspector]\
-      #v(4pt)
-      *Hathout Abdeslam*\
-      #text(size: 8.2pt, fill: muted)[Label Spreading track, split/metrics & `drop_*` features, Batch Ranking]\
-      #v(4pt)
-      *Kebouchi Imad*\
-      #text(size: 8.2pt, fill: muted)[Unsupervised anomaly detection, audit impact & PDF ticket]
-    ],
-    [
-      #text(size: 7.8pt, weight: "bold", tracking: 0.8pt, fill: muted)[SUPERVISION & SYSTEM SCOPE]\
-      #v(4pt)
-      *Supervisor:* Dr. N. DIF\
-      *Dataset:* SGCC Smart-Meter Panel (42,372 meters, 1,034 days)\
-      *Production Model:* `v3_stacking_54feat` (54 engineered features)\
-      *Delivery:* FastAPI + Next.js Control Room & Streamlit UI
-    ],
-  )
+  #v(6mm)
 ]
 
 // =========================================================================
@@ -231,9 +234,9 @@
 
 #heading(numbering: none, outlined: true)[Executive Summary]
 
-Electricity theft via meter bypassing and clandestine line tapping causes financial losses, summer distribution transformer overloads, neighborhood power cuts (_coupures_), under-voltage (_sous-tension_), and electrical fire hazards across power utilities such as Sonelgaz in Algeria. Although modern smart meters record daily consumption across tens of thousands of households, physical field inspections remain slow and expensive. With a natural theft prevalence near 8.5% to 9.0%, random door-to-door checks lose money on every campaign and frequently alienate honest subscribers who travel or leave homes vacant during summer holidays.
+Electricity theft via meter bypassing and clandestine line tapping causes financial losses, summer distribution transformer overloads, neighborhood power outages, under-voltage events, and electrical fire hazards across electricity distribution utilities worldwide. Although modern smart meters record daily consumption across tens of thousands of households, physical field inspections remain slow and expensive. With a natural theft prevalence near 8.5% to 9.0%, random door-to-door checks lose money on every campaign and frequently alienate honest subscribers who travel or leave homes vacant during summer holidays.
 
-This report documents the complete, end-to-end engineering pipeline built on the 42,372-customer State Grid Corporation of China (SGCC) daily smart-meter benchmark, from raw data auditing through production deployment. First, we enforce strict per-customer data cleaning (`clean()`) and an activity filter (`is_active()`) that isolates 39,613 scorable meters without cross-customer leakage. Second, we compress each 1,035-day time series into 54 domain-grounded behavioral features across five categories (`lvl_*`, `drop_*`, `raw_*`, `tmp_*`, `v3_*`), supported by 9 unlabelled grid-geometry features (`unsup_*`). Third, under a realistic 10% labelled / 90% unlabelled stratified semi-supervised split, we evaluate 17 first-generation models across Supervised, Semi-Supervised, and Unsupervised tracks before advancing through calibrated gradient boosting and 5-model out-of-fold stacking (`v3_stacking_54feat`). On the untouched 7,914-meter test split, the production model achieves 0.3254 PR-AUC, 0.7693 ROC-AUC, and 68.0% precision in the Top-100 inspection queue (7.55 times random checks), keeping false alarms on vacationing honest meters to 3.01% and turning a 100-visit Sonelgaz audit campaign from a -65.3% loss into a +161.9% net return on investment.
+This report documents our end-to-end *Semi-Supervised Learning (SSL)* pipeline built on the 42,372-customer State Grid Corporation of China (SGCC) daily smart-meter benchmark, from raw data auditing through production deployment. Because utility operators only possess verified field labels for a small fraction of meters, our methodology explicitly models a *10% labelled / 90% unlabelled* grid regime (2,716 active labelled meters alongside 24,988 active unlabelled meters). First, we enforce strict per-customer data cleaning (`clean()`) and an activity filter (`is_active()`) that isolates 39,613 scorable meters without cross-customer leakage. Second, we compress each 1,035-day time series into 54 domain-grounded behavioral features across five categories (`lvl_*`, `drop_*`, `raw_*`, `tmp_*`, `v3_*`), augmented by 9 unlabelled grid-geometry coordinates (`unsup_*`) learned solely from the unlabelled pool. Third, we evaluate 17 first-generation models across Semi-Supervised (Self-Training, Label Spreading), Supervised (10%-label baselines), and Unsupervised cold-start tracks, followed by Conservative Weighted SSL, Conformal-Filtered SSL (`v4_conformal_ssl_stack`), unlabelled theft-archetype clustering, drift baselines, and human-in-the-loop Active Learning, alongside calibrated gradient boosting and 5-model out-of-fold stacking (`v3_stacking_54feat`). On the untouched 7,914-meter test split, the production model achieves 0.3254 PR-AUC, 0.7693 ROC-AUC, and 68.0% precision in the Top-100 inspection queue (7.55 times random checks), keeping false alarms on vacationing honest meters to 3.01% and turning a 100-visit utility audit campaign from a -65.3% loss into a +161.9% net return on investment.
 
 #v(10pt)
 #grid(
@@ -293,7 +296,7 @@ This report documents the complete, end-to-end engineering pipeline built on the
     grid(
       columns: (1fr, auto),
       text(font: ("Segoe UI", "Calibri"), size: 8pt, fill: muted)[
-        ESI-SBA · Machine Learning Mini-Project · Dr. N. DIF
+        ESI-SBA · Machine Learning Mini-Project · Semi-Supervised Learning
       ],
       text(font: ("Segoe UI", "Calibri"), size: 8pt, weight: "bold", fill: navy)[
         #counter(page).display("1")
@@ -306,20 +309,20 @@ This report documents the complete, end-to-end engineering pipeline built on the
 // =========================================================================
 // CHAPTER 1
 // =========================================================================
-= Business Motivation and Value for Sonelgaz
+= Business Motivation and Value for Electricity Utilities
 
 == Why Electricity Theft Detection Matters
-Power distribution networks in Algeria under Sonelgaz face persistent operational and financial strain from clandestine line tapping and meter bypassing. As smart metering rolls out across urban and semi-urban feeders, utilities collect millions of daily kilowatt-hour (kWh) readings. Without automated ranking, however, field inspectors still rely on manual tips or uniform door-to-door checks that recover very little stolen energy relative to technician labor costs.
+Electricity distribution utilities worldwide face persistent operational and financial strain from clandestine line tapping and meter bypassing. As smart metering rolls out across urban and semi-urban feeders, utilities collect millions of daily kilowatt-hour (kWh) readings. Without automated ranking, however, field inspectors still rely on manual tips or uniform door-to-door checks that recover very little stolen energy relative to technician labor costs.
 
 We selected this topic because theft detection sits directly at the intersection of utility economics, grid stability, and public safety. Unmetered consumption creates four connected problems on the low-voltage network:
 
-- *Summer transformer overloads and neighborhood power cuts (coupures):* Households bypassing a meter face zero marginal electricity price and tend to run heavy appliances, particularly multiple air conditioners during July and August heatwaves in wilayas such as Sidi Bel Abbès, Oran, and Biskra. Because that load never registers on billing data, neighborhood MV/LV distribution transformers (_postes MT/BT_) appear lightly loaded in planning tools while physically overheating and tripping during peak afternoons.
+- *Summer transformer overloads and neighborhood power outages:* Households bypassing a meter face zero marginal electricity price and tend to run heavy appliances, particularly multiple air conditioners during peak summer heatwaves. Because that load never registers on billing data, neighborhood MV/LV distribution transformers appear lightly loaded in planning tools while physically overheating and tripping during peak afternoons.
 - *Fire and electrocution hazards:* Informal bypass wiring often skips circuit breakers and proper earthing, causing phase imbalances, arcing faults, domestic fires, and electrocution risks for residents and utility crews.
-- *Under-voltage (sous-tension) and fuel waste:* Unbilled taps depress feeder voltage, damaging appliances owned by honest paying households while burning extra natural gas in power generation plants without revenue recovery.
+- *Under-voltage and generation fuel waste:* Unbilled taps depress feeder voltage, damaging appliances owned by honest paying households while burning extra natural gas in power generation plants without revenue recovery.
 - *Unsustainable inspection costs:* Because real theft prevalence is typically around 8.5% to 9.0% (8.53% in the SGCC benchmark), inspecting 100 meters at random uncovers roughly 9 thieves and fails to cover truck-roll expenses.
 
-== Quantifying Financial ROI for Sonelgaz
-To evaluate the business case concretely rather than purely through abstract classification scores, we modeled Sonelgaz unit economics inside `optimize_audit_roi()` (`src/monitoring.py`):
+== Quantifying Financial ROI for Power Utilities
+To evaluate the business case concretely rather than purely through abstract classification scores, we modeled representative utility unit economics (configurable for any tariff and currency; illustrated here in DZD) inside `optimize_audit_roi()` (`src/monitoring.py`):
 
 - *Estimated energy recovered per caught thief:* 1,800 kWh
 - *Average residential tariff:* 5.35 DZD per kWh, yielding 9,630 DZD gross recovery per detected thief
@@ -345,11 +348,11 @@ At a 9.0% natural base rate, random checks fall well below the 26.0% breakeven l
     [Watchdog v1 (`k-NN`, 13 features)], [50.0% (5.55x)], [50], [250,000], [481,500], [+231,500], [+92.6%],
     [*Watchdog v3 (`Stacking`, 54 features)*], [*68.0% (7.55x)*], [*68*], [250,000], [*654,840*], [*+404,840*], [*+161.9%*],
   ),
-  caption: [Financial impact of a 100-meter field inspection campaign under Sonelgaz unit economics (9,630 DZD recovered per thief, 2,500 DZD per visit).],
+  caption: [Financial impact of a 100-meter field inspection campaign under representative utility unit economics (9,630 DZD recovered per thief, 2,500 DZD per visit).],
 ) <tab-roi>
 
-== Honest Operational Scope on Power Cuts (Coupures)
-A fair engineering report must state clearly what a machine learning model can and cannot prevent. Our detector helps reduce power cuts *indirectly*, especially ahead of summer peak demand: by flagging _Seasonal / Summer AC Tampering_ and _Sustained Line Bypass_ profiles early, Sonelgaz crews can inspect and regularize hidden heavy loads before heatwaves overload local transformers. Removing illegal wiring also reduces line short-circuits and improves feeder capacity measurements.
+== Honest Operational Scope on Power Outages
+A fair engineering report must state clearly what a machine learning model can and cannot prevent. Our detector helps reduce power cuts *indirectly*, especially ahead of summer peak demand: by flagging _Seasonal / Summer AC Tampering_ and _Sustained Line Bypass_ profiles early, utility field crews can inspect and regularize hidden heavy loads before heatwaves overload local transformers. Removing illegal wiring also reduces line short-circuits and improves feeder capacity measurements.
 
 At the same time, predictive analytics does not automatically disconnect a tap; outages decline only once technicians execute the dispatch queue on site. Likewise, this system addresses theft-induced feeder overloads and illegal-tap faults rather than outages caused by storms, aging cables, scheduled maintenance, or generation shortfalls.
 
@@ -378,8 +381,6 @@ Flagging every sudden drop in electricity consumption creates an immediate opera
 // CHAPTER 2
 // =========================================================================
 = Raw Data, Quality Audit, and Cleaning Pipeline
-
-_Primary owners: Nefsi Abdelouahab (`01_eda_and_cleaning.ipynb`, `src/preprocessing.py`) and Hathout Abdeslam (`01b_behaviour_analysis.ipynb`)._
 
 == The SGCC Benchmark Dataset and Integrity Audit
 We train and evaluate our system on the State Grid Corporation of China (SGCC) dataset published by Zheng et al. [1]. The dataset contains 42,372 residential and commercial electricity subscribers identified by unique `CONS_NO` hashes, 1,034 daily kWh columns covering 1 January 2014 through 31 October 2016, and a ground-truth binary field-inspection label `FLAG` (1 for confirmed theft, 0 for honest). Out of 42,372 meters, 3,615 are confirmed thieves (8.53%) and 38,757 are honest (91.47%), roughly one thief for every 10.7 honest customers (@fig-class-balance).
@@ -706,6 +707,11 @@ To test what value the 90% unlabelled stream offers under realistic utility cons
 3. *Unsupervised anomaly detection (0% labels):* Trains Isolation Forest and Local Outlier Factor without any theft labels to establish a cold-start fallback for newly instrumented zones.
 4. *100%-labels upper bound:* Trains Random Forest on all 27,704 active training meters (2,493 thieves) solely to measure the performance cost of hiding 90% of labels.
 
+#v(4pt)
+#takeaway[Semi-Supervised Learning Framework (10% Labelled + 90% Unlabelled)][
+  Because confirmed `FLAG` labels exist for only 10% of the training fleet (2,716 active meters), our study centers on *Semi-Supervised Learning* across five mechanisms that leverage the 24,988 unlabelled meters: (1) wrapper *Self-Training* (`SelfTrainingClassifier`), (2) graph-based *Label Spreading*, (3) *Conservative Weighted SSL* (sample weight 0.25), (4) *Conformal-Filtered SSL* (`v4_conformal_ssl_stack` at `alpha = 0.05`, halving ECE to 0.0110), and (5) *unlabelled representation & operational intelligence* (`unsup_*` grid geometry, `TheftArchetypeClassifier`, PSI/KS drift baselines, and human-in-the-loop Active Learning).
+]
+
 == Stratified Data Splitting and Leakage Hygiene (`src/split.py`)
 Calling `make_split(labels, seed=42)` partitions all 42,372 meters into four stratified subsets preserving the ~8.53% theft rate, then filters each subset by `is_active()` (@fig-split and @tab-split). Because all teams share `split.csv`, every model trains on the exact same customers and scores on the exact same validation and test populations.
 
@@ -737,7 +743,7 @@ Accuracy is excluded from all tables because calling every subscriber honest yie
     align: (left, left, left),
     header: ([Metric], [Meaning], [Role in Protocol]),
     [`PR-AUC` / `AP`], [Quality of ranking thieves above honest meters (random baseline = 0.090)], [Primary selection metric (5-fold CV OOF `AP` in v2-v4; `val` PR-AUC in v1)],
-    [`top100_hits`], [Share of true thieves inside the top-100 highest-probability meters], [First tie-breaker and direct Sonelgaz ROI driver],
+    [`top100_hits`], [Share of true thieves inside the top-100 highest-probability meters], [First tie-breaker and direct utility ROI driver],
     [`F1` (at val thr)], [Harmonic mean of precision and recall using `val`-frozen threshold], [Second tie-breaker (`Watchlist` threshold)],
     [`ROC-AUC`], [Global rank separation across all thresholds], [Reported diagnostic],
     [`Brier` & `ECE`], [Squared probability error and 10-bin Expected Calibration Error], [Verifies predicted probabilities match real odds],
@@ -755,9 +761,9 @@ Accuracy is excluded from all tables because calling every subscriber honest yie
 // =========================================================================
 = First-Generation Models on 13 Features (v1)
 
-The first generation (`notebooks/04` to `10`) evaluated 17 candidate models across three independent student tracks on the shared 13-feature table (`7 lvl_*` + `6 drop_*`). Each subsection traces the model's inputs, mechanism, tuning, validation outcome, and scientific lesson.
+The first generation (`notebooks/04` to `10`) evaluated 17 candidate models across three independent modeling tracks (Supervised, Semi-Supervised, and Unsupervised) on the shared 13-feature table (`7 lvl_*` + `6 drop_*`). Each subsection traces the model's inputs, mechanism, tuning, validation outcome, and scientific lesson.
 
-== Random Forest Baseline (Nefsi Abdelouahab)
+== Random Forest Baseline
 *Inputs and mechanism:* Trained on the 13 v1 features across the 2,716 labelled active meters (`class_weight='balanced'`, 5 seeds `0..4`). Random Forest [2] averages 300 decorrelated bootstrap decision trees, each choosing splits from a random `max_features` subset without requiring input scaling. Weighting thieves roughly 10 times honest meters prevents trivial majority-class leaves, though unpruned leaves easily memorize individual suspects when only 250 thieves exist.
 
 *Tuning and feature ablation:* Default fully grown trees (`min_samples_leaf=1`) overfit (`0.2109 +/- 0.0025` PR-AUC, 39.6% Top-100), trailing `lvl_std` alone (0.2527). Sweeping `min_samples_leaf` across `{1, 5, 20, 50, 100}` and `max_features` across `{sqrt, 0.5, 1.0}` showed steady gains from heavy leaf smoothing, peaking at `min_samples_leaf=50, max_features='sqrt'` (`0.2528 +/- 0.0033` PR-AUC, 45.4% Top-100, 0.7062 ROC-AUC, `val` F1 threshold 0.5587). Feature-set ablation (@tab-rf-feat) confirmed both feature families are necessary, whereas adding `miss_gap_ratio` yielded no improvement.
@@ -782,7 +788,7 @@ The first generation (`notebooks/04` to `10`) evaluated 17 candidate models acro
   caption: [Tuned Random Forest PR curve vs. `lvl_std` (left) and Gini feature importance: 79% `lvl_*`, 21% `drop_*` led by `drop_regime_shift` (right).],
 ) <fig-rf>
 
-== Self-Training (Nefsi Abdelouahab)
+== Self-Training
 *Inputs and mechanism:* Wrapped the tuned Random Forest inside scikit-learn's [13] `SelfTrainingClassifier` (`max_iter=10`) on the 2,716 labelled plus 24,988 unlabelled meters [3]. At each round, unlabelled meters predicted with probability $gt.eq tau$ receive hard pseudo-labels and join the training set.
 
 *Confirmation bias failure:* As detailed in @tab-st, lowering $tau$ to 0.70 or 0.85 degraded validation PR-AUC by more than 10 standard deviations (to 0.2086 and 0.2114), while $tau = 0.95$ never triggered because initial theft probabilities topped out at 0.84. Auditing the hidden ground-truth labels on the 24,988 unlabelled meters exposed why: inside the forest's top 0.70-0.85 band, only 33% were real thieves (67% to 75% wrong pseudo-thieves). Once Round 3 started adding pseudo-thieves, the retrained model amplified its own errors until 89% (148 of 166) of Round-9 pseudo-thieves were honest (@fig-st). Adding clean honest-only pseudo-labels ($p lt.eq 0.15$) still scored 0.2493 because easy honest profiles carry no decision-boundary information.
@@ -806,7 +812,7 @@ The first generation (`notebooks/04` to `10`) evaluated 17 candidate models acro
   caption: [Round-by-round confirmation bias in Self-Training (`threshold = 0.85`, seed 0): false pseudo-thieves surge from Round 3 onward.],
 ) <fig-st>
 
-== k-Nearest Neighbours Baseline (Hathout Abdeslam)
+== k-Nearest Neighbours Baseline
 *Inputs and mechanism:* Trained on the 13 v1 features across 2,716 labelled meters inside a training-fit scaling pipeline. Because `drop_longest_low_run` spans `[0, 1035]` while `drop_zero_ratio` lies in `[0, 1]` and kWh readings are strongly right-skewed, feature normalization is mandatory before computing Euclidean distances. Using `weights='distance'` ($1 / d$) assigns smooth continuous theft probabilities without tie inflation.
 
 *Tuning outcome:* Sweeping `{StandardScaler, RobustScaler, PowerTransformer}` across $k in [5, 300]$ lifted performance dramatically from the unsmoothed default (`StandardScaler, k=5, uniform`: 0.1521 PR-AUC, 31% Top-100, +0.0291 tie inflation) through `StandardScaler, k=300, distance` (0.2545 PR-AUC, 57% Top-100) to *`PowerTransformer, k=150, distance` at 0.2678 PR-AUC (`AP = 0.2696`), 58.0% Top-100 hits, and 0.7070 ROC-AUC* (`val` F1 threshold 0.1448, F1 = 0.3007). Yeo-Johnson `PowerTransformer` stabilizes skewed kWh tails while `k = 150` smooths local sparse-label noise (@fig-knn).
@@ -816,7 +822,7 @@ The first generation (`notebooks/04` to `10`) evaluated 17 candidate models acro
   caption: [k-NN validation PR-AUC vs. `k` across scalers (left) and precision-recall curve vs. default k-NN and `lvl_std` (right).],
 ) <fig-knn>
 
-== Label Spreading (Hathout Abdeslam)
+== Label Spreading
 *Inputs and mechanism:* Built a weighted k-NN affinity graph $W$ over all 27,704 active training meters (2,716 labelled with $Y in {0, 1}$ and 24,988 unlabelled initialized at 0) and formed the normalized operator $S = D^(-1\/2) W D^(-1\/2)$, iterating [4]:
 
 $ F(t + 1) = alpha S F(t) + (1 - alpha) Y $
@@ -830,7 +836,7 @@ with `max_iter = 200`, where $alpha in (0, 1)$ balances neighbor diffusion again
   caption: [Label Spreading validation heatmap across `k` and `alpha` (left) and transductive score dilution vs. k-NN (right).],
 ) <fig-ls>
 
-== Unsupervised Anomaly Detection: Zero-Label Cold Start (Kebouchi Imad)
+== Unsupervised Anomaly Detection: Zero-Label Cold Start
 *Inputs and mechanism:* Trained on the 13 v1 features across all 27,704 training meters (`labelled + unlabelled`) *without reading a single label*, testing cold-start viability when verified audits do not yet exist:
 - *Isolation Forest* [5]: Subsamples $psi = 256$ meters per random binary `iTree`; anomalies isolate closer to the root with shorter path length $E[h(x)]$, mapping monotonically to $s(x, psi) = 2^(-E[h(x)] \/ c(psi)) in [0, 1]$. Scale-invariant.
 - *Local Outlier Factor (`LOF, novelty=True`)* [6]: Compares local reachability density against `k` neighbors, mapped via $1 - 1 / max("LOF"_k (x), 1)$ into $[0, 1)$.
@@ -1085,16 +1091,16 @@ Every user interface and API endpoint calls the single unified `predict()` pipel
 == FastAPI and Next.js Control Room (`backend/`, `frontend/`)
 The production web platform exposes 18 FastAPI endpoints (`backend/main.py`) consumed by a Next.js 15 + Tailwind + Recharts interface across six operational routes:
 - `/` (Grid Overview): Active/inactive fleet telemetry, model metadata, and summary KPIs.
-- `/queue` (Batch Ranking & ROI): Ranks batches or CSV uploads, plots Sonelgaz DZD ROI curves (`optimize_audit_roi()`), and exports CSV/Excel dispatch lists.
+- `/queue` (Batch Ranking & ROI): Ranks batches or CSV uploads, plots utility audit ROI curves (`optimize_audit_roi()`), and exports CSV/Excel dispatch lists.
 - `/inspector` (Meter Forensics & SQLite Case Tracker): Interactive time-series, missingness, and YoY charts, TreeSHAP drivers, tamper-onset DZD loss, Nearest-Twin overlay, Tamper Lab simulation (`/api/simulate`), one-click PDF ticket (`app/ticket.py`), and persistent SQLite workflow tracking (`backend/case_store.py`: `queued -> dispatched -> confirmed_theft | false_alarm`).
 - `/active-learning`: Syncs confirmed field outcomes into sub-second retraining and recommends next queries.
 - `/models` and `/grid-3d`: Benchmark leaderboards, conformal calibration summaries, PSI/KS drift checks, and a WebGL2 3D feeder/meter digital twin.
 
 == Legacy Streamlit App and Printable Inspection Ticket (`app/`)
-The original multi-page Streamlit app (`Home`, `Meter Inspector`, `Batch Ranking`) and shared ReportLab A4 PDF Inspection Ticket (`app/ticket.py`) remain preserved (@fig-ui-top and @fig-ui-bot), embedding the meter's risk tier, daily sparkline, automated alerts, and an on-site holiday check for dispatch technicians.
+The original multi-page Streamlit app (`Home`, `Meter Inspector`, `Batch Ranking`) and shared ReportLab A4 PDF Inspection Ticket (`app/ticket.py`) remain preserved (@fig-ui-top and @fig-ui-bot), embedding the meter's risk tier, daily sparkline, automated alerts, and an on-site holiday check for dispatch technicians. All source modules, notebooks, trained model bundles, tests, and deployment services are hosted in the project GitHub repository (Chapter 11).
 
 #figure(
-  pairbox("/docs/images/home_overview.png", "/docs/images/meter_inspector_overview.png", height: 41mm),
+  pairbox("/report/figures/home_overview_clean.png", "/docs/images/meter_inspector_overview.png", height: 41mm),
   caption: [Deployed Home leaderboard (left) and single-meter Inspector scoring `0387DD8A07E07FDA6271170F86AD9151` (right).],
 ) <fig-ui-top>
 
@@ -1106,16 +1112,42 @@ The original multi-page Streamlit app (`Home`, `Meter Inspector`, `Batch Ranking
 // =========================================================================
 // CHAPTER 10
 // =========================================================================
-= Conclusion, Limitations, and Sonelgaz Rollout Roadmap
+= Conclusion, Limitations, and Utility Rollout Roadmap
 
 == Summary of Results
-Converting 42,372 noisy daily smart-meter series into 54 strictly per-customer behavioral features and training a calibrated 5-model `StackingClassifier` (`v3_stacking_54feat`) improved untouched test PR-AUC from 0.2267 (v1) to 0.3109 (v2) to *0.3254 (v3)*. On a 100-meter inspection queue, precision reaches *68.0%* (7.55x random checks), turning Sonelgaz audit economics from a -65.3% loss into a +161.9% net gain while restricting High-tier false alarms on vacationing honest subscribers to *3.01%*. Meanwhile, label-free Isolation Forest reaches 68.0% precision in the Top-50 without a single audit label, offering immediate cold-start utility.
+Under a realistic semi-supervised regime (10% labelled audits alongside 90% unlabelled streams), converting 42,372 noisy daily smart-meter series into 54 strictly per-customer behavioral features and training a calibrated 5-model `StackingClassifier` (`v3_stacking_54feat`) improved untouched test PR-AUC from 0.2267 (v1) to 0.3109 (v2) to *0.3254 (v3)*. On a 100-meter inspection queue, precision reaches *68.0%* (7.55x random checks), turning utility field audit economics from a -65.3% loss into a +161.9% net gain while restricting High-tier false alarms on vacationing honest subscribers to *3.01%*. Meanwhile, label-free Isolation Forest reaches 68.0% precision in the Top-50 without a single audit label, offering immediate cold-start utility.
 
-== Honest Limitations and Next Steps for Sonelgaz Production
-1. *Regional tariff and baseline recalibration:* SGCC originates from China (2014-2016). Before deploying on Algerian wilayas, fixed kWh parameters (such as the `P75 >= 1.0` kWh/day activity gate) and regional DZD tariff/visit costs must be calibrated on local pilot feeds via the active-learning loop.
+== Honest Limitations and Next Steps for Utility Deployment
+1. *Regional tariff and baseline recalibration:* SGCC originates from China (2014-2016). Before deploying on any new regional distribution grid, fixed kWh parameters (such as the `P75 >= 1.0` kWh/day activity gate) and local tariff/visit costs must be calibrated on local pilot feeds via the active-learning loop.
 2. *Unscoreable all-zero meters (6.51%):* The 2,759 identically zero meters cannot be ranked from kWh curves alone and still require routine administrative verification to distinguish vacant residences from total meter disconnections.
-3. *Daily resolution vs. transformer feeder balance:* Daily kWh totals miss intra-day voltage sags, power factor ($cos phi$), and feeder energy balance (MV/LV _poste_ meter minus sum of downstream subscriber meters). Combining Sonelgaz feeder-balance residuals with our 54 behavioral features is the natural next upgrade to expose constant-fraction bypasses.
+3. *Daily resolution vs. transformer feeder balance:* Daily kWh totals miss intra-day voltage sags, power factor ($cos phi$), and feeder energy balance (MV/LV substation meter minus sum of downstream subscriber meters). Combining utility feeder-balance residuals with our 54 behavioral features is the natural next upgrade to expose constant-fraction bypasses.
 4. *Residual Watchlist vacation overlap:* While High-tier alerts hold vacation false alarms at 3.01%, Watchlist alerts (14.09% on `val`) still call for the on-site residency verification built into our PDF dispatch ticket.
+
+// =========================================================================
+// CHAPTER 11
+// =========================================================================
+= GitHub Repository
+
+The complete source code, Jupyter notebooks, feature-engineering modules, training scripts, FastAPI/Next.js Control Room, Streamlit prototype, automated test suite, and technical documentation are available on GitHub:
+
+#takeaway[Official Project Repository][
+  *GitHub Repository:* #link("https://github.com/habdeselam/smart-meter-theft-watchdog")[https://github.com/habdeselam/smart-meter-theft-watchdog]
+]
+
+#figure(
+  booktable(
+    columns: (1.3fr, 3.7fr),
+    align: (left, left),
+    header: ([Directory], [Contents & Reproducibility Role]),
+    [`src/`], [Deterministic `clean()`, `is_active()`, feature extractors (`v1`-`v4`, `unsup_*`), split/evaluation contracts, training pipelines (`train_v2.py` to `train_v4.py`), conformal, SHAP, archetypes, counterfactuals, drift/ROI monitoring, and unified `predict()` inference],
+    [`notebooks/`], [End-to-end exploratory, cleaning, behavioral, semi-supervised (`04`-`08`), comparison (`09`), and post-audit diagnostic (`10`) Jupyter notebooks],
+    [`backend/` & `frontend/`], [18-endpoint FastAPI REST server (`backend/main.py`), SQLite audit case tracker (`backend/case_store.py`), and Next.js 15 + Tailwind + Recharts Control Room],
+    [`app/`], [Streamlit multi-page field console (`Home`, `Meter Inspector`, `Batch Ranking`) and ReportLab A4 PDF inspection ticket generator (`app/ticket.py`)],
+    [`tests/`], [Automated `pytest` ML contract and FastAPI `TestClient` integration tests (`test_ml_pipeline.py`, `test_api.py`)],
+    [`report/`], [Typst source (`report.typ`), Markdown companion (`report.md`), verified metrics CSVs (`report/results/`), and publication figures (`report/figures/`)],
+  ),
+  caption: [Repository structure available at `https://github.com/habdeselam/smart-meter-theft-watchdog`.],
+) <tab-repo>
 
 // =========================================================================
 // REFERENCES

@@ -5,8 +5,11 @@ import Link from "next/link";
 import { usePathname } from "next/navigation";
 import {
   Activity,
+  BookOpen,
   Box,
   ClipboardCheck,
+  ExternalLink,
+  FileText,
   FlaskConical,
   LayoutDashboard,
   ListOrdered,
@@ -25,11 +28,12 @@ import { MeterQuickJumpModal } from "@/components/MeterQuickJumpModal";
 
 const NAV_ITEMS = [
   { href: "/", label: "Overview", icon: LayoutDashboard, badge: null },
-  { href: "/grid-3d", label: "3D Grid Twin", icon: Box, badge: "3D" },
+  { href: "/methodology", label: "Data & SSL Study", icon: BookOpen, badge: "SSL" },
+  { href: "/models", label: "Drift & Model Lab", icon: FlaskConical, badge: "59" },
   { href: "/queue", label: "Audit Queue & ROI", icon: ListOrdered, badge: null },
   { href: "/inspector", label: "Meter Inspector", icon: Search, badge: null },
   { href: "/active-learning", label: "Active Learning", icon: Sparkles, badge: null },
-  { href: "/models", label: "Drift & Model Lab", icon: FlaskConical, badge: null },
+  { href: "/grid-3d", label: "3D Grid Twin", icon: Box, badge: "3D" },
 ];
 
 export function AppShell({ children }: { children: React.ReactNode }) {
@@ -162,7 +166,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
                   <div>
                     <div className="font-display font-semibold text-sm leading-tight">Theft Watchdog</div>
                     <div className="text-xs" style={{ color: "var(--text-secondary)" }}>
-                      Grid Audit Console
+                      Semi-Supervised ML Console
                     </div>
                   </div>
                 </Link>
@@ -269,6 +273,27 @@ export function AppShell({ children }: { children: React.ReactNode }) {
                 ) : null}
               </div>
 
+              <div className="grid grid-cols-2 gap-1.5">
+                <a
+                  href="/api/report/pdf"
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="inline-flex items-center justify-center gap-1.5 px-2.5 py-2 rounded-lg text-xs font-medium btn-secondary"
+                >
+                  <FileText className="w-3.5 h-3.5" aria-hidden="true" />
+                  <span>Report PDF</span>
+                </a>
+                <a
+                  href="https://github.com/habdeselam/smart-meter-theft-watchdog"
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="inline-flex items-center justify-center gap-1.5 px-2.5 py-2 rounded-lg text-xs font-medium btn-secondary"
+                >
+                  <ExternalLink className="w-3.5 h-3.5" aria-hidden="true" />
+                  <span>GitHub</span>
+                </a>
+              </div>
+
               <button
                 type="button"
                 onClick={toggleTheme}
@@ -292,7 +317,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
             }}
           >
             <div className="flex items-center gap-2 text-xs">
-              <span style={{ color: "var(--text-muted)" }}>Sonelgaz Watchdog</span>
+              <span style={{ color: "var(--text-muted)" }}>Smart Meter Watchdog</span>
               <span style={{ color: "var(--border-strong)" }}>/</span>
               <span className="font-semibold">{currentNav?.label || "Console"}</span>
             </div>
@@ -319,6 +344,14 @@ export function AppShell({ children }: { children: React.ReactNode }) {
                   Ctrl K
                 </kbd>
               </button>
+              <a
+                href="/api/report/pdf"
+                target="_blank"
+                rel="noopener noreferrer"
+                className="inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg text-xs font-semibold border btn-secondary"
+              >
+                <FileText className="w-3.5 h-3.5" aria-hidden="true" /> Report PDF
+              </a>
               <Link
                 href="/grid-3d"
                 className="inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg text-xs font-semibold border btn-secondary"

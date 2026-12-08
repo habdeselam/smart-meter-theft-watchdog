@@ -1,4 +1,4 @@
-"""Production data-drift monitoring (PSI + KS test) and Sonelgaz Audit ROI optimizer."""
+"""Production data-drift monitoring (PSI + KS test) and utility Audit ROI optimizer."""
 from __future__ import annotations
 
 from pathlib import Path
@@ -159,7 +159,7 @@ def optimize_audit_roi(
     visit_cost_dzd: float = 2500.0,
     max_budget: int = 500,
 ) -> dict[str, object]:
-    """Compute profit-maximizing inspection budget K and threshold under Sonelgaz unit economics."""
+    """Compute profit-maximizing inspection budget K and threshold under configurable utility unit economics."""
     p = np.sort(np.clip(np.asarray(probabilities, dtype=np.float64).ravel(), 0.0, 1.0))[::-1]
     rev_per_thief = float(recovered_kwh_per_thief) * float(tariff_dzd_per_kwh)
     cost_per_visit = float(visit_cost_dzd)

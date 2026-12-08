@@ -4,6 +4,7 @@ import React, { useEffect, useMemo, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import {
   ArrowRight,
+  BookOpen,
   Box,
   CornerDownLeft,
   FlaskConical,
@@ -19,11 +20,12 @@ import { RiskBadge } from "@/components/RiskBadge";
 
 const ROUTE_COMMANDS = [
   { href: "/", label: "Overview", description: "Executive ML telemetry, test metrics & conformal summary", keywords: "overview home dashboard metrics", icon: LayoutDashboard },
-  { href: "/grid-3d", label: "3D Grid Twin", description: "Interactive WebGL2 urban feeder sector & crew route", keywords: "3d grid twin feeder map building", icon: Box },
+  { href: "/methodology", label: "Data & SSL Study", description: "SGCC preprocessing before/after, 10%/90% SSL split, 54+9 features & theory", keywords: "data cleaning preprocessing before after semi supervised ssl features theory", icon: BookOpen },
+  { href: "/models", label: "Drift & Model Lab", description: "PSI / KS batch drift simulator & 4-generation 59-model benchmark lab", keywords: "drift psi ks models leaderboard v1 v2 v3 v4", icon: FlaskConical },
   { href: "/queue", label: "Audit Queue & ROI", description: "Prioritized inspection queue, filters & DZD budget optimizer", keywords: "queue roi audit table batch csv", icon: ListOrdered },
   { href: "/inspector", label: "Meter Inspector", description: "TreeSHAP drivers, tamper onset, counterfactuals & 3D meter", keywords: "inspector forensics shap meter simulation", icon: Search },
   { href: "/active-learning", label: "Active Learning", description: "Label high-value unlabelled meters & refit model live", keywords: "active learning uncertainty retrain feedback", icon: Sparkles },
-  { href: "/models", label: "Drift & Model Lab", description: "PSI / KS batch drift simulator & 12-model leaderboard", keywords: "drift psi ks models leaderboard", icon: FlaskConical },
+  { href: "/grid-3d", label: "3D Grid Twin", description: "Interactive WebGL2 urban feeder sector & crew route", keywords: "3d grid twin feeder map building", icon: Box },
 ];
 
 type PaletteItem =

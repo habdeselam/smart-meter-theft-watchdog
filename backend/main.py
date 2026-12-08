@@ -27,7 +27,7 @@ from backend.case_store import (
     status_map,
     upsert_case,
 )
-from backend.data_store import GridDataStore, build_meter_series_payload, get_store
+from backend.data_store import ROOT, GridDataStore, build_meter_series_payload, get_store
 from src.active_learning import retrain_with_feedback, suggest_next_queries
 from src.evaluation import evaluate
 from src.features_v3 import FEATURE_V3_COLUMNS, FEATURE_V3_LABELS, build_features_v3
@@ -270,6 +270,90 @@ def health() -> dict[str, Any]:
 @app.get("/api/overview")
 def overview() -> dict[str, Any]:
     return get_store().load_overview_payload()
+
+
+ALLOWED_REPORT_FIGURES = {
+    "data_split_architecture.png": ROOT / "report" / "data_split_architecture.png",
+    "dq_01_first_reading_dates.png": ROOT / "report" / "figures" / "dq_01_first_reading_dates.png",
+    "dq_02_missing_per_day.png": ROOT / "report" / "figures" / "dq_02_missing_per_day.png",
+    "dq_03_spike_capping.png": ROOT / "report" / "figures" / "dq_03_spike_capping.png",
+    "dq_04_class_balance.png": ROOT / "report" / "figures" / "dq_04_class_balance.png",
+    "dq_05_before_cleaning.png": ROOT / "report" / "figures" / "dq_05_before_cleaning.png",
+    "dq_06_before_after_cleaning.png": ROOT / "report" / "figures" / "dq_06_before_after_cleaning.png",
+    "behaviour_01_examples_4_profiles.png": ROOT / "report" / "figures" / "behaviour_01_examples_4_profiles.png",
+    "behaviour_02_level_volatility_zeros.png": ROOT / "report" / "figures" / "behaviour_02_level_volatility_zeros.png",
+    "behaviour_03_drops_and_recovery.png": ROOT / "report" / "figures" / "behaviour_03_drops_and_recovery.png",
+    "behaviour_04_seasonality_and_trend.png": ROOT / "report" / "figures" / "behaviour_04_seasonality_and_trend.png",
+    "st_01_pseudo_labels_per_round.png": ROOT / "report" / "figures" / "st_01_pseudo_labels_per_round.png",
+    "ls_01_grid_heatmap.png": ROOT / "report" / "figures" / "ls_01_grid_heatmap.png",
+    "ls_02_transduction_analysis.png": ROOT / "report" / "figures" / "ls_02_transduction_analysis.png",
+    "anom_02_comparison.png": ROOT / "report" / "figures" / "anom_02_comparison.png",
+    "rf100_01_learning_curve.png": ROOT / "report" / "figures" / "rf100_01_learning_curve.png",
+    "diag_01_cv_calibration.png": ROOT / "report" / "figures" / "diag_01_cv_calibration.png",
+    "diag_04_statistical_comparison.png": ROOT / "report" / "figures" / "diag_04_statistical_comparison.png",
+    "audit_01_budget_efficiency.png": ROOT / "report" / "figures" / "audit_01_budget_efficiency.png",
+    "audit_02_vacation_false_alarms.png": ROOT / "report" / "figures" / "audit_02_vacation_false_alarms.png",
+    "day8_01_model_comparison.png": ROOT / "report" / "figures" / "day8_01_model_comparison.png",
+}
+
+
+@app.get("/api/research-summary")
+def research_summary() -> dict[str, Any]:
+    return get_store().load_research_payload()
+
+
+@app.get("/api/report/figures/{filename}")
+def report_figure(filename: str) -> Response:
+    path = ALLOWED_REPORT_FIGURES.get(filename)
+    if path is None or not path.exists():
+        raise HTTPException(status_code=404, detail=f"Report figure `{filename}` was not found.")
+    return Response(
+        content=path.read_bytes(),
+        media_type="image/png",
+        headers={"Cache-Control": "public, max-age=3600"},
+    )
+
+
+@app.get("/api/report/pdf")
+def report_pdf(download: bool = Query(default=False)) -> Response:
+    pdf_path = ROOT / "report" / "Smart_Meter_Watchdog_Report.pdf"
+    if not pdf_path.exists():
+        raise HTTPException(status_code=404, detail="Compiled PDF report was not found.")
+    disp = "attachment" if download else "inline"
+    return Response(
+        content=pdf_path.read_bytes(),
+        media_type="application/pdf",
+        headers={"Content-Disposition": f'{disp}; filename="Smart_Meter_Watchdog_Report.pdf"'},
+    )
+
+
+@app.get("/api/samples/csv")
+def sample_csv(kind: Literal["single", "batch"] = Query(default="single")) -> Response:
+    """Download a ready-to-upload wide-format CSV sample for live Inspector or Batch testing."""
+    store = get_store()
+    if kind == "single":
+        cid = str(store.showcase_meters[0]["cons_no"])
+        row_df = store.get_raw_row_df(cid).drop(columns=["FLAG"], errors="ignore")
+        return Response(
+            content=row_df.to_csv(index=False).encode("utf-8"),
+            media_type="text/csv; charset=utf-8",
+            headers={"Content-Disposition": 'attachment; filename="sample_meter_upload.csv"'},
+        )
+
+    raw_idx = store.get_raw_indexed()
+    showcase_ids = [str(m["cons_no"]) for m in store.showcase_meters]
+    rng = np.random.default_rng(42)
+    extra_pool = [str(cid) for cid in store.val_active_ids if str(cid) not in set(showcase_ids)]
+    picked_extra = rng.choice(extra_pool, size=min(21, len(extra_pool)), replace=False).tolist()
+    batch_ids = showcase_ids + [str(x) for x in picked_extra]
+    batch_df = raw_idx.loc[batch_ids].copy()
+    batch_df.insert(0, "CONS_NO", batch_df.index.astype(str))
+    batch_df = batch_df.reset_index(drop=True)
+    return Response(
+        content=batch_df.to_csv(index=False).encode("utf-8"),
+        media_type="text/csv; charset=utf-8",
+        headers={"Content-Disposition": 'attachment; filename="sample_batch_25_meters.csv"'},
+    )
 
 
 @app.get("/api/meters/search")

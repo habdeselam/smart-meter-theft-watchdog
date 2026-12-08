@@ -172,7 +172,8 @@ export default function ActiveLearningPage() {
         <div>
           <h1 className="text-2xl font-bold">Human-in-the-Loop Active Learning Lab</h1>
           <p className="text-sm" style={{ color: "var(--text-secondary)" }}>
-            Select high-value unlabelled meters ({poolSize.toLocaleString()} pool), label field outcomes, and refit live.
+            Select high-value meters from the Semi-Supervised 90% unlabelled pool ({poolSize.toLocaleString()} meters),
+            label field outcomes, and refit live.
           </p>
         </div>
 

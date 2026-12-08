@@ -155,3 +155,54 @@ def test_cases_crud_export_and_series(tmp_path, monkeypatch) -> None:
     r_del = client.delete(f"/api/cases/{cid}")
     assert r_del.status_code == 200
     assert r_del.json()["deleted"] is True
+
+
+def test_research_summary_figures_report_and_samples() -> None:
+    r_res = client.get("/api/research-summary")
+    assert r_res.status_code == 200
+    res = r_res.json()
+    assert res["dataset_audit"]["raw_meters"] == 42372
+    assert res["dataset_audit"]["active_meters"] == 39613
+    assert len(res["v1_leaderboard"]) == 17
+    assert all("owner" not in row for row in res["v1_leaderboard"])
+    assert len(res["v2_leaderboard"]) == 11
+    assert len(res["v3_leaderboard"]) == 12
+    assert len(res["v4_leaderboard"]) == 20
+    assert len(res["feature_taxonomy"]) == 6
+
+    serialized_v1 = str(res["v1_leaderboard"]).lower()
+    for forbidden in ("nefsi", "hathout", "kebouchi", "kabouchi", "dr. n. dif"):
+        assert forbidden not in serialized_v1
+
+    for fig in ("data_split_architecture.png", "dq_06_before_after_cleaning.png"):
+        r_fig = client.get(f"/api/report/figures/{fig}")
+        assert r_fig.status_code == 200
+        assert r_fig.content.startswith(b"\x89PNG")
+
+    r_bad = client.get("/api/report/figures/../../secret.txt")
+    assert r_bad.status_code == 404
+
+    r_pdf = client.get("/api/report/pdf")
+    assert r_pdf.status_code == 200
+    assert r_pdf.headers["content-type"] == "application/pdf"
+    assert r_pdf.content.startswith(b"%PDF")
+
+    r_single = client.get("/api/samples/csv?kind=single")
+    assert r_single.status_code == 200
+    assert r_single.content.startswith(b"CONS_NO,")
+    r_up_single = client.post(
+        "/api/meters/upload-forensics?alpha=0.10",
+        files={"file": ("sample_meter_upload.csv", r_single.content, "text/csv")},
+    )
+    assert r_up_single.status_code == 200
+    assert r_up_single.json()["active"] is True
+
+    r_batch = client.get("/api/samples/csv?kind=batch")
+    assert r_batch.status_code == 200
+    assert r_batch.content.startswith(b"CONS_NO,")
+    r_up_batch = client.post(
+        "/api/batch/upload?top_k=10",
+        files={"file": ("sample_batch_25_meters.csv", r_batch.content, "text/csv")},
+    )
+    assert r_up_batch.status_code == 200
+    assert r_up_batch.json()["total_meters"] == 25

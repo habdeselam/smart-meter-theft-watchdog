@@ -5,8 +5,13 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import {
   ArrowRight,
+  BookOpen,
   Box,
   ClipboardCheck,
+  ExternalLink,
+  FileText,
+  FlaskConical,
+  GitBranch,
   RefreshCw,
   Search,
   ShieldCheck,
@@ -243,20 +248,60 @@ export default function OverviewPage() {
             <div className="flex items-center gap-2 text-xs font-medium" style={{ color: "var(--accent)" }}>
               <Zap className="w-4 h-4" aria-hidden="true" />
               <span>
-                Classical ML v{data.model_meta.version} · {data.model_meta.model_name}
+                Semi-Supervised Learning (10% Labelled / 90% Unlabelled) · v{data.model_meta.version} ·{" "}
+                {data.model_meta.model_name}
               </span>
             </div>
             <h1 className="text-2xl sm:text-3xl font-bold leading-tight">
               Catch electricity bypasses without flagging vacationing households
             </h1>
             <p className="text-sm leading-relaxed" style={{ color: "var(--text-secondary)" }}>
-              Random door-to-door field checks recover under 9% thieves. Watchdog combines{" "}
+              Random door-to-door field checks recover under 9% thieves. Evaluating{" "}
               <strong className="font-semibold" style={{ color: "var(--text-primary)" }}>
-                {data.model_meta.n_model_features} behavioral smart-meter features
+                42,372 SGCC smart meters
               </strong>{" "}
-              with a 5-model calibrated stack (LightGBM, CatBoost, XGBoost, HistGBM, LogReg), Mondrian conformal
-              confidence guarantees, and Sonelgaz DZD revenue recovery.
+              ({data.dataset_summary.active_meters.toLocaleString()} active) across{" "}
+              <strong className="font-semibold" style={{ color: "var(--text-primary)" }}>
+                10% verified labels ({data.dataset_summary.labelled_active.toLocaleString()}) + 90% unlabelled streams (
+                {data.dataset_summary.unlabelled_active.toLocaleString()})
+              </strong>
+              , Watchdog combines 54 per-customer + 9 unlabelled grid-geometry features, 59+ models across 4 generations,
+              Mondrian conformal guarantees, and +161.9% net utility audit ROI.
             </p>
+            <div className="flex flex-wrap items-center gap-2 pt-1">
+              <Link
+                href="/methodology"
+                className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-semibold btn-primary"
+              >
+                <BookOpen className="w-3.5 h-3.5" aria-hidden="true" />
+                <span>Data, Cleaning &amp; SSL Study</span>
+              </Link>
+              <Link
+                href="/models"
+                className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-semibold btn-secondary"
+              >
+                <FlaskConical className="w-3.5 h-3.5" aria-hidden="true" />
+                <span>59-Model Comparative Lab</span>
+              </Link>
+              <a
+                href={api.reportPdfUrl(false)}
+                target="_blank"
+                rel="noopener noreferrer"
+                className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-semibold btn-secondary"
+              >
+                <FileText className="w-3.5 h-3.5" aria-hidden="true" />
+                <span>Full Report (PDF)</span>
+              </a>
+              <a
+                href="https://github.com/habdeselam/smart-meter-theft-watchdog"
+                target="_blank"
+                rel="noopener noreferrer"
+                className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-semibold btn-secondary"
+              >
+                <ExternalLink className="w-3.5 h-3.5" aria-hidden="true" />
+                <span>GitHub Repository</span>
+              </a>
+            </div>
           </div>
 
           <form ref={lookupRef} onSubmit={handleQuickInspect} className="w-full lg:w-96 space-y-2 relative">
@@ -322,6 +367,34 @@ export default function OverviewPage() {
               </div>
             ) : null}
           </form>
+        </div>
+
+        {/* Semi-Supervised Split Bar */}
+        <div
+          className="mt-5 p-3 rounded-xl border flex flex-wrap items-center justify-between gap-2 text-xs"
+          style={{ backgroundColor: "var(--bg-subtle)", borderColor: "var(--border-subtle)" }}
+        >
+          <div className="flex items-center gap-2 font-semibold">
+            <GitBranch className="w-4 h-4" style={{ color: "var(--accent)" }} aria-hidden="true" />
+            <span>Stratified Semi-Supervised Split</span>
+          </div>
+          <div className="flex flex-wrap items-center gap-2 font-mono-code text-[11px]">
+            <span className="px-2.5 py-1 rounded-full border" style={{ backgroundColor: "var(--bg-surface)", borderColor: "var(--border-subtle)" }}>
+              <strong>{data.dataset_summary.labelled_active.toLocaleString()}</strong> Labelled (10% train)
+            </span>
+            <span className="px-2.5 py-1 rounded-full border" style={{ backgroundColor: "var(--accent-soft)", borderColor: "var(--accent)", color: "var(--accent)" }}>
+              <strong>{data.dataset_summary.unlabelled_active.toLocaleString()}</strong> Unlabelled (90% train)
+            </span>
+            <span className="px-2.5 py-1 rounded-full border" style={{ backgroundColor: "var(--bg-surface)", borderColor: "var(--border-subtle)" }}>
+              <strong>{data.dataset_summary.val_active.toLocaleString()}</strong> Val
+            </span>
+            <span className="px-2.5 py-1 rounded-full border" style={{ backgroundColor: "var(--bg-surface)", borderColor: "var(--border-subtle)" }}>
+              <strong>{data.dataset_summary.test_active.toLocaleString()}</strong> Locked Test
+            </span>
+            <span className="px-2.5 py-1 rounded-full border" style={{ backgroundColor: "var(--bg-surface)", borderColor: "var(--border-subtle)", color: "var(--text-secondary)" }}>
+              <strong>{data.dataset_summary.inactive_meters.toLocaleString()}</strong> Excluded All-Zero
+            </span>
+          </div>
         </div>
 
         {/* Live Field Audit Pipeline strip */}
@@ -692,7 +765,7 @@ export default function OverviewPage() {
               Audit queue &amp; ROI
             </Link>
             <Link href="/models" className="flex-1 text-center py-2 rounded-lg text-xs font-semibold btn-secondary">
-              12-model lab
+              59-model lab
             </Link>
           </div>
         </div>

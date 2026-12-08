@@ -328,7 +328,7 @@ export default function BatchQueuePage() {
     >
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
         <div>
-          <h1 className="text-2xl font-bold">Audit Queue &amp; Sonelgaz ROI Optimizer</h1>
+          <h1 className="text-2xl font-bold">Audit Queue &amp; Utility ROI Optimizer</h1>
           <p className="text-sm" style={{ color: "var(--text-secondary)" }}>
             Prioritize field crews by calibrated probability, monitor batch drift, and maximize recovered DZD.
           </p>
@@ -385,6 +385,14 @@ export default function BatchQueuePage() {
               }}
             />
           </label>
+          <a
+            href={api.sampleCsvUrl("batch")}
+            download="sample_batch_25_meters.csv"
+            className="inline-flex items-center gap-1.5 px-3 py-2 rounded-lg text-sm font-medium btn-secondary"
+          >
+            <Download className="w-4 h-4" aria-hidden="true" />
+            <span>Sample batch CSV</span>
+          </a>
         </div>
       </div>
 
@@ -478,12 +486,12 @@ export default function BatchQueuePage() {
             </div>
           </div>
 
-          {/* Sonelgaz ROI Optimizer */}
+          {/* Utility ROI Optimizer */}
           <section className="panel p-5 space-y-4">
             <div className="flex flex-col md:flex-row md:items-center justify-between gap-2">
               <div>
                 <div className="flex items-center gap-2">
-                  <h2 className="text-base font-semibold">Sonelgaz audit ROI optimizer</h2>
+                  <h2 className="text-base font-semibold">Utility audit ROI optimizer</h2>
                   {loading ? (
                     <span
                       className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[11px] font-medium"

@@ -348,6 +348,130 @@ export interface ActiveLearningQuery {
   drop_recovery_index: number;
 }
 
+export interface ResearchSummaryPayload {
+  dataset_audit: {
+    raw_meters: number;
+    active_meters: number;
+    inactive_meters: number;
+    raw_thieves: number;
+    raw_theft_rate_pct: number;
+    raw_days: number;
+    reindexed_days: number;
+    date_range: string;
+    missing_calendar_day: string;
+    sha256: string;
+    kaggle_misaligned_ids: number;
+    raw_max_kwh: number;
+    clean_max_kwh: number;
+    raw_missing_pct: number;
+    late_start_missing_pct: number;
+    post_install_gap_pct: number;
+    thief_gap_rate_pct: number;
+    honest_gap_rate_pct: number;
+    zero_reading_pct: number;
+    cleaning_rules: Array<{ step: number; title: string; detail: string }>;
+    spike_capping_ablation: Array<{ rule: string; readings_capped: string; worst_cap: string; selected: boolean }>;
+    behavioral_stats: Array<{ indicator: string; honest: string; thief: string; p_value: string }>;
+  };
+  split_partitions: Array<{
+    split: string;
+    total: number;
+    inactive: number;
+    active: number;
+    active_thieves: number;
+    active_theft_pct: number;
+    labels_visible: boolean;
+    train_share_label: string;
+    role: string;
+  }>;
+  ssl_mechanisms: Array<{
+    name: string;
+    status: string;
+    summary: string;
+    finding: string;
+  }>;
+  feature_taxonomy: Array<{
+    prefix: string;
+    category: string;
+    version: string;
+    module: string;
+    count: number;
+    question: string;
+    scope: string;
+    features: Array<{ name: string; label: string }>;
+  }>;
+  v1_leaderboard: Array<{
+    model: string;
+    settings: string;
+    paradigm: string;
+    pr_auc: number;
+    "pr_auc std": number | null;
+    top100_hits: number;
+    "f1 at 0.5": number;
+    roc_auc: number;
+    "f1 threshold": number | null;
+    "same scores as": string | null;
+    "tied with best": boolean;
+  }>;
+  v1_self_training_audit: Array<{
+    setting: string;
+    pr_auc: number;
+    pr_auc_std: number | null;
+    top100_hits: number;
+    roc_auc: number;
+    pseudo_thieves_wrong: string;
+    pseudo_honest_thieves: string;
+  }>;
+  v1_rf_100pct: Array<Record<string, number | string | null>>;
+  v1_audit_budget: Array<{
+    budget: number;
+    model: string;
+    thieves_found: number;
+    hit_rate_pct: number;
+    lift_vs_random: number;
+    recall_of_thieves_pct: number;
+  }>;
+  v2_leaderboard: Array<Record<string, number | string | null>>;
+  v3_leaderboard: Array<Record<string, number | string | null>>;
+  v4_leaderboard: Array<Record<string, number | string | null>>;
+  v4_promotion_gate: {
+    ref_model: string;
+    ref_cv_ap_oof: number;
+    ref_val_ap: number;
+    best_cv_challenger: string;
+    best_cv_ap_oof: number;
+    best_val_challenger: string;
+    best_val_ap: number;
+    decision: string;
+  };
+  post_audit_calibration: Array<Record<string, number | string | null>>;
+  shap_global_v1: Array<{
+    feature: string;
+    knn_mean_abs_shap: number;
+    knn_thief_mean_shap: number;
+    knn_vac_fp_mean_shap: number;
+    rf_mean_abs_shap: number;
+    knn_rank: number;
+    rf_rank: number;
+  }>;
+  statistical_tests: Array<Record<string, number | string | null>>;
+  master_progression: Array<{
+    model: string;
+    paradigm: string;
+    n_features: number;
+    cv_ap_oof: number | null;
+    val_pr_auc: number;
+    val_top100: number;
+    test_pr_auc: number | null;
+    test_top100: number | null;
+    test_roc: number | null;
+    status: string;
+  }>;
+  selection_criteria: Array<{ criterion: string; detail: string }>;
+  algorithm_theory: Array<{ name: string; equation: string; role: string }>;
+  repository: { github_url: string; report_pdf_url: string };
+}
+
 async function fetchJson<T>(url: string, init?: RequestInit): Promise<T> {
   const res = await fetch(url, init);
   if (!res.ok) {
@@ -498,4 +622,8 @@ export const api = {
     fetchJson<{ cons_no: string; deleted: boolean }>(`/api/cases/${encodeURIComponent(consNo)}`, {
       method: "DELETE",
     }),
+  researchSummary: () => fetchJson<ResearchSummaryPayload>("/api/research-summary"),
+  reportFigureUrl: (filename: string) => `/api/report/figures/${encodeURIComponent(filename)}`,
+  reportPdfUrl: (download = false) => (download ? "/api/report/pdf?download=1" : "/api/report/pdf"),
+  sampleCsvUrl: (kind: "single" | "batch") => `/api/samples/csv?kind=${kind}`,
 };
