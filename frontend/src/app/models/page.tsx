@@ -281,9 +281,9 @@ export default function ModelAndDriftLabPage() {
     <div className="space-y-6">
       <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-3">
         <div>
-          <h1 className="text-2xl font-bold">Drift Monitor &amp; 4-Generation Comparative Study (59+ Models)</h1>
+          <h1 className="text-2xl font-bold">Drift Monitor &amp; 4-Generation SSL &amp; Unsupervised Lab (39 Models)</h1>
           <p className="text-sm" style={{ color: "var(--text-secondary)" }}>
-            Compare Semi-Supervised, Unsupervised, and Supervised tracks across v1 (17), v2 (11), v3 (12), and v4 (20),
+            Compare Semi-Supervised and Unsupervised tracks across v1 (12), v2 (7), v3 (13), and v4 (7),
             audit calibration/statistical tests, and simulate live PSI / KS drift.
           </p>
         </div>
@@ -544,10 +544,10 @@ export default function ModelAndDriftLabPage() {
             {(
               [
                 ["master", "Master (v1-v4)"],
-                ["v1", "v1 Track (17)"],
-                ["v2", "v2 Boosting (11)"],
-                ["v3", "v3 Stacking (12)"],
-                ["v4", "v4 MiniROCKET & SSL (20)"],
+                ["v1", "v1 SSL & Unsup (12)"],
+                ["v2", "v2 SSL (7)"],
+                ["v3", "v3 SSL & Unsup (13)"],
+                ["v4", "v4 Conformal SSL (7)"],
               ] as const
             ).map(([key, label]) => (
               <button
@@ -795,11 +795,11 @@ export default function ModelAndDriftLabPage() {
 
             <div className="grid grid-cols-1 lg:grid-cols-2 gap-4">
               <div className="panel-subtle p-3 space-y-2">
-                <div className="text-xs font-semibold">All 17 First-Generation Candidates (13 Features)</div>
+                <div className="text-xs font-semibold">All 12 First-Generation SSL &amp; Unsupervised Candidates (13 Features)</div>
                 <div className="rounded-lg border bg-white p-2" style={{ borderColor: "var(--border-subtle)" }}>
                   <img
                     src={api.reportFigureUrl("day8_01_model_comparison.png")}
-                    alt="First-generation validation leaderboard across 17 models"
+                    alt="First-generation validation leaderboard across 12 SSL and Unsupervised models"
                     className="w-full h-72 object-contain mx-auto"
                     loading="lazy"
                   />
@@ -828,7 +828,9 @@ export default function ModelAndDriftLabPage() {
               >
                 <ShieldAlert className="w-4 h-4 shrink-0 mt-0.5" style={{ color: "var(--accent)" }} aria-hidden="true" />
                 <div className="space-y-1">
-                  <div className="font-semibold text-sm">Dual Promotion-Gate Verdict: Kept `v3_stacking_54feat` Live</div>
+                  <div className="font-semibold text-sm">
+                    Dual Promotion-Gate Verdict: Kept <code className="font-mono-code">{research.v4_promotion_gate.ref_model}</code> Live
+                  </div>
                   <p style={{ color: "var(--text-secondary)" }}>
                     {research.v4_promotion_gate.decision} Reference:{" "}
                     <strong className="font-mono-code">
@@ -837,7 +839,7 @@ export default function ModelAndDriftLabPage() {
                     . Best CV challenger: <strong className="font-mono-code">{research.v4_promotion_gate.best_cv_challenger}</strong>{" "}
                     ({research.v4_promotion_gate.best_cv_ap_oof} CV AP, ECE 0.0110). Best Val challenger:{" "}
                     <strong className="font-mono-code">{research.v4_promotion_gate.best_val_challenger}</strong> (
-                    {research.v4_promotion_gate.best_val_ap} Val AP, 2.70% VacFA).
+                    {research.v4_promotion_gate.best_val_ap} Val AP, 3.09% VacFA).
                   </p>
                 </div>
               </div>
@@ -846,10 +848,10 @@ export default function ModelAndDriftLabPage() {
             <div className="flex flex-wrap items-center justify-between gap-2">
               <div className="text-xs" style={{ color: "var(--text-secondary)" }}>
                 {genTab === "v2"
-                  ? "v2 expanded from 13 to 36 (+9 unsup = 45) features and calibrated gradient boosting (v2 winner: v2_lgbm_36feat, Test PR-AUC 0.3109)."
+                  ? "v2 expanded from 13 to 45 SSL features (36 behavioral + 9 unlabelled unsup_*) and conservative pseudo-labelling (v2 winner: v2_logreg_45feat, Test PR-AUC 0.2714)."
                   : genTab === "v3"
-                    ? "v3 added 18 behavioral/velocity features (54 total) + CatBoost + 5-model OOF Stacking (Live Production Winner: v3_stacking_54feat)."
-                    : "v4 tested 14 frozen grid-residual features, 1,008 deterministic MiniROCKET PPV kernels, 3-seed bagging, and alpha=0.05 Conformal SSL."}
+                    ? "v3 evaluated 13 SSL & Unsupervised models on 63 features (54 behavioral + 9 unlabelled) plus Conformal SSL (Live Winner: v3_stacking_63feat, Test PR-AUC 0.3261)."
+                    : "v4 evaluated 7 SSL challengers combining 14 grid-residual + 9 unlabelled (77D), 1,008 deterministic MiniROCKET PPV kernels, and alpha=0.05 Conformal SSL."}
               </div>
               <div className="flex flex-wrap items-center gap-1.5">
                 {CHART_METRICS.map((m) => (
@@ -1019,14 +1021,14 @@ export default function ModelAndDriftLabPage() {
           <div>
             <h2 className="text-base font-semibold">Post-Audit Probability Calibration &amp; Statistical Significance</h2>
             <p className="text-xs" style={{ color: "var(--text-secondary)" }}>
-              Diagnostics proving why Sigmoid calibration and CV OOF selection replaced raw class-weighted trees before
-              advancing to v2/v3.
+              Probability calibration curves, expected calibration error (ECE), and paired bootstrap significance across
+              SSL and Unsupervised models.
             </p>
           </div>
 
           <div className="grid grid-cols-1 lg:grid-cols-2 gap-5">
             <div className="panel-subtle p-4 space-y-2.5">
-              <div className="text-xs font-semibold">Calibration Impact on Vacation False Alarms (13D v1 Diagnostics)</div>
+              <div className="text-xs font-semibold">SSL Calibration Impact on Vacation False Alarms (Val n=3,995)</div>
               <div className="overflow-x-auto">
                 <table className="w-full text-left text-xs">
                   <thead className="border-b" style={{ borderColor: "var(--border-subtle)", color: "var(--text-secondary)" }}>
@@ -1085,8 +1087,8 @@ export default function ModelAndDriftLabPage() {
                 </table>
               </div>
               <p className="text-[11px]" style={{ color: "var(--text-secondary)" }}>
-                McNemar exact test on Random Forest raw vs. Sigmoid calibration:{" "}
-                <strong className="font-mono-code">p = 7.35e-40</strong> (vacation false alarms cut from 40.15% to 14.86%).
+                Paired bootstrap (B = 2,000, Holm-Bonferroni corrected) confirms <code className="font-mono-code">v3_stacking_63feat</code>{" "}
+                significantly outperforms zero-label Isolation Forest, Graph Label Spreading, and Wrapper Self-Training.
               </p>
             </div>
           </div>

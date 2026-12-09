@@ -2,8 +2,8 @@
 
 Learns density, manifold (PCA), cluster-geometry (MiniBatchKMeans), and local-peer
 (k-NN distance) features purely from the 24,988 active `unlabelled` meters (`FLAG` never
-seen), converting the 90% unlabelled pool into leakage-free features for supervised
-classifiers and anomaly consensus scoring.
+seen), converting the 90% unlabelled pool into leakage-free Representation SSL features for
+semi-supervised estimators and anomaly consensus scoring.
 """
 from __future__ import annotations
 

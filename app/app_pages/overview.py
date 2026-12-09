@@ -144,17 +144,20 @@ with k3:
         )
 with k4:
     top_pr = f"{candidates.iloc[0]['pr_auc']:.4f} PR-AUC" if not candidates.empty else "Pending"
+    live_name = str(model_meta.get("model_name", "v3_stacking_63feat"))
+    val_m = model_meta.get("val_metrics") or {}
+    live_val_ap = f"{float(val_m['ap']):.4f} AP" if "ap" in val_m else top_pr
     st.metric(
-        "Winning model",
-        "k-NN, tuned" if connected else "Offline",
-        delta=f"Val {top_pr}",
+        "Winning SSL model",
+        live_name if connected else "Offline",
+        delta=f"Val {live_val_ap}",
         delta_color="normal" if connected else "off",
-        help="PowerTransformer + KNeighborsClassifier(k=150, weights='distance'), selected across 17 candidates.",
+        help=str(model_meta.get("settings", "Semi-Supervised v3 model bundle")),
         border=True,
         height="stretch",
     )
 
-st.subheader("Validation leaderboard", icon=":material/leaderboard:")
+st.subheader("Validation leaderboard (v1 SSL & Unsupervised)", icon=":material/leaderboard:")
 with st.container(border=True):
     if candidates.empty:
         st.info("No `report/results/student_*_val.csv` files found yet.", title="Results unavailable", icon=":material/info:")
@@ -163,19 +166,19 @@ with st.container(border=True):
             leaderboard_chart(candidates, ref_pr_auc=ref_pr_auc),
             width="stretch",
             theme=None,
-            alt="Horizontal bar chart comparing validation PR-AUC across top candidate models; tuned k-NN leads at 0.2678.",
+            alt="Horizontal bar chart comparing validation PR-AUC across v1 SSL and Unsupervised candidate models.",
         )
         st.caption(
             "Validation PR-AUC across 3,995 active meters (test split remained locked until final sign-off). "
-            "Navy: Nefsi Abdelouahab · Blue: Hathout Abdeslam · Amber: Kabouchi Imad."
+            "Navy: Nefsi Abdelouahab · Blue: Hathout Abdeslam · Amber: Kebouchi Imad."
         )
-        with st.expander("Full 17-model validation table", icon=":material/table_view:"):
+        with st.expander("Full 12-model v1 SSL & Unsupervised table", icon=":material/table_view:"):
             display_cols = ["owner", "model", "settings", "pr_auc", "pr_auc std", "top100_hits", "f1 at 0.5", "roc_auc"]
             st.dataframe(
                 candidates[display_cols],
                 hide_index=True,
                 width="stretch",
-                alt="Complete validation metrics across all 17 candidate models.",
+                alt="Complete validation metrics across v1 SSL & Unsupervised candidate models.",
                 column_config={
                     "owner": st.column_config.TextColumn("Owner"),
                     "model": st.column_config.TextColumn("Model"),
@@ -192,13 +195,13 @@ st.subheader("Pipeline & team", icon=":material/account_tree:")
 with st.container(border=True):
     p1, p2, p3, p4 = st.columns(4)
     p1.markdown("**1. `clean()`**\n\nSort dates, drop negatives, apply robust cap (`mean + 3·std`), and fill gaps per meter.")
-    p2.markdown("**2. `build_features()`**\n\nExtract 13 leakage-free per-meter features (`7 lvl_` + `6 drop_`).")
-    p3.markdown("**3. `predict()`**\n\nRun the winning `PowerTransformer + k-NN` pipeline shared by all pages.")
+    p2.markdown("**2. `build_features_v3()`**\n\nExtract 54 behavioral features + 9 unlabelled `unsup_*` coordinates (63D SSL).")
+    p3.markdown(f"**3. `predict()`**\n\nRun the winning `{live_name}` SSL pipeline shared by all pages.")
     p4.markdown("**4. Field audit**\n\nPrioritize top-K queues in Batch ranking, inspect curves, and dispatch PDF tickets.")
     team_df = pd.DataFrame([
-        ("Nefsi Abdelouahab", "Self-Training", "`clean()`, `lvl_` features, Random Forest, Self-Training, Meter inspector"),
-        ("Hathout Abdeslam", "Label Spreading", "Behaviour EDA, `make_split()`, `evaluate()`, `drop_` features, k-NN, Label Spreading, 100%-labels RF, Overview & Batch ranking"),
-        ("Kabouchi Imad", "Anomaly detection & audit impact", "Isolation Forest & LOF (zero labels), audit ROI & vacation false-alarm analysis, `src/predict.py` deployment & PDF inspection tickets"),
+        ("Nefsi Abdelouahab", "Self-Training SSL", "`clean()`, `lvl_` features, Self-Training & pseudo-label confirmation-bias audit, Meter inspector"),
+        ("Hathout Abdeslam", "Label Spreading SSL", "Behaviour EDA, `make_split()`, `evaluate()`, `drop_` features, Label Spreading & prior-dilution audit, Overview & Batch ranking"),
+        ("Kebouchi Imad", "Anomaly detection & audit impact", "Isolation Forest & LOF (zero labels), audit ROI & vacation false-alarm analysis, `src/predict.py` deployment & PDF inspection tickets"),
     ], columns=["Student", "Track", "Core deliverables"])
     st.dataframe(
         team_df,

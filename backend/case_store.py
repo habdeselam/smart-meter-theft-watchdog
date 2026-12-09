@@ -1,4 +1,4 @@
-"""Persistent SQLite store for field-audit case tracking and verified active-learning feedback."""
+"""Persistent SQLite store for field-audit case tracking."""
 from __future__ import annotations
 
 import os
@@ -147,7 +147,7 @@ def delete_case(cons_no: str) -> bool:
 
 
 def confirmed_feedback_items() -> list[dict[str, Any]]:
-    """Map resolved field outcomes (`confirmed_theft` -> 1, `false_alarm` -> 0) for active learning."""
+    """Map resolved field outcomes (`confirmed_theft` -> 1, `false_alarm` -> 0) for field-audit tracking."""
     with _connect() as conn:
         rows = conn.execute(
             """

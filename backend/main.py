@@ -28,7 +28,6 @@ from backend.case_store import (
     upsert_case,
 )
 from backend.data_store import ROOT, GridDataStore, build_meter_series_payload, get_store
-from src.active_learning import retrain_with_feedback, suggest_next_queries
 from src.evaluation import evaluate
 from src.features_v3 import FEATURE_V3_COLUMNS, FEATURE_V3_LABELS, build_features_v3
 from src.forensics import DEFAULT_TARIFF_DZD_PER_KWH, analyze_meter_full
@@ -39,7 +38,7 @@ from src.predict import predict_from_features_v3
 app = FastAPI(
     title="Smart Meter Theft Watchdog API",
     version="3.0.0",
-    description="Classical ML forensics, conformal prediction, counterfactuals, active learning, drift & ROI service.",
+    description="Semi-Supervised & Unsupervised classical ML forensics, conformal prediction, counterfactuals, drift & ROI service.",
 )
 
 app.add_middleware(
@@ -62,15 +61,6 @@ class SimulationRequest(BaseModel):
     noise_pct: float = Field(default=0.45, ge=0.01, le=1.0)
     tariff_dzd: float = Field(default=DEFAULT_TARIFF_DZD_PER_KWH, gt=0.0, le=100.0)
     alpha: float = Field(default=0.10, gt=0.0, lt=0.5)
-
-
-class FeedbackItem(BaseModel):
-    cons_no: str
-    label: int = Field(..., ge=0, le=1)
-
-
-class RetrainRequest(BaseModel):
-    feedback: list[FeedbackItem]
 
 
 class CaseUpsertRequest(BaseModel):
@@ -260,7 +250,7 @@ def health() -> dict[str, Any]:
     return {
         "status": "ok",
         "version": store.meta.get("version", "3.0"),
-        "model_name": store.meta.get("model_name", "v3_stacking_54feat"),
+        "model_name": store.meta.get("model_name", "v3_stacking_63feat"),
         "total_meters": int(len(store.split_df)),
         "active_meters": int(store.active_mask.sum()),
         "risk_cutoffs": store.cutoffs,
@@ -288,8 +278,8 @@ ALLOWED_REPORT_FIGURES = {
     "ls_01_grid_heatmap.png": ROOT / "report" / "figures" / "ls_01_grid_heatmap.png",
     "ls_02_transduction_analysis.png": ROOT / "report" / "figures" / "ls_02_transduction_analysis.png",
     "anom_02_comparison.png": ROOT / "report" / "figures" / "anom_02_comparison.png",
-    "rf100_01_learning_curve.png": ROOT / "report" / "figures" / "rf100_01_learning_curve.png",
     "diag_01_cv_calibration.png": ROOT / "report" / "figures" / "diag_01_cv_calibration.png",
+    "diag_02_shap_global.png": ROOT / "report" / "figures" / "diag_02_shap_global.png",
     "diag_04_statistical_comparison.png": ROOT / "report" / "figures" / "diag_04_statistical_comparison.png",
     "audit_01_budget_efficiency.png": ROOT / "report" / "figures" / "audit_01_budget_efficiency.png",
     "audit_02_vacation_false_alarms.png": ROOT / "report" / "figures" / "audit_02_vacation_false_alarms.png",
@@ -784,56 +774,6 @@ async def analyze_drift(
 
     res = detect_batch_drift(feats_df, drift_ref=drift_ref, feature_labels=FEATURE_V3_LABELS)
     return {"scenario": scenario, "source": source_label, **res}
-
-
-@app.get("/api/active-learning/queries")
-def active_learning_queries(
-    strategy: str = Query(default="uncertainty"),
-    n: int = Query(default=10, ge=1, le=50),
-    exclude: str = Query(default=""),
-) -> dict[str, Any]:
-    store = get_store()
-    excluded = {x.strip() for x in exclude.split(",") if x.strip()}
-    suggestions = suggest_next_queries(
-        cons_nos=store.unlab_active_ids,
-        proba=store.unlab_probs.to_numpy(),
-        iforest_pct=store.unlab_iforest_pct.to_numpy(),
-        n=n,
-        strategy=strategy,
-        exclude_ids=excluded,
-    )
-    enriched = []
-    for item in suggestions:
-        cid = str(item["cons_no"])
-        feats_row = store.features_v3.loc[cid]
-        enriched.append({
-            **item,
-            "risk_tier": store.classify_tier(float(item["probability"])),
-            "demo_oracle_label": int(store.labels.loc[cid]),
-            "lvl_mean": round(float(feats_row["lvl_mean"]), 2),
-            "lvl_std": round(float(feats_row["lvl_std"]), 2),
-            "drop_longest_low_run": int(round(float(feats_row["drop_longest_low_run"]))),
-            "drop_recovery_index": round(float(feats_row["drop_recovery_index"]), 3),
-        })
-    return {
-        "strategy": strategy,
-        "pool_size": int(len(store.unlab_active_ids)),
-        "queries": enriched,
-    }
-
-
-@app.post("/api/active-learning/retrain")
-def active_learning_retrain(req: RetrainRequest) -> dict[str, Any]:
-    store = get_store()
-    fb = [{"cons_no": item.cons_no, "label": item.label} for item in req.feedback]
-    res = retrain_with_feedback(fb, features_v2_df=store.features_v3)
-    return {
-        "n_added": res["n_added"],
-        "total_labelled": res["total_labelled"],
-        "before_metrics": res["before_metrics"],
-        "after_metrics": res["after_metrics"],
-        "elapsed_ms": res["elapsed_ms"],
-    }
 
 
 @app.get("/api/cases")

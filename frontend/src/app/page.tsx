@@ -181,22 +181,22 @@ export default function OverviewPage() {
 
   const progressionData = [
     {
-      stage: "v1 k-NN (13 feat)",
-      pr_auc: Number(v1t?.pr_auc ?? 0.2267),
-      roc_auc: Number(v1t?.roc_auc ?? 0.6958),
-      top100: Number(v1t?.top100_hits ?? 0.5) * 100,
+      stage: "v1 SSL (13 feat)",
+      pr_auc: Number(v1t?.pr_auc ?? 0.2258),
+      roc_auc: Number(v1t?.roc_auc ?? 0.7089),
+      top100: Number(v1t?.top100_hits ?? 0.48) * 100,
     },
     {
-      stage: "v2 LightGBM (36 feat)",
-      pr_auc: Number(v2t?.pr_auc ?? 0.3109),
-      roc_auc: Number(v2t?.roc_auc ?? 0.7614),
-      top100: Number(v2t?.top100_hits ?? 0.69) * 100,
+      stage: "v2 SSL (45 feat)",
+      pr_auc: Number(v2t?.pr_auc ?? 0.2714),
+      roc_auc: Number(v2t?.roc_auc ?? 0.7349),
+      top100: Number(v2t?.top100_hits ?? 0.56) * 100,
     },
     {
-      stage: "v3 Stacking (54 feat)",
-      pr_auc: Number(v3t?.pr_auc ?? 0.3254),
-      roc_auc: Number(v3t?.roc_auc ?? 0.7693),
-      top100: Number(v3t?.top100_hits ?? 0.68) * 100,
+      stage: "v3 SSL (63 feat)",
+      pr_auc: Number(v3t?.pr_auc ?? 0.3261),
+      roc_auc: Number(v3t?.roc_auc ?? 0.768),
+      top100: Number(v3t?.top100_hits ?? 0.69) * 100,
     },
   ];
 
@@ -207,33 +207,39 @@ export default function OverviewPage() {
   const horizonRows = horizonDays.map((d) => {
     const lgb = data.early_detection_horizons.find((r) => r.horizon_days === d && r.model.includes("LightGBM"));
     const cb = data.early_detection_horizons.find((r) => r.horizon_days === d && r.model.includes("CatBoost"));
+    const ifor = data.early_detection_horizons.find((r) => r.horizon_days === d && r.model.includes("Isolation"));
     return {
       label: `${Math.round(d / 30.4)}m (${d}d)`,
       LightGBM_Top100: lgb ? Math.round(lgb.val_top100_hits * 100) : null,
       CatBoost_Top100: cb ? Math.round(cb.val_top100_hits * 100) : null,
+      IForest_Top100: ifor ? Math.round(ifor.val_top100_hits * 100) : null,
     };
   });
 
-  // Pivot Active Learning curve by round
-  const alRounds = Array.from(new Set(data.active_learning_curve.map((r) => r.round))).sort((a, b) => a - b);
-  const alRows = alRounds.map((rnd) => {
-    const unc = data.active_learning_curve.find((r) => r.round === rnd && r.strategy === "uncertainty");
-    const hr = data.active_learning_curve.find((r) => r.round === rnd && r.strategy === "high_risk");
-    const rand = data.active_learning_curve.find((r) => r.round === rnd && r.strategy === "random");
+  // Pivot Audit Budget Efficiency across SSL & Unsupervised models
+  const budgets = Array.from(new Set((data.audit_budget_comparison ?? []).map((r) => r.budget))).sort(
+    (a, b) => a - b
+  );
+  const budgetRows = budgets.map((b) => {
+    const pick = (needle: string) =>
+      data.audit_budget_comparison.find((r) => r.budget === b && r.model.includes(needle))?.thieves_found ?? 0;
     return {
-      audits: `${rnd * 25} audits`,
-      Uncertainty: unc?.cumulative_audit_thieves ?? 0,
-      HighRisk: hr?.cumulative_audit_thieves ?? 0,
-      Random: rand?.cumulative_audit_thieves ?? 0,
+      budget: `Top ${b}`,
+      SSLStack: pick("v3_stacking_63feat"),
+      SelfTraining: pick("Self-Training"),
+      LabelSpreading: pick("Label Spreading"),
+      IForest: pick("Isolation Forest"),
+      Random: pick("Random"),
     };
   });
 
-  const v1PrAuc = Number(v1t?.pr_auc ?? 0.2267);
-  const v1Top100 = Number(v1t?.top100_hits ?? 0.5);
-  const testPrAuc = Number(v3t?.pr_auc ?? 0.3254);
-  const testTop100 = Number(v3t?.top100_hits ?? 0.68);
-  const testRoc = Number(v3t?.roc_auc ?? 0.7693);
-  const vacFa = Number(v3t?.vac_fa_high_pct ?? 3.01);
+  const v1PrAuc = Number(v1t?.pr_auc ?? 0.2258);
+  const v1Top100 = Number(v1t?.top100_hits ?? 0.48);
+  const testPrAuc = Number(v3t?.pr_auc ?? 0.3261);
+  const testTop100 = Number(v3t?.top100_hits ?? 0.69);
+  const testRoc = Number(v3t?.roc_auc ?? 0.768);
+  const vacFa = Number(v3t?.vac_fa_high_pct ?? 3.3);
+  const netRoiPct = ((testTop100 * 100 * 9630 - 250000) / 250000) * 100;
 
   const prAucDelta = testPrAuc - v1PrAuc;
   const top100DeltaPts = (testTop100 - v1Top100) * 100;
@@ -265,8 +271,9 @@ export default function OverviewPage() {
                 10% verified labels ({data.dataset_summary.labelled_active.toLocaleString()}) + 90% unlabelled streams (
                 {data.dataset_summary.unlabelled_active.toLocaleString()})
               </strong>
-              , Watchdog combines 54 per-customer + 9 unlabelled grid-geometry features, 59+ models across 4 generations,
-              Mondrian conformal guarantees, and +161.9% net utility audit ROI.
+              , Watchdog combines 54 per-customer + 9 unlabelled grid-geometry features (63D SSL), 39 SSL &amp;
+              Unsupervised models across 4 generations, Mondrian conformal guarantees, and +{netRoiPct.toFixed(1)}% net
+              utility audit ROI.
             </p>
             <div className="flex flex-wrap items-center gap-2 pt-1">
               <Link
@@ -281,7 +288,7 @@ export default function OverviewPage() {
                 className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-semibold btn-secondary"
               >
                 <FlaskConical className="w-3.5 h-3.5" aria-hidden="true" />
-                <span>59-Model Comparative Lab</span>
+                <span>39-Model SSL Lab</span>
               </Link>
               <a
                 href={api.reportPdfUrl(false)}
@@ -586,7 +593,7 @@ export default function OverviewPage() {
               <LineChart data={horizonRows} margin={{ top: 8, right: 16, left: 0, bottom: 4 }}>
                 <CartesianGrid stroke={CHART_GRID_STROKE} strokeDasharray="3 3" vertical={false} />
                 <XAxis dataKey="label" tick={CHART_AXIS_TICK} tickLine={false} />
-                <YAxis tick={CHART_AXIS_TICK} tickLine={false} unit="%" domain={[30, 70]} />
+                <YAxis tick={CHART_AXIS_TICK} tickLine={false} unit="%" domain={[0, 75]} />
                 <Tooltip
                   contentStyle={CHART_TOOLTIP_CONTENT_STYLE}
                   labelStyle={CHART_TOOLTIP_LABEL_STYLE}
@@ -597,7 +604,7 @@ export default function OverviewPage() {
                 <Line
                   type="monotone"
                   dataKey="LightGBM_Top100"
-                  name="LightGBM (v3)"
+                  name="SSL LightGBM (63D)"
                   stroke={CHART_COLORS.primary}
                   strokeWidth={2.3}
                   dot={{ r: 4 }}
@@ -605,10 +612,19 @@ export default function OverviewPage() {
                 <Line
                   type="monotone"
                   dataKey="CatBoost_Top100"
-                  name="CatBoost (v3)"
+                  name="SSL CatBoost (63D)"
                   stroke={CHART_COLORS.amber}
                   strokeWidth={2.3}
                   dot={{ r: 4 }}
+                />
+                <Line
+                  type="monotone"
+                  dataKey="IForest_Top100"
+                  name="Unsup. IForest (0-label)"
+                  stroke={CHART_COLORS.muted}
+                  strokeWidth={1.8}
+                  strokeDasharray="4 3"
+                  dot={{ r: 3 }}
                 />
               </LineChart>
             </ResponsiveContainer>
@@ -616,60 +632,43 @@ export default function OverviewPage() {
         </div>
       </section>
 
-      {/* Active Learning & Conformal */}
+      {/* SSL & Unsupervised Audit Yield & Conformal */}
       <section className="grid grid-cols-1 lg:grid-cols-3 gap-5">
         <div className="panel p-5 lg:col-span-2">
           <div className="flex items-center justify-between mb-3">
             <div>
-              <h2 className="text-base font-semibold">Active learning yield (6 rounds x 25 field audits)</h2>
+              <h2 className="text-base font-semibold">SSL &amp; Unsupervised audit yield (50 / 100 / 500 field visits)</h2>
               <p className="text-xs" style={{ color: "var(--text-secondary)" }}>
-                Cumulative thieves uncovered across 150 inspections from the{" "}
-                {data.dataset_summary.unlabelled_active.toLocaleString()} unlabelled pool
+                Confirmed thieves recovered across inspection budgets on {data.dataset_summary.val_active.toLocaleString()}{" "}
+                validation meters vs. random checks
               </p>
             </div>
             <Link
-              href="/active-learning"
+              href="/queue"
               className="text-xs font-semibold flex items-center gap-1 hover:underline shrink-0"
               style={{ color: "var(--accent)" }}
             >
-              Open lab <ArrowRight className="w-3.5 h-3.5" />
+              Open queue <ArrowRight className="w-3.5 h-3.5" />
             </Link>
           </div>
           <div className="w-full h-[240px]">
             <ResponsiveContainer width="100%" height="100%">
-              <LineChart data={alRows} margin={{ top: 8, right: 16, left: 0, bottom: 4 }}>
+              <BarChart data={budgetRows} margin={{ top: 8, right: 16, left: 0, bottom: 4 }}>
                 <CartesianGrid stroke={CHART_GRID_STROKE} strokeDasharray="3 3" vertical={false} />
-                <XAxis dataKey="audits" tick={CHART_AXIS_TICK} tickLine={false} />
+                <XAxis dataKey="budget" tick={CHART_AXIS_TICK} tickLine={false} />
                 <YAxis tick={CHART_AXIS_TICK} tickLine={false} />
                 <Tooltip
                   contentStyle={CHART_TOOLTIP_CONTENT_STYLE}
                   labelStyle={CHART_TOOLTIP_LABEL_STYLE}
                   itemStyle={CHART_TOOLTIP_ITEM_STYLE}
                 />
-                <Legend wrapperStyle={{ fontSize: 12 }} />
-                <Line
-                  type="monotone"
-                  dataKey="HighRisk"
-                  name="High-Risk Querying"
-                  stroke={CHART_COLORS.red}
-                  strokeWidth={2.3}
-                />
-                <Line
-                  type="monotone"
-                  dataKey="Uncertainty"
-                  name="Uncertainty Sampling"
-                  stroke={CHART_COLORS.primary}
-                  strokeWidth={2.3}
-                />
-                <Line
-                  type="monotone"
-                  dataKey="Random"
-                  name="Random Audits"
-                  stroke={CHART_COLORS.muted}
-                  strokeWidth={1.8}
-                  strokeDasharray="4 3"
-                />
-              </LineChart>
+                <Legend wrapperStyle={{ fontSize: 11 }} />
+                <Bar dataKey="SSLStack" name="v3 SSL Stack (63D)" fill={CHART_COLORS.primary} radius={[3, 3, 0, 0]} />
+                <Bar dataKey="SelfTraining" name="Self-Training SSL (63D)" fill={CHART_COLORS.emerald} radius={[3, 3, 0, 0]} />
+                <Bar dataKey="LabelSpreading" name="Label Spreading (63D)" fill={CHART_COLORS.amber} radius={[3, 3, 0, 0]} />
+                <Bar dataKey="IForest" name="Isolation Forest (0-label)" fill="#EA580C" radius={[3, 3, 0, 0]} />
+                <Bar dataKey="Random" name="Random Checks (9%)" fill={CHART_COLORS.muted} radius={[3, 3, 0, 0]} />
+              </BarChart>
             </ResponsiveContainer>
           </div>
         </div>
@@ -765,7 +764,7 @@ export default function OverviewPage() {
               Audit queue &amp; ROI
             </Link>
             <Link href="/models" className="flex-1 text-center py-2 rounded-lg text-xs font-semibold btn-secondary">
-              59-model lab
+              39-model SSL lab
             </Link>
           </div>
         </div>

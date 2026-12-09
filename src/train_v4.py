@@ -9,7 +9,7 @@ Strict split hygiene (zero val/test leakage):
   4. All candidate models & stacks are selected by 5-fold StratifiedKFold OOF AP on
      `labelled` (2,716 rows) and confirmed on `val` (3,995 rows).
   5. Strict Promotion Gate: untouched `test` (7,914 rows) is scored ONCE ONLY if the best
-     v4 candidate beats v3 (`v3_stacking_54feat`: CV OOF AP 0.2542, Val AP 0.3331).
+     v4 candidate beats v3 (`v3_stacking_63feat`: CV OOF AP 0.2527, Val AP 0.3386).
 """
 from __future__ import annotations
 
@@ -29,15 +29,13 @@ from sklearn.ensemble import HistGradientBoostingClassifier
 from sklearn.linear_model import LogisticRegression, RidgeClassifierCV
 from sklearn.metrics import average_precision_score, brier_score_loss, roc_auc_score
 from sklearn.model_selection import StratifiedKFold
-from sklearn.neighbors import KNeighborsClassifier
-from sklearn.pipeline import make_pipeline
 from sklearn.preprocessing import PowerTransformer, StandardScaler
 from xgboost import XGBClassifier
 
 from src.archetypes import TheftArchetypeClassifier
 from src.conformal import MondrianConformalClassifier
 from src.ensemble_v4 import BlendedStackEnsemble, SeedBaggedClassifier, set_single_thread_recursive
-from src.evaluation import evaluate
+from src.evaluation import evaluate, expected_calibration_error, optimal_f1_threshold
 from src.features_v2 import align_and_clean_v2
 from src.features_v4 import (
     ALL_V4_FEATURE_COLUMNS,
@@ -49,7 +47,7 @@ from src.features_v4 import (
 )
 from src.minirocket_classical import ClassicalMiniRocketTransformer
 from src.monitoring import fit_drift_reference
-from src.train_v2 import expected_calibration_error, optimal_f1_threshold
+from src.ssl_models import GraphLabelSpreadingClassifier
 from src.unsupervised_features import UNSUP_FEATURE_COLUMNS, UnsupervisedGridFeaturizer
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -535,10 +533,10 @@ def run_training(force_recompute_features: bool = False) -> None:
     base_times: dict[str, float] = {}
     winner_candidates: dict[str, dict[str, object]] = {}
 
-    # 1. Pure MiniROCKET linear & ridge baselines (1,008 PPV features)
-    for r_name, r_factory, r_desc in [
-        ("v4_minirocket_logreg", lambda: _make_rocket_logreg(0.03, seed=42), "Classical MiniROCKET (1,008 PPV) + LogisticRegression(C=0.03)"),
-        ("v4_minirocket_ridge", _make_rocket_ridge, "Classical MiniROCKET (1,008 PPV) + Calibrated RidgeClassifierCV"),
+    # 1. MiniROCKET branch heads (fit on train-pool-derived quantile biases for stacking)
+    for r_name, r_factory in [
+        ("v4_minirocket_logreg", lambda: _make_rocket_logreg(0.03, seed=42)),
+        ("v4_minirocket_ridge", _make_rocket_ridge),
     ]:
         def _fit_r(X_tr, y_tr, f=r_factory):
             m = f()
@@ -546,32 +544,15 @@ def run_training(force_recompute_features: bool = False) -> None:
             return m
 
         oof, f_aps, val_p, m_full, dt = _eval_base_model_cv_and_full(X_lab_rock, y_lab, X_val_rock, skf, _fit_r)
-        row = _score_predictions(r_name, X_lab_rock.shape[1], r_desc, y_lab, oof, f_aps, y_val, val_p, vac_mask_val, dt)
-        rows.append(row)
         base_oofs[r_name], base_vals[r_name], base_models[r_name], base_times[r_name] = oof, val_p, m_full, dt
-        winner_candidates[r_name] = {
-            "model": m_full,
-            "n_tab_cols": 68,
-            "uses_rocket": True,
-            "rocket_only": True,
-            "row": row,
-        }
 
-    # 2. Tabular single-seed & 3-seed bagged base models (68D and 77D)
+    # 2. Tabular 77D Representation-SSL base models (68 grid-residual + 9 unlabelled manifold features)
     base_specs = [
-        ("lgbm_68", X_lab_68, X_val_68, 68, lambda X_tr, y_tr: CalibratedClassifierCV(_make_lgbm(42), method="sigmoid", cv=3).fit(X_tr, y_tr), "Calibrated LightGBM on 68 v4 grid-residual features"),
-        ("catboost_68", X_lab_68, X_val_68, 68, lambda X_tr, y_tr: _make_catboost(42).fit(X_tr, y_tr), "CatBoost(depth=4, iter=380) on 68 v4 grid-residual features"),
-        ("xgb_68", X_lab_68, X_val_68, 68, lambda X_tr, y_tr: CalibratedClassifierCV(_make_xgb(42), method="sigmoid", cv=3).fit(X_tr, y_tr), "Calibrated XGBoost on 68 v4 features"),
-        ("hgb_68", X_lab_68, X_val_68, 68, lambda X_tr, y_tr: CalibratedClassifierCV(_make_hgb(42), method="sigmoid", cv=3).fit(X_tr, y_tr), "Calibrated HistGradientBoosting on 68 v4 features"),
-        ("logreg_68", X_lab_68, X_val_68, 68, lambda X_tr, y_tr: _make_logreg(0.15, 42).fit(X_tr, y_tr), "PowerTransformer + LogisticRegression on 68 v4 features"),
-        ("lgbm_bag3_68", X_lab_68, X_val_68, 68, lambda X_tr, y_tr: _fit_bag3(lambda sd: CalibratedClassifierCV(_make_lgbm(sd), method="sigmoid", cv=3), X_tr, y_tr), "3-seed bagged Calibrated LightGBM on 68 v4 features"),
-        ("catboost_bag3_68", X_lab_68, X_val_68, 68, lambda X_tr, y_tr: _fit_bag3(_make_catboost, X_tr, y_tr), "3-seed bagged CatBoost on 68 v4 features"),
-        ("xgb_bag3_68", X_lab_68, X_val_68, 68, lambda X_tr, y_tr: _fit_bag3(lambda sd: CalibratedClassifierCV(_make_xgb(sd), method="sigmoid", cv=3), X_tr, y_tr), "3-seed bagged Calibrated XGBoost on 68 v4 features"),
-        ("lgbm_bag3_77", X_lab_77, X_val_77, 77, lambda X_tr, y_tr: _fit_bag3(lambda sd: CalibratedClassifierCV(_make_lgbm(sd), method="sigmoid", cv=3), X_tr, y_tr), "3-seed bagged Calibrated LightGBM on 77 v4+unsup features"),
-        ("catboost_bag3_77", X_lab_77, X_val_77, 77, lambda X_tr, y_tr: _fit_bag3(_make_catboost, X_tr, y_tr), "3-seed bagged CatBoost on 77 v4+unsup features"),
-        ("xgb_bag3_77", X_lab_77, X_val_77, 77, lambda X_tr, y_tr: _fit_bag3(lambda sd: CalibratedClassifierCV(_make_xgb(sd), method="sigmoid", cv=3), X_tr, y_tr), "3-seed bagged Calibrated XGBoost on 77 v4+unsup features"),
-        ("hgb_77", X_lab_77, X_val_77, 77, lambda X_tr, y_tr: CalibratedClassifierCV(_make_hgb(42), method="sigmoid", cv=3).fit(X_tr, y_tr), "Calibrated HistGradientBoosting on 77 v4+unsup features"),
-        ("logreg_77", X_lab_77, X_val_77, 77, lambda X_tr, y_tr: _make_logreg(0.15, 42).fit(X_tr, y_tr), "PowerTransformer + LogisticRegression on 77 v4+unsup features"),
+        ("lgbm_bag3_77", X_lab_77, X_val_77, 77, lambda X_tr, y_tr: _fit_bag3(lambda sd: CalibratedClassifierCV(_make_lgbm(sd), method="sigmoid", cv=3), X_tr, y_tr), "Representation SSL: 3-seed bagged Calibrated LightGBM on 77 v4+unsup features"),
+        ("catboost_bag3_77", X_lab_77, X_val_77, 77, lambda X_tr, y_tr: _fit_bag3(_make_catboost, X_tr, y_tr), "Representation SSL: 3-seed bagged CatBoost on 77 v4+unsup features"),
+        ("xgb_bag3_77", X_lab_77, X_val_77, 77, lambda X_tr, y_tr: _fit_bag3(lambda sd: CalibratedClassifierCV(_make_xgb(sd), method="sigmoid", cv=3), X_tr, y_tr), "Representation SSL: 3-seed bagged Calibrated XGBoost on 77 v4+unsup features"),
+        ("hgb_77", X_lab_77, X_val_77, 77, lambda X_tr, y_tr: CalibratedClassifierCV(_make_hgb(42), method="sigmoid", cv=3).fit(X_tr, y_tr), "Representation SSL: Calibrated HistGradientBoosting on 77 v4+unsup features"),
+        ("logreg_77", X_lab_77, X_val_77, 77, lambda X_tr, y_tr: _make_logreg(0.15, 42).fit(X_tr, y_tr), "Representation SSL: PowerTransformer + LogisticRegression on 77 v4+unsup features"),
     ]
 
     for b_key, Xl, Xv, n_c, fit_fn, desc in base_specs:
@@ -595,39 +576,15 @@ def run_training(force_recompute_features: bool = False) -> None:
         else "v4_minirocket_logreg"
     )
 
-    # 3. Stacked Ensembles (68D, 68D+Rocket, 68D Bagged+Rocket, 77D Bagged+Rocket)
+    # 3. 77D Representation-SSL Stacked Ensemble (+MiniROCKET)
     stack_specs = [
-        (
-            "v4_stack_68feat",
-            68,
-            ["lgbm_68", "catboost_68", "xgb_68", "hgb_68", "logreg_68"],
-            None,
-            68,
-            "OOF LogisticRegression meta-stack (LGBM+CatBoost+XGB+HGB+LogReg) on 68 v4 features",
-        ),
-        (
-            "v4_stack_68feat_rocket",
-            68 + 1008,
-            ["lgbm_68", "catboost_68", "xgb_68", "hgb_68", "logreg_68", best_rk_key],
-            best_rk_key,
-            68,
-            f"OOF Stack (5 tabular + {best_rk_key}) on 68 v4 + 1,008 MiniROCKET features",
-        ),
-        (
-            "v4_multiseed_bagged_stack_rocket",
-            68 + 1008,
-            ["lgbm_bag3_68", "catboost_bag3_68", "xgb_bag3_68", "hgb_68", "logreg_68", best_rk_key],
-            best_rk_key,
-            68,
-            f"3-seed bagged LGBM/CatBoost/XGB + HGB + LogReg + {best_rk_key} (68+1,008 feat)",
-        ),
         (
             "v4_bagged_stack_77feat_rocket",
             77 + 1008,
             ["lgbm_bag3_77", "catboost_bag3_77", "xgb_bag3_77", "hgb_77", "logreg_77", best_rk_key],
             best_rk_key,
             77,
-            f"3-seed bagged LGBM/CatBoost/XGB + HGB + LogReg + {best_rk_key} (77+1,008 feat)",
+            f"Representation SSL: 3-seed bagged LGBM/CatBoost/XGB + HGB + LogReg + {best_rk_key} (77+1,008 feat)",
         ),
     ]
 
@@ -830,12 +787,10 @@ def run_training(force_recompute_features: bool = False) -> None:
     tree_explainer_model = _make_lgbm(seed=42)
     tree_explainer_model.fit(X_lab_77, y_lab)
 
-    knn_model = CalibratedClassifierCV(
-        make_pipeline(PowerTransformer(), KNeighborsClassifier(n_neighbors=150, weights="distance", n_jobs=1)),
-        method="sigmoid",
-        cv=3,
+    graph_ssl_model = GraphLabelSpreadingClassifier(
+        n_neighbors=50, alpha=0.5, max_iter=100, max_unlabelled=4000, random_state=42
     )
-    knn_model.fit(X_lab_77, y_lab)
+    graph_ssl_model.fit(X_lab_77, y_lab, X_unlab=X_unlab_77)
 
     twin_scaler = PowerTransformer()
     twin_X_scaled = np.clip(
@@ -870,7 +825,7 @@ def run_training(force_recompute_features: bool = False) -> None:
 
     set_single_thread_recursive(winner_model)
     set_single_thread_recursive(tree_explainer_model)
-    set_single_thread_recursive(knn_model)
+    set_single_thread_recursive(graph_ssl_model)
 
     bundle = {
         "version": "4.0",
@@ -888,7 +843,7 @@ def run_training(force_recompute_features: bool = False) -> None:
         "model": winner_model,
         "n_model_features": int(winner_n_tab),
         "tree_explainer_model": tree_explainer_model,
-        "knn_model": knn_model,
+        "graph_ssl_model": graph_ssl_model,
         "twin_scaler": twin_scaler,
         "twin_X_scaled": twin_X_scaled,
         "twin_ids": lab_ids,

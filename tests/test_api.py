@@ -23,6 +23,8 @@ def test_health_and_overview() -> None:
     ov = r_ov.json()
     assert len(ov["showcase_meters"]) >= 1
     assert len(ov["leaderboard_v3"]) >= 1
+    assert len(ov["audit_budget_comparison"]) >= 1
+    assert "active_learning_curve" not in ov
     assert "v3" in ov["version_progression"]
 
 
@@ -85,7 +87,7 @@ def test_simulate_and_single_upload_forensics() -> None:
     assert up["active"] is True
 
 
-def test_batch_drift_and_active_learning() -> None:
+def test_batch_drift_and_no_active_learning() -> None:
     r_batch = client.get("/api/batch/score?scope=val&top_k=100&max_budget=500")
     assert r_batch.status_code == 200
     b = r_batch.json()
@@ -102,16 +104,10 @@ def test_batch_drift_and_active_learning() -> None:
     assert r_drift_bad.json()["overall_status"] != "Healthy"
 
     r_q = client.get("/api/active-learning/queries?strategy=uncertainty&n=5")
-    assert r_q.status_code == 200
-    queries = r_q.json()["queries"]
-    assert len(queries) == 5
+    assert r_q.status_code == 404
 
-    feedback = [{"cons_no": q["cons_no"], "label": int(q["demo_oracle_label"])} for q in queries]
-    r_retrain = client.post("/api/active-learning/retrain", json={"feedback": feedback})
-    assert r_retrain.status_code == 200
-    ret = r_retrain.json()
-    assert ret["n_added"] == 5
-    assert ret["total_labelled"] > 2716
+    r_ret = client.post("/api/active-learning/retrain", json={"feedback": []})
+    assert r_ret.status_code == 404
 
 
 def test_cases_crud_export_and_series(tmp_path, monkeypatch) -> None:
@@ -163,11 +159,20 @@ def test_research_summary_figures_report_and_samples() -> None:
     res = r_res.json()
     assert res["dataset_audit"]["raw_meters"] == 42372
     assert res["dataset_audit"]["active_meters"] == 39613
-    assert len(res["v1_leaderboard"]) == 17
+    assert len(res["v1_leaderboard"]) == 12
     assert all("owner" not in row for row in res["v1_leaderboard"])
-    assert len(res["v2_leaderboard"]) == 11
-    assert len(res["v3_leaderboard"]) == 12
-    assert len(res["v4_leaderboard"]) == 20
+    for row in res["v1_leaderboard"]:
+        p = str(row.get("paradigm", "")).lower()
+        assert any(tok in p for tok in ("semi-supervised", "unsupervised", "ssl"))
+        assert not p.startswith("supervised")
+    for row in res["master_progression"]:
+        p = str(row.get("paradigm", "")).lower()
+        assert any(tok in p for tok in ("semi-supervised", "unsupervised", "ssl", "single-feature floor"))
+        assert not p.startswith("supervised")
+    assert "v1_rf_100pct" not in res
+    assert len(res["v2_leaderboard"]) == 7
+    assert len(res["v3_leaderboard"]) == 13
+    assert len(res["v4_leaderboard"]) == 7
     assert len(res["feature_taxonomy"]) == 6
 
     serialized_v1 = str(res["v1_leaderboard"]).lower()

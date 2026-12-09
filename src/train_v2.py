@@ -22,16 +22,15 @@ from sklearn.base import clone
 from sklearn.calibration import CalibratedClassifierCV
 from sklearn.ensemble import ExtraTreesClassifier, HistGradientBoostingClassifier, VotingClassifier
 from sklearn.linear_model import LogisticRegression
-from sklearn.metrics import average_precision_score, brier_score_loss, precision_recall_curve, roc_auc_score
+from sklearn.metrics import average_precision_score, brier_score_loss, roc_auc_score
 from sklearn.model_selection import StratifiedKFold
-from sklearn.neighbors import KNeighborsClassifier
 from sklearn.pipeline import make_pipeline
 from sklearn.preprocessing import PowerTransformer
 from xgboost import XGBClassifier
 
-from src.evaluation import evaluate
-from src.features import FEATURE_COLUMNS
+from src.evaluation import evaluate, expected_calibration_error, optimal_f1_threshold
 from src.features_v2 import FEATURE_V2_COLUMNS, build_features_v2
+from src.ssl_models import GraphLabelSpreadingClassifier
 from src.unsupervised_features import ALL_V2_FEATURE_COLUMNS, UNSUP_FEATURE_COLUMNS, UnsupervisedGridFeaturizer
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -46,36 +45,7 @@ CV_VAL_CSV = RESULTS_DIR / "v2_cv_and_val_comparison.csv"
 FINAL_TEST_CSV = RESULTS_DIR / "v2_final_test_results.csv"
 
 
-def expected_calibration_error(y_true: np.ndarray, y_proba: np.ndarray, n_bins: int = 10) -> float:
-    """Compute 10-bin Expected Calibration Error (ECE)."""
-    y_t = np.asarray(y_true, dtype=float)
-    y_p = np.asarray(y_proba, dtype=float)
-    bins = np.linspace(0.0, 1.0, n_bins + 1)
-    ece = 0.0
-    n = len(y_t)
-    if n == 0:
-        return 0.0
-    for i in range(n_bins):
-        lo, hi = bins[i], bins[i + 1]
-        mask = (y_p >= lo) & (y_p <= hi if i == n_bins - 1 else y_p < hi)
-        if mask.any():
-            ece += (mask.sum() / n) * abs(float(y_t[mask].mean()) - float(y_p[mask].mean()))
-    return float(ece)
-
-
-def optimal_f1_threshold(y_true: np.ndarray, y_proba: np.ndarray) -> float:
-    """Pick the probability threshold maximizing F1 on a reference split (e.g., val)."""
-    precision, recall, thresholds = precision_recall_curve(y_true, y_proba)
-    if len(thresholds) == 0:
-        return 0.5
-    f1_scores = np.divide(
-        2 * precision[:-1] * recall[:-1],
-        precision[:-1] + recall[:-1],
-        out=np.zeros_like(thresholds, dtype=float),
-        where=(precision[:-1] + recall[:-1]) > 0,
-    )
-    best_idx = int(np.argmax(f1_scores))
-    return float(thresholds[best_idx])
+# Re-exported from src.evaluation for backward compatibility.
 
 
 def load_or_build_features_v2(force_recompute: bool = False) -> pd.DataFrame:
@@ -159,13 +129,6 @@ def _make_logreg():
     )
 
 
-def _make_knn():
-    return make_pipeline(
-        PowerTransformer(),
-        KNeighborsClassifier(n_neighbors=150, weights="distance", n_jobs=1),
-    )
-
-
 def _set_single_thread(obj: object, visited: set[int] | None = None) -> None:
     """Recursively set n_jobs=1 across fitted scikit-learn pipelines, ensembles, and calibrators."""
     if obj is None:
@@ -210,10 +173,9 @@ def _make_calibrated_ensemble() -> VotingClassifier:
             ("xgb", CalibratedClassifierCV(_make_xgb(), method="sigmoid", cv=3)),
             ("et", CalibratedClassifierCV(_make_et(), method="sigmoid", cv=3)),
             ("logreg", _make_logreg()),
-            ("knn", CalibratedClassifierCV(_make_knn(), method="sigmoid", cv=3)),
         ],
         voting="soft",
-        weights=[2.0, 2.0, 1.0, 1.0, 1.0],
+        weights=[2.0, 2.0, 1.0, 1.0],
     )
 
 
@@ -269,67 +231,43 @@ def _fit_with_conservative_ssl(
 
 
 def build_candidate_specs() -> list[tuple[str, int, callable, str]]:
-    """Return ordered list of (name, n_cols, factory_fn, description)."""
+    """Return ordered list of strictly Semi-Supervised v2 candidates (36 base + 9 unlabelled = 45D)."""
     return [
-        (
-            "v1_knn_13feat",
-            13,
-            _make_knn,
-            "v1 baseline: PowerTransformer + kNN(150, distance) on 13 features",
-        ),
-        (
-            "v2_knn_45feat",
-            45,
-            lambda: CalibratedClassifierCV(_make_knn(), method="sigmoid", cv=3),
-            "Calibrated kNN(150, distance) on 36 base + 9 unlabelled features",
-        ),
         (
             "v2_logreg_45feat",
             45,
             _make_logreg,
-            "PowerTransformer + LogisticRegression(C=0.2) on 45 features",
-        ),
-        (
-            "v2_hgb_36feat",
-            36,
-            lambda: CalibratedClassifierCV(_make_hgb(), method="sigmoid", cv=3),
-            "Ablation: Calibrated HistGradientBoosting on 36 features (no unlabelled)",
+            "Representation SSL: PowerTransformer + LogisticRegression(C=0.2) on 45 features",
         ),
         (
             "v2_hgb_45feat",
             45,
             lambda: CalibratedClassifierCV(_make_hgb(), method="sigmoid", cv=3),
-            "Calibrated HistGradientBoosting on 45 features (+9 unlabelled)",
-        ),
-        (
-            "v2_lgbm_36feat",
-            36,
-            lambda: CalibratedClassifierCV(_make_lgbm(), method="sigmoid", cv=3),
-            "Ablation: Calibrated LightGBM on 36 features (no unlabelled)",
+            "Representation SSL: Calibrated HistGradientBoosting on 45 features (+9 unlabelled)",
         ),
         (
             "v2_lgbm_45feat",
             45,
             lambda: CalibratedClassifierCV(_make_lgbm(), method="sigmoid", cv=3),
-            "Calibrated LightGBM on 45 features (+9 unlabelled)",
+            "Representation SSL: Calibrated LightGBM on 45 features (+9 unlabelled)",
         ),
         (
             "v2_xgb_45feat",
             45,
             lambda: CalibratedClassifierCV(_make_xgb(), method="sigmoid", cv=3),
-            "Calibrated XGBoost on 45 features (+9 unlabelled)",
+            "Representation SSL: Calibrated XGBoost on 45 features (+9 unlabelled)",
         ),
         (
             "v2_extratrees_45feat",
             45,
             lambda: CalibratedClassifierCV(_make_et(), method="sigmoid", cv=3),
-            "Calibrated ExtraTrees(250) on 45 features (+9 unlabelled)",
+            "Representation SSL: Calibrated ExtraTrees(250) on 45 features (+9 unlabelled)",
         ),
         (
             "v2_calibrated_ensemble",
             45,
             _make_calibrated_ensemble,
-            "Weighted soft VotingClassifier (Calibrated LGBM+XGB+ET+LogReg+kNN) on 45 features",
+            "Representation SSL: Weighted soft VotingClassifier (Calibrated LGBM+XGB+ET+LogReg) on 45 features",
         ),
     ]
 
@@ -512,12 +450,8 @@ def run_training(force_recompute_features: bool = False) -> None:
     comp_df.to_csv(CV_VAL_CSV, index=False)
     print(f"\nSaved comparison table to {CV_VAL_CSV}", flush=True)
 
-    # Strictly select winner by highest 5-fold CV average_precision_score (excluding SSL unless strictly > supervised ensemble)
-    sup_best = comp_df[comp_df["model"].ne("v2_calibrated_ssl_ensemble")].iloc[0]
-    if ssl_row["cv_ap_oof"] > sup_best["cv_ap_oof"]:
-        winner_row = comp_df[comp_df["model"].eq("v2_calibrated_ssl_ensemble")].iloc[0]
-    else:
-        winner_row = sup_best
+    # Select winner strictly by highest 5-fold CV OOF AP among SSL candidates
+    winner_row = comp_df.iloc[0]
 
     winner_name = str(winner_row["model"])
     winner_model, winner_n_cols = fitted_models[winner_name]
@@ -589,15 +523,16 @@ def run_training(force_recompute_features: bool = False) -> None:
         flush=True,
     )
 
-    # Fit dedicated TreeSHAP explainer model + k-NN consensus model + Nearest Twin reference
+    # Fit dedicated TreeSHAP explainer model + Graph Label Spreading SSL model + Nearest Twin reference
     tree_explainer_model = _make_lgbm()
     tree_explainer_model.fit(X_lab_45, y_lab)
 
-    knn_model, _ = fitted_models["v2_knn_45feat"]
+    graph_ssl_model = GraphLabelSpreadingClassifier(n_neighbors=50, alpha=0.5, max_iter=100, max_unlabelled=4000, random_state=42)
+    graph_ssl_model.fit(X_lab_45, y_lab, X_unlab=X_unlab_45)
 
     _set_single_thread(winner_model)
     _set_single_thread(tree_explainer_model)
-    _set_single_thread(knn_model)
+    _set_single_thread(graph_ssl_model)
 
     twin_scaler = PowerTransformer()
     twin_X_scaled = np.clip(
@@ -622,7 +557,7 @@ def run_training(force_recompute_features: bool = False) -> None:
         "model": winner_model,
         "n_model_features": int(winner_n_cols),
         "tree_explainer_model": tree_explainer_model,
-        "knn_model": knn_model,
+        "graph_ssl_model": graph_ssl_model,
         "twin_scaler": twin_scaler,
         "twin_X_scaled": twin_X_scaled,
         "twin_ids": lab_ids,

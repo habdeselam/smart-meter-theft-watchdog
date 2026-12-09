@@ -78,6 +78,8 @@ def test_features_v3_and_predict_invariants() -> None:
     meta = get_model_metadata()
     assert "risk_cutoffs" in meta
     assert float(meta["risk_cutoffs"]["High"]) > float(meta["risk_cutoffs"]["Watchlist"])
+    assert meta.get("n_model_features") == 63
+    assert meta.get("paradigm") == "Semi-Supervised Learning"
 
 
 def test_forensics_full_payload_and_inactive_guard() -> None:
@@ -103,6 +105,15 @@ def test_forensics_full_payload_and_inactive_guard() -> None:
     assert active_res["risk_tier"] in {"High", "Watchlist", "Low"}
     assert len(active_res["explanation"]["drivers"]) > 0
     assert len(active_res["nearest_twins"]["nearest_thieves"]) > 0
+    assert set(active_res["consensus"].keys()) == {
+        "primary_ssl",
+        "graph_ssl",
+        "unsupervised_iforest",
+        "novel_anomaly_alert",
+        "agreement",
+    }
+    assert "supervised_v2" not in active_res["consensus"]
+    assert "knn_neighbor" not in active_res["consensus"]
 
     inactive_res = analyze_meter_full(raw.iloc[[1]])
     assert inactive_res["active"] is False

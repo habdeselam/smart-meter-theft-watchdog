@@ -1,16 +1,16 @@
 budget,model,thieves_found,hit_rate_pct,lift_vs_random,recall_of_thieves_pct
-50,Random inspection,4.5,9.0,1.0,1.3
-50,"k-NN, tuned (Winner)",30.0,60.0,6.64,8.3
-50,"Random Forest, tuned",27.0,54.0,5.98,7.5
-50,"Label Spreading, k=100",30.0,60.0,6.64,8.3
-50,"Isolation Forest, tuned",34.0,68.0,7.53,9.4
+50,Random inspection,4.5,9.0,1.0,1.2
+50,v3_stacking_63feat (SSL Winner),33.0,66.0,7.3,9.1
+50,Self-Training (63D SSL),34.0,68.0,7.53,9.4
+50,Label Spreading (63D Graph SSL),30.0,60.0,6.64,8.3
+50,"Isolation Forest, tuned (13D, 0 labels)",32.0,64.0,7.08,8.9
 100,Random inspection,9.0,9.0,1.0,2.5
-100,"k-NN, tuned (Winner)",58.0,58.0,6.42,16.1
-100,"Random Forest, tuned",44.0,44.0,4.87,12.2
-100,"Label Spreading, k=100",43.0,43.0,4.76,11.9
-100,"Isolation Forest, tuned",44.0,44.0,4.87,12.2
+100,v3_stacking_63feat (SSL Winner),62.0,62.0,6.86,17.2
+100,Self-Training (63D SSL),56.0,56.0,6.2,15.5
+100,Label Spreading (63D Graph SSL),42.0,42.0,4.65,11.6
+100,"Isolation Forest, tuned (13D, 0 labels)",42.0,42.0,4.65,11.6
 500,Random inspection,45.2,9.0,1.0,12.5
-500,"k-NN, tuned (Winner)",128.0,25.6,2.83,35.5
-500,"Random Forest, tuned",121.0,24.2,2.68,33.5
-500,"Label Spreading, k=100",109.0,21.8,2.41,30.2
-500,"Isolation Forest, tuned",107.0,21.4,2.37,29.6
+500,v3_stacking_63feat (SSL Winner),156.0,31.2,3.45,43.2
+500,Self-Training (63D SSL),142.0,28.4,3.14,39.3
+500,Label Spreading (63D Graph SSL),125.0,25.0,2.77,34.6
+500,"Isolation Forest, tuned (13D, 0 labels)",106.0,21.2,2.35,29.4

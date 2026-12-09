@@ -17,7 +17,6 @@ import {
   Moon,
   RefreshCw,
   Search,
-  Sparkles,
   Sun,
   X,
   Zap,
@@ -29,10 +28,9 @@ import { MeterQuickJumpModal } from "@/components/MeterQuickJumpModal";
 const NAV_ITEMS = [
   { href: "/", label: "Overview", icon: LayoutDashboard, badge: null },
   { href: "/methodology", label: "Data & SSL Study", icon: BookOpen, badge: "SSL" },
-  { href: "/models", label: "Drift & Model Lab", icon: FlaskConical, badge: "59" },
+  { href: "/models", label: "Drift & Model Lab", icon: FlaskConical, badge: "39" },
   { href: "/queue", label: "Audit Queue & ROI", icon: ListOrdered, badge: null },
   { href: "/inspector", label: "Meter Inspector", icon: Search, badge: null },
-  { href: "/active-learning", label: "Active Learning", icon: Sparkles, badge: null },
   { href: "/grid-3d", label: "3D Grid Twin", icon: Box, badge: "3D" },
 ];
 

@@ -22,7 +22,6 @@ from src.preprocessing import is_active
 
 ROOT = Path(__file__).resolve().parent.parent
 V3_BUNDLE_PATH = ROOT / "models" / "model_v3_bundle.joblib"
-V2_BUNDLE_PATH = ROOT / "models" / "model_v2_bundle.joblib"
 DEFAULT_TARIFF_DZD_PER_KWH = 5.35
 
 __all__ = [
@@ -41,10 +40,8 @@ __all__ = [
 def _load_bundle() -> dict[str, object]:
     if V3_BUNDLE_PATH.exists():
         return joblib.load(V3_BUNDLE_PATH)
-    if V2_BUNDLE_PATH.exists():
-        return joblib.load(V2_BUNDLE_PATH)
     raise FileNotFoundError(
-        f"Neither {V3_BUNDLE_PATH} nor {V2_BUNDLE_PATH} found. Run `python -m src.train_v3` first."
+        f"SSL bundle {V3_BUNDLE_PATH} not found. Run `python -m src.train_v3` first."
     )
 
 
@@ -345,8 +342,8 @@ def _consensus_from_full(X_full: np.ndarray, X_model: np.ndarray, n_base_cols: i
     cutoffs = bundle["risk_cutoffs"]
     watch_thr = float(cutoffs["Watchlist"])
 
-    p_sup = float(bundle["model"].predict_proba(X_model)[:, 1][0]) if pred_prob is None else float(pred_prob)
-    p_knn = float(bundle["knn_model"].predict_proba(X_full)[:, 1][0])
+    p_primary = float(bundle["model"].predict_proba(X_model)[:, 1][0]) if pred_prob is None else float(pred_prob)
+    p_graph = float(bundle["graph_ssl_model"].predict_proba(X_full)[:, 1][0])
     if_score = float(X_full[0, n_base_cols])
     ref_scores = bundle["unsup_featurizer"].iforest_ref_scores_
     if_pct = float(
@@ -357,30 +354,30 @@ def _consensus_from_full(X_full: np.ndarray, X_model: np.ndarray, n_base_cols: i
         )
     )
 
-    novel_alert = bool((p_sup < watch_thr) and (if_pct >= 0.95))
+    novel_alert = bool((p_primary < watch_thr) and (if_pct >= 0.95))
     if novel_alert:
         agreement = "Zero-Day / Novel Anomaly"
-    elif (p_sup >= watch_thr) and (p_knn >= watch_thr) and (if_pct >= 0.75):
+    elif (p_primary >= watch_thr) and (if_pct >= 0.75) and (p_graph >= 0.1405):
         agreement = "High Consensus (Theft)"
-    elif (p_sup < watch_thr) and (p_knn < watch_thr) and (if_pct < 0.75):
+    elif (p_primary < watch_thr) and (p_graph < 0.1405) and (if_pct < 0.75):
         agreement = "High Consensus (Honest)"
     else:
         agreement = "Mixed Signals"
 
-    knn_name = f"v{str(bundle.get('version', '2'))[0]}_knn_{X_full.shape[1]}feat"
+    graph_tier = _classify_tier(p_graph, {"High": 0.1854, "Watchlist": 0.1405})
     return {
-        "supervised_v2": {
+        "primary_ssl": {
             "model": str(bundle["model_name"]),
-            "probability": round(p_sup, 5),
-            "tier": _classify_tier(p_sup, cutoffs),
+            "probability": round(p_primary, 5),
+            "tier": _classify_tier(p_primary, cutoffs),
         },
-        "knn_neighbor": {
-            "model": knn_name,
-            "probability": round(p_knn, 5),
-            "tier": _classify_tier(p_knn, cutoffs),
+        "graph_ssl": {
+            "model": "LabelSpreading (63D Graph SSL)",
+            "probability": round(p_graph, 5),
+            "tier": graph_tier,
         },
         "unsupervised_iforest": {
-            "model": "IsolationForest (unlabelled pool)",
+            "model": "IsolationForest (24,988 unlabelled)",
             "raw_score": round(if_score, 5),
             "percentile": round(if_pct, 4),
             "tier": "High" if if_pct >= 0.95 else ("Watchlist" if if_pct >= 0.85 else "Low"),
@@ -391,7 +388,7 @@ def _consensus_from_full(X_full: np.ndarray, X_model: np.ndarray, n_base_cols: i
 
 
 def three_model_consensus(df_single: pd.DataFrame) -> dict[str, object]:
-    """Compare supervised winner, k-NN neighbor track, and unsupervised Isolation Forest."""
+    """Compare primary SSL winner, Graph Label Spreading SSL, and unsupervised Isolation Forest."""
     row = _extract_single_row(df_single)
     bundle = _load_bundle()
     base_cols = _base_feature_columns(bundle)

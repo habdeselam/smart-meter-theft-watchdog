@@ -176,8 +176,8 @@ export default function MethodologyPage() {
             </h1>
             <p className="text-sm" style={{ color: "var(--text-secondary)" }}>
               Complete dataset forensics before and after <code className="font-mono-code">clean()</code>, stratified
-              10%/90% semi-supervised data splitting, 54 + 9 engineered features, algorithm theory, and winner selection
-              criteria.
+              10%/90% semi-supervised data splitting, 63 engineered SSL features (54 behavioral + 9 unlabelled-pool
+              peer geometry), algorithm theory, and winner selection criteria.
             </p>
           </div>
 
@@ -204,7 +204,7 @@ export default function MethodologyPage() {
               href="/models"
               className="inline-flex items-center gap-1.5 px-4 py-2 rounded-lg text-xs font-semibold btn-primary"
             >
-              <span>Explore 59-Model Lab</span>
+              <span>Explore 39-Model SSL Lab</span>
               <ArrowRight className="w-3.5 h-3.5" aria-hidden="true" />
             </Link>
           </div>
@@ -579,10 +579,10 @@ export default function MethodologyPage() {
           {/* Five SSL Mechanisms */}
           <section className="panel p-5 space-y-4">
             <div>
-              <h2 className="text-base font-semibold">Five Semi-Supervised &amp; Unlabelled-Pool Mechanisms Evaluated</h2>
+              <h2 className="text-base font-semibold">Four Semi-Supervised &amp; Unlabelled-Pool Mechanisms Evaluated</h2>
               <p className="text-xs" style={{ color: "var(--text-secondary)" }}>
                 How our pipeline tests and utilizes the 24,988 unlabelled meters across classical SSL, conformal
-                pseudo-label filtering, unlabelled geometry, cold-start anomaly detection, and active learning.
+                pseudo-label filtering, unlabelled peer geometry, and zero-label anomaly detection.
               </p>
             </div>
             <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
@@ -611,10 +611,10 @@ export default function MethodologyPage() {
           {/* Empirical SSL Diagnostic Plots */}
           <section className="panel p-5 space-y-4">
             <div>
-              <h2 className="text-base font-semibold">Empirical Semi-Supervised &amp; Label-Budget Diagnostics</h2>
+              <h2 className="text-base font-semibold">Empirical Semi-Supervised &amp; Feature-Representation Diagnostics</h2>
               <p className="text-xs" style={{ color: "var(--text-secondary)" }}>
-                Direct diagnostics showing why naive hard pseudo-labelling fails under 13D class overlap while
-                conformal-filtered SSL, unlabelled representations, and active learning succeed.
+                Direct diagnostics showing why naive bidirectional pseudo-labelling fails under 13D class overlap while
+                honest-only self-training, conformal SSL filtering, and 9D unlabelled representations succeed.
               </p>
             </div>
             <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
@@ -632,14 +632,14 @@ export default function MethodologyPage() {
               />
               <FigureCard
                 filename="ls_02_transduction_analysis.png"
-                title="Laplacian Prior Dilution vs. Supervised k-NN"
+                title="Laplacian Prior Dilution in Sparse 13D Graph"
                 caption="Only 0.90% of graph nodes start with label 1, pulling transduced probabilities toward the 91% honest prior."
                 onZoom={setLightbox}
               />
               <FigureCard
-                filename="rf100_01_learning_curve.png"
-                title="10% to 100% Label-Budget Ceiling"
-                caption="Quantifies the label-scarcity gap on 13 features (0.2528 at 10% vs 0.3203 PR-AUC oracle at 100% labels)."
+                filename="diag_02_shap_global.png"
+                title="Global SHAP Attribution Across 63 SSL Features"
+                caption="TreeSHAP importance balances per-customer consumption ratios, seasonal collapses, and unlabelled peer-geometry features."
                 onZoom={setLightbox}
               />
             </div>
@@ -671,9 +671,9 @@ export default function MethodologyPage() {
           <section className="panel p-5 space-y-4">
             <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-3">
               <div>
-                <h2 className="text-base font-semibold">Complete 54 Base + 9 Unlabelled Feature Catalog</h2>
+                <h2 className="text-base font-semibold">Complete 63-Feature SSL Catalog (54 Behavioral + 9 Unlabelled)</h2>
                 <p className="text-xs" style={{ color: "var(--text-secondary)" }}>
-                  5 live per-customer feature families plus 9 auxiliary unlabelled peer-geometry features.
+                  5 per-customer behavioral families plus 9 live unlabelled-pool peer-geometry features.
                 </p>
               </div>
 
@@ -781,7 +781,7 @@ export default function MethodologyPage() {
             <div>
               <h2 className="text-base font-semibold">Winner Selection Criteria &amp; Anti-Leakage Protocol</h2>
               <p className="text-xs" style={{ color: "var(--text-secondary)" }}>
-                Pre-registered rules governing how `v3_stacking_54feat` was selected and why v4 challengers were held at
+                Pre-registered rules governing how `v3_stacking_63feat` was selected and why v4 challengers were held at
                 the promotion gate.
               </p>
             </div>

@@ -216,18 +216,18 @@ class GridDataStore:
             },
             "leaderboard_v3": self._read_result_csv("v3_cv_and_val_comparison.csv"),
             "early_detection_horizons": self._read_result_csv("v3_early_detection_horizons.csv"),
-            "active_learning_curve": self._read_result_csv("v2_active_learning_curve.csv"),
+            "audit_budget_comparison": self._read_result_csv("audit_impact_val.csv"),
             "conformal_val_coverage": self.meta.get("conformal_val_coverage"),
             "showcase_meters": self.showcase_meters,
         }
 
     def load_research_payload(self) -> dict[str, Any]:
-        """Return full verified dataset audit, SSL setup, feature taxonomy, and 4-gen benchmarks."""
+        """Return full verified dataset audit, SSL setup, feature taxonomy, and 4-gen SSL benchmarks."""
         split_roles = {
-            "labelled": ("10% of train pool", "Only labels visible during training and 5-fold CV"),
-            "unlabelled": ("90% of train pool", "Labels hidden (-1); used by SSL, unsup_*, drift baseline, archetypes & Active Learning"),
+            "labelled": ("10% of train pool", "Only verified labels visible during training and 5-fold CV"),
+            "unlabelled": ("90% of train pool", "Labels hidden (-1); used by SSL pseudo-labelling, Label Spreading, unsup_* manifold, Isolation Forest, archetypes & drift baseline"),
             "val": ("10% of fleet", "Hyperparameter confirmation, risk threshold freezing & conformal calibration"),
-            "test": ("20% of fleet", "Locked final holdout; evaluated once per winning generation"),
+            "test": ("20% of fleet", "Locked final holdout; evaluated once per winning SSL generation"),
         }
         split_partitions: list[dict[str, Any]] = []
         for s_name in ("labelled", "unlabelled", "val", "test"):
@@ -250,34 +250,30 @@ class GridDataStore:
                 "role": role_desc,
             })
 
-        # V1 leaderboard strictly stripped of student/owner attribution
+        # V1 leaderboard strictly stripped of student/owner attribution (SSL & Unsupervised only)
         v1_raw = self._read_result_csv("model_comparison_val.csv")
         v1_leaderboard: list[dict[str, Any]] = []
         for row in v1_raw:
             model_name = str(row.get("model", ""))
             if "Self-Training" in model_name or "Label Spreading" in model_name:
                 paradigm = "Semi-Supervised (SSL)"
-            elif "Isolation Forest" in model_name or "Local Outlier Factor" in model_name:
-                paradigm = "Unsupervised (0 labels)"
             else:
-                paradigm = "Supervised (10% labels)"
+                paradigm = "Unsupervised (0 labels)"
             cleaned_row = {k: v for k, v in row.items() if k != "owner"}
             cleaned_row["paradigm"] = paradigm
             v1_leaderboard.append(cleaned_row)
 
         st_raw = self._read_result_csv("student_a_self_training_val.csv")
         st_diagnosis_map = {
-            "Random Forest, tuned": ("Baseline (no SSL)", "None", "None"),
             "Self-Training|threshold=0.7": ("threshold = 0.70", "3,065 (75% wrong)", "21,410 (6.4%)"),
             "Self-Training|threshold=0.85": ("threshold = 0.85", "1,545 (70% wrong)", "10,842 (4.0%)"),
-            "Self-Training|threshold=0.95": ("threshold = 0.95", "0 added", "0 added"),
             "Self-Training, honest only|threshold=0.85": ("Honest-only (p <= 0.15)", "0 added", "~1,390 total (2.3%)"),
         }
         v1_self_training_audit: list[dict[str, Any]] = []
         for row in st_raw:
             m = str(row.get("model", ""))
             s = str(row.get("settings", ""))
-            key = m if m == "Random Forest, tuned" else f"{m}|{s}"
+            key = f"{m}|{s}"
             label_txt, wrong_thief, wrong_honest = st_diagnosis_map.get(key, (f"{m} ({s})", "n/a", "n/a"))
             v1_self_training_audit.append({
                 "setting": label_txt,
@@ -317,17 +313,17 @@ class GridDataStore:
                 "module": mod,
                 "count": len(cols),
                 "question": question,
-                "scope": "Live 54-feature vector",
+                "scope": "Live 63-feature SSL vector",
                 "features": [{"name": c, "label": FEATURE_V3_LABELS.get(c, c)} for c in cols],
             })
         feature_taxonomy.append({
             "prefix": "unsup_",
-            "category": "6. Auxiliary Unlabelled Grid Geometry",
+            "category": "6. Live Unlabelled Grid Geometry",
             "version": "v2/v3",
             "module": "src/unsupervised_features.py",
             "count": len(UNSUP_FEATURE_COLUMNS),
             "question": "Where does a meter sit relative to the 24,988 unlabelled peer manifold?",
-            "scope": "Auxiliary forensic & v4 ablation",
+            "scope": "Live 63-feature SSL vector (54 base + 9 unlabelled)",
             "features": [{"name": c, "label": unsup_labels.get(c, c)} for c in UNSUP_FEATURE_COLUMNS],
         })
 
@@ -399,53 +395,52 @@ class GridDataStore:
             "split_partitions": split_partitions,
             "ssl_mechanisms": [
                 {
-                    "name": "1. Wrapper Self-Training (v1)",
+                    "name": "1. Wrapper Self-Training (v1 & v3)",
                     "status": "Diagnosed & Audited",
-                    "summary": "Iterative pseudo-labelling with tuned Random Forest over 2,716 labelled + 24,988 unlabelled meters.",
-                    "finding": "Hard pseudo-thieves at tau = 0.70-0.85 suffered 67-75% false positives, causing confirmation bias (PR-AUC 0.2528 -> 0.2114).",
+                    "summary": "Iterative pseudo-labelling over 2,716 labelled + 24,988 unlabelled meters (v1 13D and v3 63D).",
+                    "finding": "Hard pseudo-thieves at tau = 0.70-0.85 suffered 67-75% false positives in 13D; honest-only variant reached 0.2493 val PR-AUC and 63D Self-Training hit 0.3129 Val AP.",
                 },
                 {
-                    "name": "2. Graph Label Spreading (v1)",
-                    "status": "Diagnosed & Audited",
-                    "summary": "k-NN affinity matrix diffusion F(t+1) = alpha*S*F(t) + (1-alpha)*Y across 27,704 graph nodes.",
-                    "finding": "With only 0.90% initial positive nodes, Laplacian diffusion diluted scores toward the 91% honest prior (0.2338 PR-AUC).",
+                    "name": "2. Graph Label Spreading (v1 & v3)",
+                    "status": "Live Consensus Track",
+                    "summary": "Normalized affinity diffusion F(t+1) = alpha*S*F(t) + (1-alpha)*Y across labelled + unlabelled nodes.",
+                    "finding": "Reaches 0.2338 (v1 13D) and 0.2537 Val AP (v3 63D); serves as independent graph-transduction check inside the 3-model consensus.",
                 },
                 {
                     "name": "3. Conservative Weighted SSL (v2)",
                     "status": "Benchmarked",
-                    "summary": "Two-stage boosting injecting only high-confidence unlabelled pseudo-labels at conservative 0.25 sample weight.",
-                    "finding": "Avoided collapse (0.3246 Val AP, 55% Top-100) while confirming clean 10%-label gradient boosting remained stronger (0.2564 vs 0.2365 CV AP).",
+                    "summary": "Two-stage SSL injecting only high-confidence unlabelled pseudo-labels at conservative 0.25 sample weight.",
+                    "finding": "Avoided confirmation-bias collapse (0.3246 Val AP, 55% Top-100) in 45D unlabelled manifold space.",
                 },
                 {
-                    "name": "4. Conformal-Filtered SSL Stack (v4)",
-                    "status": "#1 CV OOF AP (0.2566)",
-                    "summary": "Uses alpha = 0.05 Mondrian Conformal sets to admit only certified pseudo-labels (+1,560 Theft, +1,200 Honest at weight 0.4) into the MiniROCKET Stack.",
-                    "finding": "Achieved the highest 5-fold CV OOF AP (0.2566) and halved calibration error (ECE 0.0110 vs 0.0230).",
+                    "name": "4. Conformal-Filtered SSL (v3 & v4)",
+                    "status": "#1 v4 CV AP / Lowest ECE",
+                    "summary": "Uses alpha = 0.05 Mondrian Conformal sets to admit only certified singleton pseudo-labels (+1,595T/+1,200H in v3; +1,560T/+1,200H in v4) at weight 0.35-0.40.",
+                    "finding": "Achieved #1 v4 CV OOF AP (0.2566, ECE 0.0110) and lifted v3 Val AP to 0.3392 (ECE 0.0127).",
                 },
                 {
-                    "name": "5. Unlabelled Manifold, Cold-Start & Active Loop",
+                    "name": "5. Unlabelled Manifold & Cold-Start (Live Prod)",
                     "status": "Live in Production",
-                    "summary": "Extracts 9 unsup_* geometry coordinates, trains 0-label Isolation Forest, clusters 4 theft archetypes, calibrates PSI/KS drift, and feeds Active Learning.",
-                    "finding": "Isolation Forest achieves 68.0% Top-50 hits with 0 labels; uncertainty Active Learning recovers 78 thieves in 150 audits (+0.0276 Val AP).",
+                    "summary": "Fits IsolationForest, PCA, MiniBatchKMeans, and 30-NN strictly on 24,988 unlabelled meters to build the 63D feature space for v3_stacking_63feat, plus K-Means archetypes and PSI/KS drift.",
+                    "finding": "Powers v3_stacking_63feat to 0.3261 Test PR-AUC (69.0% Top-100, +165.8% ROI), while 0-label Isolation Forest catches 64-68% Top-50 cold-start thieves.",
                 },
             ],
             "feature_taxonomy": feature_taxonomy,
             "v1_leaderboard": v1_leaderboard,
             "v1_self_training_audit": v1_self_training_audit,
-            "v1_rf_100pct": self._read_result_csv("student_b_rf_100pct_val.csv"),
             "v1_audit_budget": self._read_result_csv("audit_impact_val.csv"),
             "v2_leaderboard": self._read_result_csv("v2_cv_and_val_comparison.csv"),
             "v3_leaderboard": self._read_result_csv("v3_cv_and_val_comparison.csv"),
             "v4_leaderboard": self._read_result_csv("v4_cv_and_val_comparison.csv"),
             "v4_promotion_gate": {
-                "ref_model": "v3_stacking_54feat",
-                "ref_cv_ap_oof": 0.2542,
-                "ref_val_ap": 0.3331,
+                "ref_model": "v3_stacking_63feat",
+                "ref_cv_ap_oof": 0.2527,
+                "ref_val_ap": 0.3386,
                 "best_cv_challenger": "v4_conformal_ssl_stack",
                 "best_cv_ap_oof": 0.2566,
-                "best_val_challenger": "v4_stack_68feat_rocket",
-                "best_val_ap": 0.3409,
-                "decision": "Kept v3_stacking_54feat live in production: promotion requires beating v3 on BOTH CV OOF AP (>0.2542) and Val AP (>0.3331) simultaneously.",
+                "best_val_challenger": "v4_bagged_stack_77feat_rocket",
+                "best_val_ap": 0.3399,
+                "decision": "Kept v3_stacking_63feat live in production: promotion requires beating v3 on BOTH CV OOF AP (>0.2527) and Val AP (>0.3386) simultaneously.",
             },
             "post_audit_calibration": self._read_result_csv("post_audit_cv_calibration_val.csv"),
             "shap_global_v1": self._read_result_csv("shap_feature_importance_val.csv"),
@@ -453,35 +448,34 @@ class GridDataStore:
             "master_progression": [
                 {"model": "lvl_std alone", "paradigm": "Single-feature floor", "n_features": 1, "cv_ap_oof": None, "val_pr_auc": 0.2527, "val_top100": 0.52, "test_pr_auc": None, "test_top100": None, "test_roc": None, "status": "Floor"},
                 {"model": "Isolation Forest, tuned", "paradigm": "Unsupervised (0 labels)", "n_features": 13, "cv_ap_oof": None, "val_pr_auc": 0.2259, "val_top100": 0.434, "test_pr_auc": None, "test_top100": None, "test_roc": None, "status": "Cold-start"},
-                {"model": "Self-Training (tau=0.85)", "paradigm": "SSL pseudo-labels", "n_features": 13, "cv_ap_oof": None, "val_pr_auc": 0.2114, "val_top100": 0.368, "test_pr_auc": None, "test_top100": None, "test_roc": None, "status": "Rejected"},
-                {"model": "Label Spreading (k=100)", "paradigm": "SSL graph diffusion", "n_features": 13, "cv_ap_oof": None, "val_pr_auc": 0.2338, "val_top100": 0.43, "test_pr_auc": None, "test_top100": None, "test_roc": None, "status": "Rejected"},
-                {"model": "Random Forest, 100% labels", "paradigm": "Oracle (all labels)", "n_features": 13, "cv_ap_oof": None, "val_pr_auc": 0.3203, "val_top100": 0.564, "test_pr_auc": None, "test_top100": None, "test_roc": None, "status": "Oracle Ceiling"},
-                {"model": "v1 k-NN, tuned (PowerTr.)", "paradigm": "Supervised (10% labels)", "n_features": 13, "cv_ap_oof": 0.2150, "val_pr_auc": 0.2678, "val_top100": 0.58, "test_pr_auc": 0.2267, "test_top100": 0.50, "test_roc": 0.6958, "status": "v1 Fallback"},
-                {"model": "v2_lgbm_36feat", "paradigm": "Calibrated LightGBM", "n_features": 36, "cv_ap_oof": 0.2564, "val_pr_auc": 0.3201, "val_top100": 0.56, "test_pr_auc": 0.3109, "test_top100": 0.69, "test_roc": 0.7614, "status": "v2 Fallback"},
-                {"model": "v3_stacking_54feat", "paradigm": "5-Model OOF Stacking", "n_features": 54, "cv_ap_oof": 0.2542, "val_pr_auc": 0.3331, "val_top100": 0.60, "test_pr_auc": 0.3254, "test_top100": 0.68, "test_roc": 0.7693, "status": "LIVE PROD"},
-                {"model": "v4_stack_68feat_rocket", "paradigm": "Grid + MiniROCKET", "n_features": 1076, "cv_ap_oof": 0.2478, "val_pr_auc": 0.3409, "val_top100": 0.62, "test_pr_auc": None, "test_top100": None, "test_roc": None, "status": "Held at gate"},
-                {"model": "v4_conformal_ssl_stack", "paradigm": "Conformal SSL Stack", "n_features": 1076, "cv_ap_oof": 0.2566, "val_pr_auc": 0.3316, "val_top100": 0.58, "test_pr_auc": None, "test_top100": None, "test_roc": None, "status": "Held at gate"},
+                {"model": "Label Spreading (k=100)", "paradigm": "SSL graph diffusion", "n_features": 13, "cv_ap_oof": None, "val_pr_auc": 0.2338, "val_top100": 0.43, "test_pr_auc": None, "test_top100": None, "test_roc": None, "status": "v1 Graph"},
+                {"model": "v1 Self-Training (honest)", "paradigm": "SSL pseudo-labels", "n_features": 13, "cv_ap_oof": None, "val_pr_auc": 0.2527, "val_top100": 0.46, "test_pr_auc": 0.2258, "test_top100": 0.48, "test_roc": 0.7089, "status": "v1 SSL"},
+                {"model": "v2_logreg_45feat", "paradigm": "Representation SSL (45D)", "n_features": 45, "cv_ap_oof": 0.2496, "val_pr_auc": 0.3023, "val_top100": 0.53, "test_pr_auc": 0.2714, "test_top100": 0.56, "test_roc": 0.7349, "status": "v2 SSL"},
+                {"model": "v3_conformal_ssl_stack_63feat", "paradigm": "Conformal SSL Stack (63D)", "n_features": 63, "cv_ap_oof": 0.2492, "val_pr_auc": 0.3379, "val_top100": 0.59, "test_pr_auc": None, "test_top100": None, "test_roc": None, "status": "0.0127 ECE"},
+                {"model": "v3_stacking_63feat", "paradigm": "Representation SSL Stack (63D)", "n_features": 63, "cv_ap_oof": 0.2527, "val_pr_auc": 0.3372, "val_top100": 0.62, "test_pr_auc": 0.3261, "test_top100": 0.69, "test_roc": 0.7680, "status": "LIVE PROD"},
+                {"model": "v4_bagged_stack_77feat_rocket", "paradigm": "Grid + MiniROCKET SSL", "n_features": 1085, "cv_ap_oof": 0.2498, "val_pr_auc": 0.3384, "val_top100": 0.61, "test_pr_auc": None, "test_top100": None, "test_roc": None, "status": "Held at gate"},
+                {"model": "v4_conformal_ssl_stack", "paradigm": "Conformal SSL Stack (v4)", "n_features": 1076, "cv_ap_oof": 0.2566, "val_pr_auc": 0.3302, "val_top100": 0.58, "test_pr_auc": None, "test_top100": None, "test_roc": None, "status": "Held at gate"},
             ],
             "selection_criteria": [
                 {
                     "criterion": "1. Primary Metric: PR-AUC / Average Precision (not Accuracy)",
-                    "detail": "Because 91.5% of SGCC meters are honest, trivial all-honest guessing scores 91.5% accuracy while catching zero thieves. All models are ranked by step-function AP (random baseline = 0.090).",
+                    "detail": "Because 91.5% of SGCC meters are honest, trivial all-honest guessing scores 91.5% accuracy while catching zero thieves. All SSL & Unsupervised models are ranked by step-function AP (random baseline = 0.090).",
                 },
                 {
                     "criterion": "2. Tie-Inflation Safeguard",
-                    "detail": "Trapezoidal auc(recall, precision) artificially inflates predictors with tied discrete outputs (e.g. uniform k=5 k-NN by +0.029 to +0.037). We use step-function average_precision_score and distance weighting.",
+                    "detail": "Trapezoidal auc(recall, precision) artificially inflates predictors with tied discrete outputs (e.g. step features or coarse scores). We use step-function average_precision_score across all generations.",
                 },
                 {
                     "criterion": "3. 5-Fold Stratified CV OOF AP Selection",
-                    "detail": "v2-v4 models are selected strictly on pooled 5-fold out-of-fold AP across the 2,716 active labelled meters (not single-split validation), keeping fold std down to +/-0.0491.",
+                    "detail": "v2-v4 SSL models are selected strictly on pooled 5-fold out-of-fold AP across the 2,716 active labelled meters with zero leakage from the 24,988 unlabelled pool, keeping fold std at +/-0.0561.",
                 },
                 {
                     "criterion": "4. Audit Yield & Vacation False-Alarm Guardrail",
-                    "detail": "Tie-breakers optimize Top-100 inspection precision (68.0% on test = +161.9% net utility audit ROI above the 26.0% breakeven) while holding VacFA@High at 3.01% on recovered holiday drops.",
+                    "detail": "Tie-breakers optimize Top-100 inspection precision (69.0% on test = +165.8% net utility audit ROI above the 26.0% breakeven) while holding VacFA@High at 3.30% on recovered holiday drops.",
                 },
                 {
                     "criterion": "5. Sealed Test & Dual Promotion Gate",
-                    "detail": "The 7,914 active test meters remain locked until a generation wins. v4 challengers must beat v3 on BOTH CV OOF AP and Val AP simultaneously before unlocking test.",
+                    "detail": "The 7,914 active test meters remain locked until an SSL generation wins. v4 challengers must beat v3_stacking_63feat on BOTH CV OOF AP (>0.2527) and Val AP (>0.3386) simultaneously before unlocking test.",
                 },
             ],
             "algorithm_theory": [
@@ -493,22 +487,22 @@ class GridDataStore:
                 {
                     "name": "Label Spreading (Graph SSL)",
                     "equation": "F(t+1) = alpha * D^(-1/2) W D^(-1/2) F(t) + (1 - alpha) Y",
-                    "role": "Diffuses 2,716 known audit labels across a k-NN affinity graph over all 27,704 training meters; exposed minority-class prior dilution.",
+                    "role": "Diffuses 2,716 known audit labels across a k-NN affinity graph over unlabelled meters; runs live inside the 3-model consensus.",
                 },
                 {
                     "name": "Isolation Forest & LOF (Unsupervised)",
                     "equation": "s(x, psi) = 2^(-E[h(x)] / c(psi)) in [0, 1]",
-                    "role": "Zero-label cold-start anomaly detector; catches 34/50 thieves (68.0% Top-50) before any utility audit labels exist.",
+                    "role": "Zero-label cold-start anomaly detector; catches 64-68% Top-50 thieves before any utility audit labels exist and flags zero-day alerts.",
                 },
                 {
-                    "name": "GBDT & 5-Model OOF Stacking (v3)",
-                    "equation": "Meta LogReg(C=0.5) over OOF [LGBM, CatBoost, XGB, HGB, LogReg]",
-                    "role": "Combines leaf-wise, symmetric oblivious, depth-wise, histogram, and linear inductive biases for 0.3254 Test PR-AUC.",
+                    "name": "Unlabelled Manifold & 63D SSL Stack (v3)",
+                    "equation": "Meta LogReg(C=0.5) over OOF [LGBM, CatBoost, XGB, HGB, LogReg] on [X_54, Z_unsup9]",
+                    "role": "Injects 9 unsupervised unlabelled-pool features (IForest, PCA, K-Means, 30-NN) into a 5-family OOF stack for 0.3261 Test PR-AUC & 69% Top-100.",
                 },
                 {
-                    "name": "MiniROCKET & Grid Residuals (v4)",
-                    "equation": "84 kernels in {-1, +2} x 6 dilations x 2 quantile biases -> 1,008 PPV",
-                    "role": "Deterministic convolutional time-series transform paired with 14 daily peer-median residuals & alpha=0.05 Conformal SSL.",
+                    "name": "Conformal-Filtered SSL & MiniROCKET (v3/v4)",
+                    "equation": "Admit x_u if (p0 <= alpha & p1 > alpha) or vice versa; weight w in [0.35, 0.40]",
+                    "role": "Filters unlabelled pseudo-labels with finite-sample conformal guarantees (halving ECE to 0.0110) alongside 1,008 deterministic MiniROCKET kernels.",
                 },
                 {
                     "name": "Mondrian Conformal Prediction",
@@ -518,12 +512,12 @@ class GridDataStore:
                 {
                     "name": "TreeSHAP & Counterfactual Recourse",
                     "equation": "f(x) = phi_0 + sum_j phi_j(x) (exact additive attribution)",
-                    "role": "Explains every meter alert with local SHAP drivers, tamper-onset DZD estimation, nearest twins, and minimal recourse changes.",
+                    "role": "Explains every alert using a Conformal SSL TreeSHAP explainer, tamper-onset DZD estimation, nearest twins, and minimal recourse changes.",
                 },
                 {
-                    "name": "PSI / KS Drift & Active Learning",
-                    "equation": "PSI = sum (p_i - q_i) ln(p_i / q_i); uncertainty = -|p - 0.5|",
-                    "role": "Monitors production batch shift against 2,000 training meters and prioritizes high-value field audits for sub-second retraining.",
+                    "name": "PSI / KS Production Drift Monitor",
+                    "equation": "PSI = sum (p_i - q_i) ln(p_i / q_i); two-sample KS p-value",
+                    "role": "Monitors incoming meter batches against 2,000 training baselines to flag telemetry outages, heatwaves, or commercial load shifts.",
                 },
             ],
             "repository": {

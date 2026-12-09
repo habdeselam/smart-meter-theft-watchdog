@@ -1,21 +1,8 @@
 model,n_features,description,cv_ap_oof,cv_ap_mean,cv_ap_std,cv_roc_auc,val_ap,val_pr_auc_trap,val_roc_auc,val_top100_hits,val_f1_opt,val_brier,val_ece,val_watch_thr,val_high_thr,vac_fa_high_pct,vac_fa_watch_pct,elapsed_s
 v4_conformal_ssl_stack,1076,"Conformal SSL (alpha=0.05, +1560 Theft / +1200 Honest pseudo-labels, w=0.4) + Rocket Stack",0.2566,0.2885,0.0735,0.7315,0.3316,0.3302,0.7731,0.58,0.3727,0.0716,0.011,0.1381,0.436,3.09,18.34,254.41
-v4_catboost_bag3_68,68,3-seed bagged CatBoost on 68 v4 features,0.2516,0.2823,0.0777,0.7321,0.3296,0.3281,0.7742,0.59,0.3681,0.072,0.015,0.1795,0.3192,3.47,11.78,22.3
-v4_multiseed_bagged_stack_rocket,1076,"3-seed bagged LGBM/CatBoost/XGB + HGB + LogReg + v4_minirocket_logreg (68+1,008 feat)",0.2512,0.2831,0.0654,0.7319,0.3399,0.3385,0.7822,0.62,0.3752,0.0721,0.0294,0.1369,0.3065,2.7,13.32,100.75
 v4_bagged_stack_77feat_rocket,1085,"3-seed bagged LGBM/CatBoost/XGB + HGB + LogReg + v4_minirocket_logreg (77+1,008 feat)",0.2498,0.2805,0.0604,0.7355,0.3399,0.3384,0.7847,0.61,0.3816,0.0722,0.03,0.1231,0.2927,3.09,16.8,115.93
 v4_logreg_77,77,PowerTransformer + LogisticRegression on 77 v4+unsup features,0.2497,0.2649,0.0611,0.7317,0.3134,0.3115,0.7703,0.53,0.3719,0.0722,0.0047,0.1737,0.3828,3.67,14.09,11.73
-v4_stack_68feat,68,OOF LogisticRegression meta-stack (LGBM+CatBoost+XGB+HGB+LogReg) on 68 v4 features,0.249,0.2807,0.0588,0.7315,0.3392,0.3377,0.7814,0.61,0.3734,0.0721,0.0302,0.135,0.3175,2.9,13.13,45.43
-v4_stack_68feat_rocket,1076,"OOF Stack (5 tabular + v4_minirocket_logreg) on 68 v4 + 1,008 MiniROCKET features",0.2478,0.2778,0.065,0.7305,0.3409,0.3395,0.7821,0.62,0.3765,0.0721,0.0301,0.1386,0.3075,2.7,13.13,46.4
-v4_logreg_68,68,PowerTransformer + LogisticRegression on 68 v4 features,0.2466,0.2626,0.0556,0.722,0.3151,0.3126,0.7662,0.52,0.3744,0.0721,0.0053,0.1624,0.3678,3.47,15.44,8.17
 v4_catboost_bag3_77,77,3-seed bagged CatBoost on 77 v4+unsup features,0.2457,0.2759,0.0757,0.7325,0.3192,0.3174,0.7692,0.6,0.3628,0.0723,0.0116,0.1494,0.3236,3.09,18.15,25.17
-v4_catboost_68,68,"CatBoost(depth=4, iter=380) on 68 v4 grid-residual features",0.2443,0.2695,0.0765,0.7275,0.3292,0.3274,0.7714,0.59,0.3708,0.0719,0.0143,0.1467,0.3241,3.67,16.41,8.11
 v4_lgbm_bag3_77,77,3-seed bagged Calibrated LightGBM on 77 v4+unsup features,0.2382,0.2574,0.0392,0.7331,0.3286,0.3275,0.7763,0.54,0.3664,0.0726,0.0172,0.1749,0.2988,2.9,14.09,10.86
 v4_xgb_bag3_77,77,3-seed bagged Calibrated XGBoost on 77 v4+unsup features,0.2354,0.2548,0.0422,0.7342,0.3194,0.3178,0.7749,0.56,0.3625,0.0727,0.0229,0.1478,0.3328,3.47,16.22,53.15
-v4_xgb_68,68,Calibrated XGBoost on 68 v4 features,0.2354,0.2562,0.0447,0.7328,0.3168,0.3154,0.7739,0.57,0.3555,0.0726,0.02,0.1481,0.3551,2.7,17.37,16.12
-v4_lgbm_bag3_68,68,3-seed bagged Calibrated LightGBM on 68 v4 features,0.2339,0.2537,0.0466,0.734,0.3257,0.3245,0.7738,0.55,0.3607,0.0726,0.0152,0.188,0.3089,2.7,11.78,10.44
-v4_xgb_bag3_68,68,3-seed bagged Calibrated XGBoost on 68 v4 features,0.2339,0.2527,0.0441,0.7335,0.3158,0.3144,0.773,0.56,0.3602,0.0727,0.0196,0.1543,0.3543,2.9,15.83,49.33
-v4_lgbm_68,68,Calibrated LightGBM on 68 v4 grid-residual features,0.2329,0.2476,0.043,0.7329,0.3253,0.3242,0.7728,0.54,0.3609,0.0727,0.0155,0.1927,0.3097,2.9,11.2,3.49
 v4_hgb_77,77,Calibrated HistGradientBoosting on 77 v4+unsup features,0.2282,0.2455,0.0387,0.7221,0.322,0.3209,0.7739,0.52,0.3593,0.0735,0.0219,0.1557,0.2748,3.28,18.92,13.96
-v4_hgb_68,68,Calibrated HistGradientBoosting on 68 v4 features,0.2258,0.2411,0.0401,0.7261,0.3212,0.3201,0.7684,0.53,0.354,0.0734,0.0194,0.1752,0.2854,2.9,14.09,9.44
-v4_minirocket_logreg,1008,"Classical MiniROCKET (1,008 PPV) + LogisticRegression(C=0.03)",0.1761,0.1936,0.0533,0.6465,0.2154,0.2132,0.6817,0.37,0.2732,0.0778,0.0053,0.1204,0.2449,5.98,27.8,0.96
-v4_minirocket_ridge,1008,"Classical MiniROCKET (1,008 PPV) + Calibrated RidgeClassifierCV",0.1734,0.1961,0.0553,0.6405,0.1975,0.1953,0.6692,0.34,0.2602,0.0789,0.0113,0.1117,0.2018,5.41,30.5,15.77

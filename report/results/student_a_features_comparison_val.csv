@@ -1,5 +1,4 @@
 model,settings,pr_auc,pr_auc std,top100_hits,f1 at 0.5,roc_auc,f1 threshold
-"Random Forest, tuned, lvl_ only (Student A)","min_samples_leaf=50, max_features=sqrt",0.23495999999999997,0.0029039628096792086,0.434,0.23988000000000004,0.6851800000000001,
-"Random Forest, tuned, drop_ only (Student B)","min_samples_leaf=50, max_features=sqrt",0.14212,0.0008043631020876093,0.194,0.21186,0.62726,
-"Random Forest, tuned, all 13 (build_features)","min_samples_leaf=50, max_features=sqrt",0.2528,0.0032657311585615892,0.454,0.25917999999999997,0.7061999999999999,
-"Random Forest, tuned, all 13 + miss_gap_ratio","min_samples_leaf=50, max_features=sqrt",0.24980000000000002,0.0023334523779156126,0.45600000000000007,0.2653,0.71466,
+"Label Spreading SSL, lvl_ only (7)","PowerTransformer, k=100, alpha=0.5",0.2272,0.0,0.49,0.0,0.6759,0.1499
+"Label Spreading SSL, drop_ only (6)","PowerTransformer, k=100, alpha=0.5",0.1182,0.0,0.18,0.0,0.5776,0.1025
+"Label Spreading SSL, all 13 (build_features)","PowerTransformer, k=100, alpha=0.5",0.2338,0.0,0.43,0.0,0.6752,0.1277

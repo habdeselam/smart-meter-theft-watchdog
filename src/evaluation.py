@@ -5,6 +5,38 @@ import pandas as pd
 from sklearn.metrics import auc, f1_score, precision_recall_curve, roc_auc_score
 
 
+def expected_calibration_error(y_true: np.ndarray, y_proba: np.ndarray, n_bins: int = 10) -> float:
+    """Compute 10-bin Expected Calibration Error (ECE)."""
+    y_t = np.asarray(y_true, dtype=float)
+    y_p = np.asarray(y_proba, dtype=float)
+    bins = np.linspace(0.0, 1.0, n_bins + 1)
+    ece = 0.0
+    n = len(y_t)
+    if n == 0:
+        return 0.0
+    for i in range(n_bins):
+        lo, hi = bins[i], bins[i + 1]
+        mask = (y_p >= lo) & (y_p <= hi if i == n_bins - 1 else y_p < hi)
+        if mask.any():
+            ece += (mask.sum() / n) * abs(float(y_t[mask].mean()) - float(y_p[mask].mean()))
+    return float(ece)
+
+
+def optimal_f1_threshold(y_true: np.ndarray, y_proba: np.ndarray) -> float:
+    """Pick the probability threshold maximizing F1 on a reference split (e.g., val)."""
+    precision, recall, thresholds = precision_recall_curve(y_true, y_proba)
+    if len(thresholds) == 0:
+        return 0.5
+    f1_scores = np.divide(
+        2 * precision[:-1] * recall[:-1],
+        precision[:-1] + recall[:-1],
+        out=np.zeros_like(thresholds, dtype=float),
+        where=(precision[:-1] + recall[:-1]) > 0,
+    )
+    best_idx = int(np.argmax(f1_scores))
+    return float(thresholds[best_idx])
+
+
 # Owner: Student B · due Day 3 · used by: every model, so all results are comparable.
 def evaluate(
     y_true: np.ndarray | pd.Series,

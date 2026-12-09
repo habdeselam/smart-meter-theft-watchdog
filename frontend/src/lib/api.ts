@@ -66,14 +66,13 @@ export interface OverviewPayload {
     val_roc_auc: number;
     val_f1_opt: number;
   }>;
-  active_learning_curve: Array<{
-    round: number;
-    strategy: string;
-    total_labelled: number;
-    cumulative_audit_thieves: number;
-    val_ap: number;
-    val_top100_hits: number;
-    val_roc_auc: number;
+  audit_budget_comparison: Array<{
+    budget: number;
+    model: string;
+    thieves_found: number;
+    hit_rate_pct: number;
+    lift_vs_random: number;
+    recall_of_thieves_pct: number;
   }>;
   conformal_val_coverage: {
     alpha: number;
@@ -206,8 +205,8 @@ export interface MeterForensicsPayload {
     reference_count: number;
   } | null;
   consensus: {
-    supervised_v2: { model: string; probability: number; tier: string };
-    knn_neighbor: { model: string; probability: number; tier: string };
+    primary_ssl: { model: string; probability: number; tier: string };
+    graph_ssl: { model: string; probability: number; tier: string };
     unsupervised_iforest: { model: string; raw_score: number; percentile: number; tier: string };
     novel_anomaly_alert: boolean;
     agreement: string;
@@ -333,21 +332,6 @@ export interface BatchResponse {
   }>;
 }
 
-export interface ActiveLearningQuery {
-  rank: number;
-  cons_no: string;
-  probability: number;
-  iforest_percentile: number | null;
-  strategy_score: number;
-  strategy: string;
-  risk_tier: string;
-  demo_oracle_label: number;
-  lvl_mean: number;
-  lvl_std: number;
-  drop_longest_low_run: number;
-  drop_recovery_index: number;
-}
-
 export interface ResearchSummaryPayload {
   dataset_audit: {
     raw_meters: number;
@@ -422,7 +406,6 @@ export interface ResearchSummaryPayload {
     pseudo_thieves_wrong: string;
     pseudo_honest_thieves: string;
   }>;
-  v1_rf_100pct: Array<Record<string, number | string | null>>;
   v1_audit_budget: Array<{
     budget: number;
     model: string;
@@ -447,12 +430,10 @@ export interface ResearchSummaryPayload {
   post_audit_calibration: Array<Record<string, number | string | null>>;
   shap_global_v1: Array<{
     feature: string;
-    knn_mean_abs_shap: number;
-    knn_thief_mean_shap: number;
-    knn_vac_fp_mean_shap: number;
-    rf_mean_abs_shap: number;
-    knn_rank: number;
-    rf_rank: number;
+    mean_abs_shap: number;
+    thief_mean_shap: number;
+    vac_fp_mean_shap: number;
+    rank: number;
   }>;
   statistical_tests: Array<Record<string, number | string | null>>;
   master_progression: Array<{
@@ -573,24 +554,6 @@ export const api = {
       method: "POST",
     });
   },
-  activeLearningQueries: (strategy: string, n = 10, exclude: string[] = []) =>
-    fetchJson<{ strategy: string; pool_size: number; queries: ActiveLearningQuery[] }>(
-      `/api/active-learning/queries?strategy=${encodeURIComponent(strategy)}&n=${n}&exclude=${encodeURIComponent(
-        exclude.join(",")
-      )}`
-    ),
-  activeLearningRetrain: (feedback: Array<{ cons_no: string; label: number }>) =>
-    fetchJson<{
-      n_added: number;
-      total_labelled: number;
-      before_metrics: Record<string, number>;
-      after_metrics: Record<string, number>;
-      elapsed_ms: number;
-    }>("/api/active-learning/retrain", {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ feedback }),
-    }),
   meterSeries: (consNo: string) =>
     fetchJson<{
       cons_no: string;

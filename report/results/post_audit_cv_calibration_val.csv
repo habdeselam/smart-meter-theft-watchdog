@@ -1,9 +1,7 @@
-model,calibration,cv_ap_mean,cv_ap_std,cv_roc_mean,val_ap,val_roc_auc,val_top100,val_brier,val_ece,mean_pred_prob,vac_fa_p>=0.20_pct,vac_fa_p>=0.1724_pct
-"k-NN, tuned",none,0.2296,0.0526,0.6802,0.2696,0.707,0.58,0.0779,0.0125,0.0779,1.93,4.25
-"k-NN, tuned",sigmoid (cv=5),0.2296,0.0526,0.6802,0.2709,0.7101,0.55,0.0759,0.0146,0.0922,7.14,12.16
-"Random Forest, tuned",none,0.2368,0.0652,0.6998,0.2461,0.7046,0.46,0.1964,0.3318,0.4222,98.65,99.42
-"Random Forest, tuned",sigmoid (cv=5),0.2368,0.0652,0.6998,0.2489,0.7065,0.47,0.0769,0.0094,0.0928,11.0,14.86
-Logistic Regression,none,0.2514,0.0506,0.6964,0.2704,0.7208,0.48,0.0752,0.0078,0.092,5.79,9.46
-Logistic Regression,sigmoid (cv=5),0.2514,0.0506,0.6964,0.2703,0.7201,0.48,0.0753,0.0093,0.0922,5.6,9.07
-HistGradientBoosting,none,0.2475,0.0604,0.6983,0.228,0.7026,0.42,0.077,0.0084,0.089,10.81,12.93
-HistGradientBoosting,sigmoid (cv=5),0.2475,0.0604,0.6983,0.2304,0.7078,0.41,0.077,0.0077,0.092,8.88,12.36
+model,calibration,cv_ap_mean,cv_ap_std,val_ap,val_roc_auc,val_top100,val_brier,val_ece,mean_pred_prob,vac_fa_p>=0.20_pct,vac_fa_high_pct
+v3_stacking_63feat,5-Model OOF Meta LogReg,0.2819,0.0561,0.3386,0.7704,0.62,0.072,0.0233,0.0925,7.53,3.28
+v3_conformal_ssl_lgbm_63feat,Conformal + Platt (w=0.35),0.2805,0.0781,0.3322,0.7676,0.54,0.0716,0.0083,0.0901,15.06,3.47
+v3_catboost_63feat,Native Oblivious Loss,0.2687,0.0661,0.3216,0.7577,0.62,0.0724,0.0101,0.0842,9.46,3.09
+v3_logreg_63feat,PowerTransformer + L2,0.2675,0.0614,0.3139,0.7603,0.56,0.0723,0.0059,0.0918,11.78,3.86
+v3_self_training_63feat,Unweighted Wrapper SSL,0.2414,0.0369,0.3129,0.7528,0.56,0.0864,0.0813,0.0091,0.0,3.86
+v3_label_spreading_63feat,Graph Affinity Diffusion,0.2212,0.0546,0.2537,0.7188,0.42,0.0774,0.0164,0.074,3.28,4.25

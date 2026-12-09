@@ -987,7 +987,7 @@ function InspectorContent() {
                   >
                     <AlertTriangle className="w-4 h-4 shrink-0" aria-hidden="true" />
                     <span>
-                      Zero-Day / Novel Anomaly: Supervised stack scored Low, but unsupervised Isolation Forest placed
+                      Zero-Day / Novel Anomaly: Primary SSL model scored Low, but unsupervised Isolation Forest placed
                       this meter at the {(data.consensus.unsupervised_iforest.percentile * 100).toFixed(1)}th percentile.
                     </span>
                   </div>
@@ -995,21 +995,21 @@ function InspectorContent() {
                 <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
                   <div className="panel-subtle p-3.5 space-y-1">
                     <div className="text-xs" style={{ color: "var(--text-secondary)" }}>
-                      1. Supervised Stack
+                      1. Primary SSL Model
                     </div>
                     <div className="text-xl font-bold font-display tabular-nums">
-                      {(data.consensus.supervised_v2.probability * 100).toFixed(1)}%
+                      {(data.consensus.primary_ssl.probability * 100).toFixed(1)}%
                     </div>
-                    <RiskBadge tier={data.consensus.supervised_v2.tier} />
+                    <RiskBadge tier={data.consensus.primary_ssl.tier} />
                   </div>
                   <div className="panel-subtle p-3.5 space-y-1">
                     <div className="text-xs" style={{ color: "var(--text-secondary)" }}>
-                      2. k-NN Peer Track
+                      2. Graph Label Spreading
                     </div>
                     <div className="text-xl font-bold font-display tabular-nums">
-                      {(data.consensus.knn_neighbor.probability * 100).toFixed(1)}%
+                      {(data.consensus.graph_ssl.probability * 100).toFixed(1)}%
                     </div>
-                    <RiskBadge tier={data.consensus.knn_neighbor.tier} />
+                    <RiskBadge tier={data.consensus.graph_ssl.tier} />
                   </div>
                   <div className="panel-subtle p-3.5 space-y-1">
                     <div className="text-xs" style={{ color: "var(--text-secondary)" }}>

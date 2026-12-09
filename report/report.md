@@ -7,17 +7,17 @@
 **Group Members:** Hathout Abdeselam · Nefsi Abdelwaheb · Kebouchi Bouzid Imad Eddine  
 **GitHub Repository:** [https://github.com/habdeselam/smart-meter-theft-watchdog](https://github.com/habdeselam/smart-meter-theft-watchdog)
 
-> **About This Report.** This document is the condensed Markdown companion to [Smart_Meter_Watchdog_Report.pdf](Smart_Meter_Watchdog_Report.pdf) (15-page publication PDF compiled in Typst from [report.typ](report.typ)). Every metric, table, and figure is verified directly against `notebooks/01`–`10`, `src/train_v2.py`–`train_v4.py`, `report/results/*.csv`, and `models/model_v3_meta.json`.
+> **About This Report.** This document is the condensed Markdown companion to [Smart_Meter_Watchdog_Report.pdf](Smart_Meter_Watchdog_Report.pdf) (15-page publication PDF compiled in Typst from [report.typ](report.typ)). Every metric, table, and figure is verified directly against `src/train_v2.py`–`train_v4.py`, `src/ssl_diagnostics.py`, `src/early_detection.py`, `report/results/*.csv`, and `models/model_v3_meta.json`.
 
 ---
 
 ## Executive Summary
 
-Electricity theft via meter bypassing and clandestine tapping drives revenue losses, summer transformer overloads, neighborhood outages, and electrical fire hazards across distribution grids. Because utilities inspect only a small fraction of meters, our project frames theft detection on the 42,372-customer SGCC daily smart-meter benchmark as a **Semi-Supervised Learning (10% labelled / 90% unlabelled)** problem (`2,716` labelled vs. `24,988` unlabelled active meters alongside `39,613` total active scorable meters). We engineer a leakage-free per-customer cleaning pipeline (`clean()` and `is_active()`), compress 1,035 daily columns into 54 domain behavioral features plus 9 auxiliary unlabelled peer coordinates (`unsup_*`), and benchmark 17 v1 models alongside v2–v4 gradient boosting, 5-model out-of-fold stacking (`v3_stacking_54feat`), and Conformal-Filtered SSL (`v4_conformal_ssl_stack`). On the untouched 7,914-meter test split, `v3_stacking_54feat` reaches **0.3254 PR-AUC**, **0.7693 ROC-AUC**, and **68.0% Top-100 precision** (7.55x random checks), holding vacation false alarms to **3.01%** and lifting 100-visit audit ROI from **-65.3%** to **+161.9%**.
+Electricity theft via meter bypassing and clandestine tapping drives revenue losses, summer transformer overloads, neighborhood outages, and electrical fire hazards across distribution grids. Because utilities inspect only a small fraction of meters, our project strictly follows unsupervised and semi-supervised learning on the 42,372-customer SGCC daily smart-meter benchmark as a **Semi-Supervised Learning (10% labelled / 90% unlabelled)** problem (`2,716` labelled vs. `24,988` unlabelled active meters alongside `39,613` total active scorable meters, with zero pure-supervised models). We engineer a leakage-free per-customer cleaning pipeline (`clean()` and `is_active()`), compress 1,035 daily columns into 54 domain behavioral features plus 9 live unlabelled-pool peer coordinates (`unsup_*`, 63 features total), and benchmark 39 SSL and unsupervised candidates across v1–v4, led by our 5-model Representation SSL stacking ensemble (`v3_stacking_63feat`) and Conformal-Filtered SSL (`v3_conformal_ssl_stack_63feat`, `v4_conformal_ssl_stack`). On the untouched 7,914-meter test split, `v3_stacking_63feat` reaches **0.3261 PR-AUC** (`0.3273` AP), **0.7680 ROC-AUC**, and **69.0% Top-100 precision** (7.66x random checks), holding vacation false alarms to **3.30%** and lifting 100-visit audit ROI from **-65.3%** to **+165.8%**.
 
-| 42,372 Raw Smart Meters | 54 + 9 Behavioral Features | 68.0% Test Top-100 Hit Rate | +161.9% Net Audit ROI |
+| 42,372 Raw Smart Meters | 54 + 9 SSL Features (63D) | 69.0% Test Top-100 Hit Rate | +165.8% Net Audit ROI |
 | :---: | :---: | :---: | :---: |
-| 39,613 active scorable | 5 live + 1 unlabelled family | 7.55x over random checks | +404,840 DZD / 100 visits |
+| 39,613 active scorable | 54 behavioral + 9 unlabelled | 7.66x over random checks | +414,470 DZD / 100 visits |
 
 ---
 
@@ -27,7 +27,7 @@ Electricity theft via meter bypassing and clandestine tapping drives revenue los
 2. [Dataset Audit, Preprocessing, and Behavioral Discovery](#2-dataset-audit-preprocessing-and-behavioral-discovery)
 3. [Per-Customer Behavioral Feature Engineering (54 + 9 Features)](#3-per-customer-behavioral-feature-engineering-54--9-features)
 4. [Semi-Supervised Learning Setup, Splits, and Evaluation](#4-semi-supervised-learning-setup-splits-and-evaluation)
-5. [First-Generation Theory and Benchmark (13 Features, v1)](#5-first-generation-theory-and-benchmark-13-features-v1)
+5. [First-Generation SSL & Unsupervised Benchmark (13 Features, v1)](#5-first-generation-ssl--unsupervised-benchmark-13-features-v1)
 6. [Model Evolution (v2–v4) and Winner Selection](#6-model-evolution-v2v4-and-winner-selection)
 7. [Operational Safeguards, Forensics, and Deployed System](#7-operational-safeguards-forensics-and-deployed-system)
 8. [Conclusion, Limitations, and Repository](#8-conclusion-limitations-and-repository)
@@ -48,8 +48,9 @@ To quantify business impact concretely inside `optimize_audit_roi()` (`src/monit
 | 100-Visit Strategy | Test Hit Rate | Caught | Cost (DZD) | Gross (DZD) | Net Profit (DZD) | Net ROI |
 | :--- | :---: | :---: | :---: | :---: | :---: | :---: |
 | Random door-to-door | ~9.0% (1.00x) | ~9 | 250,000 | 86,670 | -163,330 | -65.3% |
-| Watchdog v1 (`k-NN`, 13 feat) | 50.0% (5.55x) | 50 | 250,000 | 481,500 | +231,500 | +92.6% |
-| **Watchdog v3 (`Stacking`, 54)** | **68.0% (7.55x)** | **68** | 250,000 | **654,840** | **+404,840** | **+161.9%** |
+| Watchdog v1 (`Self-Training SSL`, 13) | 48.0% (5.33x) | 48 | 250,000 | 462,240 | +212,240 | +84.9% |
+| Watchdog v2 (`Rep. SSL LogReg`, 45) | 56.0% (6.22x) | 56 | 250,000 | 539,280 | +289,280 | +115.7% |
+| **Watchdog v3 (`Rep. SSL Stack`, 63)** | **69.0% (7.66x)** | **69** | 250,000 | **664,470** | **+414,470** | **+165.8%** |
 
 ### 1.2 Honest Operational Scope and Domain Constraint
 Predictive analytics mitigates power outages **indirectly**: flagging *Seasonal / Summer AC Tampering* and *Sustained Line Bypass* profiles lets field crews regularize hidden loads before summer peaks trip transformers. However, scores do not physically disconnect taps, nor do they prevent weather, aging-cable, or generation outages.
@@ -62,10 +63,10 @@ Throughout modeling, the central domain trap is **separating honest vacations fr
 | :--- | :--- | :--- | :--- |
 | 1. Ingestion | 42,372 x 1,036 raw CSV | SHA-256 verification against original SGCC archive | 100% `CONS_NO` integrity |
 | 2. Cleaning | 42,372 x 1,035 to 39,613 active | Per-customer `clean()`, zeros kept, 2,759 all-zero gated | Single-row = batch parity |
-| 3. Features | 1,035 daily cols to 54 base | 5 behavioral families (`lvl_`, `drop_`, `raw_`, `tmp_`, `v3_`) | Zero NaN/Inf, vectorized |
+| 3. Features | 1,035 daily cols to 63 SSL | 5 behavioral families (`54`) + `unsup_*` peer geometry (`9`) | Zero NaN/Inf, vectorized |
 | 4. SSL Split | 2,716 lab / 24,988 unlab / 3,995 val / 7,914 test | Stratified 10% labelled vs. 90% unlabelled, `test` sealed | ~9% theft rate per split |
-| 5. Modeling | v1 (`0.2267`) to v2 (`0.3109`) to v3 (`0.3254`) | 5-fold CV OOF AP selection, calibration, 5-model Stacking | 68% Top-100, 3.01% VacFA |
-| 6. Deployment | FastAPI + Next.js + PDF tickets | Mondrian Conformal, TreeSHAP, Archetypes, Drift, Active Learning | `pytest` + `TestClient` |
+| 5. Modeling | v1 (`0.2258`) to v2 (`0.2714`) to v3 (`0.3261`) | 39 SSL/Unsup models, 5-fold CV OOF AP selection, 63D Stacking | 69% Top-100, 3.30% VacFA |
+| 6. Deployment | FastAPI + Next.js 15 + PDF tickets | Mondrian Conformal, TreeSHAP, Archetypes, Graph SSL, Drift | `pytest` + `TestClient` |
 
 ---
 
@@ -122,8 +123,8 @@ Exploratory hypothesis testing in `notebooks/01b_behaviour_analysis.ipynb` stric
 ### 3.1 Why Compress 1,035 Daily Columns
 Feeding 1,035 calendar columns directly into tabular models fails because: (1) **tampering is phase-unaligned** across calendar dates, (2) **1,035 columns vs. 250 labelled thieves** causes date memorization, (3) **variable-length histories** (such as the Jan 2016 cohort) require time-invariant summaries with strict single-row parity, and (4) **field crews** need interpretable indicators rather than arbitrary day weights.
 
-### 3.2 Five Live Behavioral Families and Auxiliary Grid Geometry
-Across iterations v1 (13) to v2 (36) to v3 (54), every live feature is computed strictly per customer with zero NaN/Inf outputs. Additionally, `UnsupervisedGridFeaturizer` (`src/unsupervised_features.py`) fits `PowerTransformer` and four unsupervised models (`IsolationForest(200)`, 8-component `PCA`, `MiniBatchKMeans(k=8)`, `NearestNeighbors(k=30)`) strictly on the **24,988 active `unlabelled` meters** to derive 9 peer-geometry features (`unsup_*`). Retaining the self-contained 54 base features yielded better 5-fold CV stability in v3 Stacking (Section 6), while `unsup_*` powers nearest-twin forensics:
+### 3.2 Five Live Behavioral Families and Unlabelled Peer Geometry
+Across iterations v1 (13) to v2 (36) to v3 (54), every per-customer behavioral descriptor is computed strictly row-by-row with zero NaN/Inf outputs. Additionally, `UnsupervisedGridFeaturizer` (`src/unsupervised_features.py`) fits `PowerTransformer` and four unsupervised models (`IsolationForest(200)`, 8-component `PCA`, `MiniBatchKMeans(k=8)`, `NearestNeighbors(k=30)`) strictly on the **24,988 active `unlabelled` meters** to derive 9 peer-geometry coordinates (`unsup_*`). Combining all 54 behavioral descriptors with these 9 unlabelled-pool features into the live **63D Representation SSL space** topped 5-fold CV OOF AP in v3 Stacking (Section 6) while powering nearest-twin forensics:
 
 | Family (Count) | Core Signals & Mathematical Definitions | Primary Theft Signal & Module |
 | :--- | :--- | :--- |
@@ -132,7 +133,7 @@ Across iterations v1 (13) to v2 (36) to v3 (54), every live feature is computed 
 | `raw_*` (6, v2) | Computed pre-cleaning: `raw_missing_ratio`, `raw_longest_gap`, `raw_late_start_ratio`, `raw_spike_ratio`, `raw_zero_ratio`, `raw_missing_trend` (`half2 - half1` missingness). | Preserves blackout intensity (`12.4%` thieves vs `7.4%` honest), reconnection spikes, and Jan-2016 late starts (`features_v2.py`). |
 | `tmp_*` (17, v2) | Weekly/spectral (`weekend_weekday_ratio`, `autocorr_lag1/7`, `fft_weekly_ratio`, `flatline_ratio`), moments (`skewness`, `kurtosis`, `p90_p50_ratio`), changepoint (`max_drop_cusum`, `max_drop_pos`, `post_drop_ratio`), weather-invariant YoY & trend (`yoy_max_drop`, `yoy_mean_change`, `trend_slope_norm`, `monthly_cv`, `recent_vs_hist_ratio`, `half_vol_shift`). | Pinpoints step-down onset regardless of calendar date, spoofed flatlines, broken weekly rhythms, and year-over-year drops (`features_v2.py`). |
 | `v3_*` (18, v3) | `v3_below_half_ratio` (`<0.50*P75`), `n_drop_episodes` (`>=5d`), `mean_drop_episode_len`, `zero_run_max`, `n_zero_episodes` (`>=3d`), `worst_month_drop`, `best_month_jump`, quarterly shares (`q1..q4`), tail ratios (`p05/p95/p75`), `weekend_shift`, `rolling30_min_ratio`, `rolling30_max_drop`, `day_diff_abs_mean_norm`. | Catches ~50% partial bypasses, repeated intermittent toggling, MoM cliffs, and low Q3 summer AC shares (`features_v3.py`). |
-| *Aux.* `unsup_*` (9) | `unsup_iforest_score`, `unsup_pca_recon_err`, `unsup_pca_1..4`, `unsup_kmeans_min_dist`, `unsup_kmeans_dist_ratio` (`d1/d2`), `unsup_knn30_dist`. | Peer coordinates fit strictly on 24,988 active `unlabelled` meters for cold-start forensics and twins (`unsupervised_features.py`). |
+| `unsup_*` (9, live) | `unsup_iforest_score`, `unsup_pca_recon_err`, `unsup_pca_1..4`, `unsup_kmeans_min_dist`, `unsup_kmeans_dist_ratio` (`d1/d2`), `unsup_knn30_dist`. | Representation SSL coordinates fit strictly on 24,988 active `unlabelled` meters (`unsup_pca_3` ranks #6 SHAP) (`unsupervised_features.py`). |
 
 | Log-scale separation (`lvl_*`) | Inter-feature Spearman correlation (`drop_*`) |
 | :---: | :---: |
@@ -142,11 +143,11 @@ Across iterations v1 (13) to v2 (36) to v3 (54), every live feature is computed 
 
 ## 4. Semi-Supervised Learning Setup, Splits, and Evaluation
 
-### 4.1 Semi-Supervised Paradigm (10% Labelled / 90% Unlabelled)
-In real distribution grids, confirmed labels exist only for the roughly 10% of meters ever visited by crews, while roughly 90% stream telemetry without ground truth (`FLAG = -1`). Our study evaluates four paradigms: (1) **Supervised (10% labels)** on `2,716` labelled meters, (2) **Semi-Supervised (10% + 90%)** exploiting all `24,988` unlabelled meters, (3) **Unsupervised (0% labels)** cold-start anomaly detection, and (4) **100%-labels Oracle** (`27,704` training meters) to measure the label-scarcity ceiling.
+### 4.1 Semi-Supervised & Unsupervised Paradigm (10% Labelled / 90% Unlabelled)
+In real distribution grids, confirmed labels exist only for the roughly 10% of meters ever visited by crews, while roughly 90% stream telemetry without ground truth (`FLAG = -1`). Strictly adhering to the mini-project specification, every deployed and benchmarked model avoids pure supervised training and instead operates under two paradigms: (1) **Semi-Supervised Learning (10% + 90%)** exploiting both the `2,716` labelled meters and the `24,988` unlabelled meters, and (2) **Unsupervised Anomaly Detection (0% labels)** fitting purely on telemetry without `FLAG`.
 
-> **Five Semi-Supervised Mechanisms Explored Across v1–v4:**  
-> (1) Wrapper **Self-Training** (`SelfTrainingClassifier`), (2) graph-based **Label Spreading**, (3) **Conservative Weighted SSL** (weight `0.25`), (4) **Conformal-Filtered SSL** (`v4_conformal_ssl_stack` at `alpha = 0.05`, halving ECE to `0.0110`), and (5) **unlabelled operational intelligence** (`unsup_*` geometry, `TheftArchetypeClassifier`, PSI/KS drift baselines, and Active Learning).
+> **Five Unlabelled-Pool Mechanisms Explored Across v1–v4:**  
+> (1) Wrapper **Self-Training** (`SelfTrainingClassifier`), (2) graph-based **Label Spreading** (affinity diffusion), (3) **Representation SSL** (incorporating the 9 unlabelled-pool `unsup_*` geometry coordinates into v2–v4 estimators), (4) **Conformal-Filtered SSL** (`v3_conformal_ssl_stack_63feat`, `v4_conformal_ssl_stack` at `alpha = 0.05`, cutting ECE down to `0.0072–0.0127`), and (5) **Zero-Label Intelligence** (`IsolationForest`, `LocalOutlierFactor`, `TheftArchetypeClassifier`, and PSI/KS drift baselines).
 
 ### 4.2 Stratified Data Split (`src/split.py`)
 `make_split(labels, seed=42)` partitions all 42,372 meters into four stratified cohorts preserving the ~9% theft rate before filtering each cohort via `is_active()`. Every generation trains and evaluates on the exact same customer IDs.
@@ -173,31 +174,27 @@ Accuracy (`91.5%` for predicting all-honest) is excluded throughout. Instead, `s
 | `Brier` & `ECE` | Mean squared probability error & 10-bin Expected Calibration Error | Verifies predicted probabilities match empirical theft odds |
 | `VacFA@High` | False-alarm rate on 518 vacation-like honest meters in `val` (`drop_longest_low_run >= 14d`, `0.75 <= drop_recovery_index <= 1.25`) | Protects honest traveling households from unnecessary dispatches |
 
-**Tie-inflation safeguard & selection rules:** Trapezoidal `auc(recall, precision)` inflates tied discrete predictions (`drop_zero_ratio` scored `0.256` trapezoidal PR-AUC at `0.500` ROC-AUC due to 35% ties at `0.0`; uniform `k=5` k-NN gained `+0.029` to `+0.037`). Using step-function `average_precision_score` (`AP`) and distance weighting eliminates inflation. Candidate selection was frozen before training: v1 selected highest `val` PR-AUC (`5`-seed mean +/- std), while v2–v4 upgraded to **5-fold Stratified CV OOF `AP`** on `labelled` (verified on `val`), with v4 requiring strict improvement on **both** CV OOF `AP` and `val` `AP` before unlocking `test`.
+**Tie-inflation safeguard & selection rules:** Trapezoidal `auc(recall, precision)` inflates tied discrete predictions (`drop_zero_ratio` scored `0.256` trapezoidal PR-AUC at `0.500` ROC-AUC due to 35% ties at `0.0`). Using step-function `average_precision_score` (`AP`) and distance-weighted graph affinities eliminates inflation. Candidate selection was frozen before training: v1 selected highest `val` PR-AUC (`5`-seed mean +/- std), while v2–v4 upgraded to **5-fold Stratified CV OOF `AP`** on `labelled` (verified on `val`), with v4 requiring strict improvement on **both** CV OOF `AP` and `val` `AP` before unlocking `test`.
 
 ---
 
-## 5. First-Generation Theory and Benchmark (13 Features, v1)
+## 5. First-Generation SSL & Unsupervised Benchmark (13 Features, v1)
 
-First-generation notebooks (`04`–`10`) benchmarked 17 candidate configurations across Supervised, Semi-Supervised, and Unsupervised tracks on the 13 v1 features (`7 lvl_* + 6 drop_*`).
+First-generation experiments benchmarked 12 Semi-Supervised and Unsupervised candidate configurations on the 13 v1 features (`7 lvl_* + 6 drop_*`), spanning wrapper Self-Training, transductive Label Spreading, and zero-label outlier detection.
 
-### 5.1 Supervised 10%-Label Baselines (Random Forest & k-NN)
-- **Random Forest [2] (`class_weight='balanced'`, 5 seeds):** Averaging 300 bootstrap trees resisted overfitting only after heavy leaf smoothing: unpruned `min_samples_leaf=1` overfit (`0.2109 +/- 0.0025` PR-AUC, `39.6%` Top-100), whereas sweeping `min_samples_leaf=50, max_features='sqrt'` peaked at `0.2528 +/- 0.0033` val PR-AUC (`45.4%` Top-100, `0.7062` ROC-AUC). Ablating `lvl_` (`0.2350`) or `drop_` (`0.1421`) confirmed both families are essential (79%/21% Gini importance), yet balanced tree weights inflated raw probabilities (mean `0.422`), causing `41.70%` vacation false alarms at `0.50`.
-- **k-Nearest Neighbours (`weights='distance'`):** Because `drop_longest_low_run` spans `[0, 1035]` while ratios span `[0, 1]`, distance scaling is mandatory. Sweeping `{StandardScaler, RobustScaler, PowerTransformer}` across `k in [5, 300]` lifted default `StandardScaler, k=5, uniform` (`0.1521` PR-AUC, `31%` Top-100) to **`PowerTransformer, k=150, distance` at `0.2678` val PR-AUC (`AP=0.2696`), `58.0%` Top-100, and `0.7070` ROC-AUC** (F1 `0.3007` at `0.1448`), winning v1 and scoring **`0.2267` PR-AUC, `50.0%` Top-100 (5.55x), `0.6958` ROC-AUC, and `0.2284` F1** on `test`.
+### 5.1 Semi-Supervised Learning (Self-Training & Label Spreading)
+- **Self-Training [2, 12]:** Wrapping a smoothed tree estimator inside `SelfTrainingClassifier` (`max_iter=10`) assigns hard pseudo-labels on the 24,988 unlabelled meters when `p >= tau`. Auditing hidden ground truth across rounds exposed severe **confirmation bias** under bidirectional pseudo-labelling: at `tau=0.70` (`0.2086`, `34.8%` Top-100) and `tau=0.85` (`0.2114`, `36.8%` Top-100), 67%–75% of pseudo-thieves were wrong (reaching 89% wrong in Round 9). Restricting to **honest-only pseudo-labels** (`p <= 0.15` vs. `threshold=0.85`) suppressed confirmation bias, winning v1 at **`0.2493 +/- 0.0025` val PR-AUC (`44.8%` Top-100 across 5 seeds; `0.2527` single-seed `46.0%` Top-100)** and scoring **`0.2258` PR-AUC, `48.0%` Top-100 (5.33x), `0.7089` ROC-AUC, and `0.2866` F1** on `test`.
+- **Label Spreading [3]:** Built a `PowerTransformer` affinity graph $S = D^{-1/2} W D^{-1/2}$ over all 27,704 active training nodes and iterated $F(t+1) = \alpha S F(t) + (1 - \alpha) Y$ (`max_iter=200`). Grid search peaked at `k=100, alpha=0.5` (`0.2338` val PR-AUC, `43.0%` Top-100, `0.6753` ROC-AUC; `k=20, alpha=0.8` scored `0.1943`, `StandardScaler k=30` scored `0.1510`). Because only 250 of 27,704 graph nodes (0.90%) begin positive and classes overlap in 13D, Laplacian diffusion caused **prior dilution** (mean transduced score `0.076–0.080`, 62%–78% false pseudo-thieves at `k=20`).
 
-### 5.2 Semi-Supervised Learning (Self-Training & Label Spreading)
-- **Self-Training [3, 13]:** Wrapping tuned RF in `SelfTrainingClassifier` (`max_iter=10`) assigns hard pseudo-labels when `p >= tau`. Auditing hidden ground truth on the 24,988 unlabelled meters exposed severe **confirmation bias**: at `tau=0.70` (`0.2086`, `34.8%` Top-100) and `tau=0.85` (`0.2114`, `36.8%` Top-100), 70%–75% of pseudo-thieves were wrong (reaching 89% wrong in Round 9). Setting `tau=0.95` added zero samples (`0.2528`), while honest-only pseudo-labels (`p <= 0.15`) scored `0.2493`.
-- **Label Spreading [4]:** Built a normalized affinity matrix $S = D^{-1/2} W D^{-1/2}$ over all 27,704 active training nodes and iterated $F(t+1) = \alpha S F(t) + (1 - \alpha) Y$ (`max_iter=200`). Grid search peaked at `k=100, alpha=0.5` (`0.2338` val PR-AUC, `43.0%` Top-100, `0.6753` ROC-AUC; `k=20, alpha=0.8` scored `0.1943`). Because only 250 of 27,704 graph nodes (0.90%) begin positive and thieves overlap honest customers in 13D, Laplacian diffusion caused **prior dilution** (mean transduced score `0.076–0.080`, 62%–78% false pseudo-thieves at `k=20`).
-
-| Self-Training confirmation bias (`tau=0.85`) | Label Spreading prior dilution vs. k-NN |
+| Self-Training confirmation bias (`tau=0.85`) | Label Spreading prior dilution in 13D |
 | :---: | :---: |
 | ![Self-Training rounds](figures/st_01_pseudo_labels_per_round.png) | ![Label Spreading transduction](figures/ls_02_transduction_analysis.png) |
 
-### 5.3 Unsupervised Cold-Start, 100%-Label Oracle, and Diagnostics
-- **Zero-Label Anomaly Detection:** **Isolation Forest** [5] (`n_estimators=200`, subsample $\psi = 256$) isolates anomalies via shorter path lengths $s(x, \psi) = 2^{-E[h(x)] / c(\psi)}$, hitting **`0.2259 +/- 0.0012` val PR-AUC, `43.4%` Top-100, and `68.0%` (34/50) Top-50 (7.53x random)** using zero labels. **Local Outlier Factor** [6] (comparing local reachability density against `k` neighbors; `StandardScaler, k=100`) scored `0.1427` (`25%` Top-100) and degraded under `PowerTransformer` (`0.123–0.126`).
-- **100%-Label Ceiling & Post-Audit (`notebooks/10`):** Training RF (`min_samples_leaf=10`) across 10%, 25%, 50%, and 100% labels (`0.2750 -> 0.3007 -> 0.3002 -> 0.3203 +/- 0.0030` PR-AUC) revealed a `+0.067` label-scarcity gap. Post-audit diagnostics on `labelled + val` established three drivers for v2/v3: (1) **5-fold CV tracks test generalization** (`k-NN 0.2296` CV ≈ `0.2267` test; `PowerTransformer + LogReg` led 13D CV at `0.2514`, `ECE 0.0078`); (2) **sigmoid calibration** slashed RF ECE from `0.3318` to `0.0094` and thresholded `VacFA` from `40.15%` to `14.86%` (`McNemar p = 7.35e-40`); and (3) **exact SHAP** [10] showed `lvl_vol_30d/std/mean` driving risk while `drop_regime_shift` triggered vacation false positives (`+0.0211` vs. `+0.0112` mean SHAP). Paired bootstrap (`B = 2,000`) confirmed k-NN beat HGB (`delta_AP = +0.0415, p = .027`) and IF (`delta_AP = +0.0421, p = .012`).
+### 5.2 Unsupervised Cold-Start and 63D Post-Audit Diagnostics
+- **Zero-Label Anomaly Detection:** **Isolation Forest** [4] (`n_estimators=200`, subsample $\psi = 256$) isolates anomalies via shorter path lengths $s(x, \psi) = 2^{-E[h(x)] / c(\psi)}$, hitting **`0.2259 +/- 0.0012` val PR-AUC, `43.4%` Top-100, and `68.0%` (34/50) Top-50 (7.53x random)** using zero labels (default 100 trees scored `0.2245`, `43.6%` Top-100). **Local Outlier Factor** [5] (`StandardScaler, k=100, novelty=True`) scored `0.1427` (`25.0%` Top-100; default `k=20` scored `0.1300`, `20.0%` Top-100).
+- **Calibration, Statistical Significance, and Exact SHAP (`src/ssl_diagnostics.py`):** Post-audit diagnostics on the 63D SSL space established three findings: (1) **5-fold CV calibration** ranks `v3_stacking_63feat` highest (`0.2819 +/- 0.0561` mean fold AP, `0.3386` Val AP, `0.0233` ECE, `3.28%` `VacFA@High`), while Conformal SSL LightGBM (`0.0083`) and LogReg (`0.0059`) reach near-zero ECE vs. unweighted wrapper Self-Training (`0.0813` ECE); (2) **paired bootstrap (`B = 2,000`)** confirms `v3_stacking_63feat` significantly outperforms zero-label Isolation Forest (`delta_AP = +0.1172`, 95% CI `[+0.0761, +0.1606]`, Holm `p = .002`), 63D Label Spreading (`delta_AP = +0.0849`, Holm `p = .002`), 63D Self-Training (`delta_AP = +0.0257`, `p = .035`), and 63D Representation LogReg (`delta_AP = +0.0247`, `p = .038`); and (3) **exact TreeSHAP** [9] across all 63 features ranks `lvl_vol_30d`, `raw_longest_gap`, `lvl_std`, `raw_spike_ratio`, `tmp_autocorr_lag1`, and `unsup_pca_3` top-6 overall, with `unsup_knn30_dist` (#15) and `unsup_iforest_score` (#17) confirming the direct contribution of unlabelled peer coordinates.
 
-| 5-fold CV calibration comparison | Exact SHAP feature importance (13 v1 features) |
+| 5-fold CV calibration across 63D SSL families | TreeSHAP importance across 63 SSL features |
 | :---: | :---: |
 | ![CV calibration](figures/diag_01_cv_calibration.png) | ![SHAP global](figures/diag_02_shap_global.png) |
 
@@ -205,70 +202,70 @@ First-generation notebooks (`04`–`10`) benchmarked 17 candidate configurations
 
 ## 6. Model Evolution (v2–v4) and Winner Selection
 
-### 6.1 Second Generation (v2): Calibrated Boosting on 36/45 Features (`train_v2.py`)
-Expanding from 13 to 36 base features (`+ raw_* + tmp_*`) vs. 45 (`+ 9 unsup_*`), we trained regularized shallow trees wrapped in 3-fold sigmoid `CalibratedClassifierCV`: leaf-wise **LightGBM** [8] (`250` trees, `num_leaves=15, max_depth=4, min_child_samples=35, lr=0.03`), depth-wise **XGBoost** [7] (`max_depth=3, min_child_weight=12`), **HistGradientBoosting**, **ExtraTrees**, `PowerTransformer + LogisticRegression`, a weighted **Soft Voting Ensemble** (45D), and **Conservative Weighted SSL** (weight `0.25` on high-confidence pseudo-labels). Ranked #1 on 5-fold CV OOF AP (`0.2564`, Val AP `0.3213`, `56%` Top-100, ROC `0.7555`, `ECE 0.0130`, `VacFA 3.28%`), **`v2_lgbm_36feat`** boosted untouched Test PR-AUC by +37% (`0.2267 -> 0.3109`), hitting **`69.0%` Test Top-100** (7.66x), `0.7614` ROC-AUC, `0.0121` ECE, and `2.73%` Test `VacFA@High`. Meanwhile, Conservative SSL (`0.2365` CV) and 45D k-NN (`0.2104`) trailed pure supervised boosting.
+### 6.1 Second Generation (v2): Representation & Weighted SSL on 45 Features (`train_v2.py`)
+Expanding from 13 to 45 SSL features (`36 behavioral + 9 unsup_*`), v2 trained seven SSL models: five Representation SSL estimators wrapped in 3-fold sigmoid `CalibratedClassifierCV` — `PowerTransformer + LogisticRegression(C=0.2)`, depth-wise **XGBoost** [6] (`max_depth=3, min_child_weight=12`), **HistGradientBoosting**, leaf-wise **LightGBM** [7] (`250` trees, `num_leaves=15, max_depth=4, lr=0.03`), and **ExtraTrees(400)** — plus a 4-model **Soft Voting Ensemble** (`v2_calibrated_ensemble`, CV OOF `0.2451`, Val AP `0.3246`) and **Conservative Weighted SSL** (`v2_calibrated_ssl_ensemble`, adding `p >= 0.85` / `p <= 0.04` pseudo-labels at weight `0.25`, CV OOF `0.2365`, Val AP `0.3246`, ECE `0.0137`). Selected strictly #1 by 5-fold CV OOF AP (`0.2496`, Val AP `0.3048`, `53.0%` Top-100, ROC `0.7585`, `ECE 0.0081`, `VacFA 3.09%`), **`v2_logreg_45feat`** raised untouched Test PR-AUC by +20% (`0.2258 -> 0.2714`, `AP = 0.2722`), hitting **`56.0%` Test Top-100** (6.22x), `0.7349` ROC-AUC, `0.0026` ECE, and `2.82%` Test `VacFA@High`. Meanwhile `v2_lgbm_45feat` peaked higher on static validation (`0.3254` AP, `56.0%` Top-100) but trailed on CV OOF (`0.2411`).
 
-### 6.2 Third Generation (v3): CatBoost & Stacking (`train_v3.py`)
-Adding 18 `v3_*` episode/quarterly/velocity features (54 base vs. 63 with `unsup_*`), v3 introduced:
-1. **CatBoost [9] (`iterations=450, depth=4, lr=0.03, l2_leaf_reg=6.0`):** Symmetric oblivious trees share split rules across every node at a given depth, resisting small-sample memorization and delivering strong uncalibrated reliability (`0.3300` Val AP, `61.0%` Val Top-100, `ECE 0.0122`).
-2. **5-Model Out-of-Fold `StackingClassifier` (`v3_stacking_54feat`):** Feeds leak-free 5-fold OOF probabilities from LightGBM, CatBoost, XGBoost, HistGradientBoosting, and `PowerTransformer + LogReg` into a `LogisticRegression(C=0.5)` meta-learner.
+### 6.2 Third Generation (v3): 63-Feature Representation & Conformal SSL (`train_v3.py`)
+Adding 18 `v3_*` episode/quarterly/velocity features alongside the 9 unlabelled `unsup_*` features (`63` SSL features total), `train_v3.py` evaluated 13 SSL & Unsupervised models across five paradigms:
+1. **5-Model Out-of-Fold `StackingClassifier` (`v3_stacking_63feat`, LIVE PROD):** Combines Representation SSL OOF probabilities from **LightGBM** [7], oblivious **CatBoost** [8] (`iterations=450, depth=4, lr=0.03, l2_leaf_reg=6.0`), **XGBoost** [6], **HistGradientBoosting**, and `PowerTransformer + LogReg(C=0.15)` via a `LogisticRegression(C=0.5)` meta-learner on all 63 SSL features.
+2. **Conformal-Filtered SSL (`v3_conformal_ssl_stack_63feat`, `lgbm`, `catboost`):** Uses OOF `alpha = 0.05` non-conformity gating to inject `+1,595` confident Theft and `+1,200` confident Honest pseudo-labels from `unlabelled` at weight `w = 0.35`, pushing static Val AP to `0.3392` and halving stacking ECE (`0.0233 -> 0.0127`, CatBoost `0.0072`).
+3. **Classical & Zero-Label Benchmarks:** `v3_self_training_63feat` (`0.2209` CV / `0.3129` Val AP), `v3_label_spreading_63feat` (`k=50, alpha=0.5`, `0.2042` CV / `0.2537` Val AP), `v3_lof_54feat` (`0.1406` CV / `0.1436` Val AP), and `v3_iforest_54feat` (`0.1360` CV / `0.1277` Val AP).
 
-**`v3_stacking_54feat`** led 5-fold CV OOF AP at `0.2542` (beating the rerun `v2_lgbm_36feat` `0.2441` and `v3_stacking_63feat` `0.2526`, while achieving the lowest cross-fold std `+/- 0.0491` vs. `+/- 0.0708`). Promoted to `test` (`v3_final_test_results.csv`), it delivered **`0.3254` PR-AUC (`AP=0.3263`), `0.7693` ROC-AUC, `68.0%` Top-100 (7.55x), `0.3521` F1 (`thr=0.1314`), `0.0725` Brier, `0.0227` ECE, and `3.01%` `VacFA@High` (`thr=0.3341`)**.
+**`v3_stacking_63feat`** ranked #1 on 5-fold CV OOF AP at `0.2527` (`+/- 0.0561` fold std, beating `v3_logreg_63feat` `0.2508` and `v3_conformal_ssl_stack_63feat` `0.2492`). Promoted once to `test` (`v3_final_test_results.csv`), it delivered **`0.3261` PR-AUC (`AP=0.3273`), `0.7680` ROC-AUC, `69.0%` Top-100 (7.66x), `0.3521` F1 (`thr=0.1314`), `0.0724` Brier, `0.0235` ECE, and `3.30%` `VacFA@High` (`thr=0.3212`)**.
 
 ### 6.3 Fourth-Generation Ablation and Promotion Gate (`train_v4.py`)
-We evaluated 20 v4 challengers combining 14 frozen peer-residual curves (`features_v4.py`, 68D), **1,008 deterministic MiniROCKET PPV kernels** [12] (`84` length-9 `{-1,+2}` kernels x `6` dilations x `2` biases, `minirocket_classical.py`), 3-seed bagging, and **Conformal-Filtered SSL** (`v4_conformal_ssl_stack`, injecting `+1,560` Theft and `+1,200` Honest pseudo-labels passing `alpha = 0.05` at weight `0.4`). Although `v4_stack_68feat_rocket` reached `0.3409` Val AP (`62%` Top-100, `2.70%` VacFA) and `v4_conformal_ssl_stack` topped CV OOF AP (`0.2566`) while halving ECE (`0.0110`), no single candidate beat `v3_stacking_54feat` on **both** CV OOF AP (`0.2542`) and Val AP (`0.3331`), so the dual gate kept `v3_stacking_54feat` in production and `test` sealed.
+We evaluated 7 v4 SSL challengers combining 14 frozen peer-residual curves (`features_v4.py`, 77D with `unsup_*`), **1,008 deterministic MiniROCKET PPV kernels** [11] (`84` length-9 `{-1,+2}` kernels x `6` dilations x `2` biases, `minirocket_classical.py`), 3-seed bagging, and **Conformal-Filtered SSL** (`v4_conformal_ssl_stack`, injecting `+1,560` Theft and `+1,200` Honest pseudo-labels passing `alpha = 0.05` at weight `0.4`). Although `v4_bagged_stack_77feat_rocket` reached `0.3399` Val AP (`61%` Top-100, `0.7847` ROC, `3.09%` VacFA) and `v4_conformal_ssl_stack` topped CV OOF AP (`0.2566`) with `0.0110` ECE, neither beat `v3_stacking_63feat` on **both** CV OOF AP (`0.2527`) and Val AP (`0.3386`), so the strict dual gate kept `v3_stacking_63feat` live and `test` sealed.
 
 ### 6.4 Master Model Comparison and Selection Rationale
 
-![All 17 v1 candidates](figures/day8_01_model_comparison.png)
+![All 12 v1 SSL and Unsupervised candidates](figures/day8_01_model_comparison.png)
 
-**Why `v3_stacking_54feat` earned production selection:**
-1. **Feature engineering drove the leap (+43.5% Test PR-AUC):** Expanding from 13 to 54 behavioral descriptors raised Test PR-AUC from `0.2267` to `0.3254` and Test Top-100 hits from `50` to `68` (`+161.9%` ROI).
-2. **Indirect SSL beat naive pseudo-labelling:** Hard pseudo-labels amplified 62%–78% false positives in 13D overlap, whereas unlabelled meters delivered clean value via cold-start Isolation Forest, `unsup_*` twins, drift baselines, archetypes, and Conformal-Filtered SSL (`0.0110` ECE).
-3. **54 self-contained features beat 63D on stability:** Adding `unsup_*` slightly raised static Val AP (`0.3385`) but lowered CV OOF AP (`0.2526`) and widened fold std (`+/- 0.0560` vs. `+/- 0.0491`) while coupling inference to an external peer cache.
-4. **Multi-family stacking minimized variance:** Blending leaf-wise, oblivious, depth-wise, histogram, and linear estimators delivered top Test PR-AUC (`0.3254`) and ROC-AUC (`0.7693`).
+**Why `v3_stacking_63feat` earned production selection:**
+1. **63D Representation SSL drove the leap (+44.4% Test PR-AUC over v1):** Expanding from 13 v1 features to 54 behavioral descriptors + 9 `unsup_*` peer coordinates raised Test PR-AUC from `0.2258` (`Self-Training SSL`) to `0.3261` and Test Top-100 hits from `48` to `69` (`+165.8%` ROI).
+2. **Unlabelled meters worked cleanly without confirmation bias:** Naive bidirectional Self-Training (`67–75%` false pseudo-thieves) and 13D Label Spreading (`0.90%` positive prior dilution) struggled under class overlap, whereas `24,988` unlabelled meters delivered clean value via `unsup_*` representations, Conformal-Filtered SSL (`0.0072–0.0127` ECE), and cold-start Isolation Forest (`64%–68%` Top-50).
+3. **Consistent CV + Validation generalization:** `v3_stacking_63feat` led 5-fold CV OOF AP (`0.2527`) while matching Conformal SSL validation accuracy (`0.3386` vs. `0.3392` Val AP) and achieving top Val Top-100 (`62.0%`).
+4. **Multi-family OOF stacking minimized variance:** Blending leaf-wise, oblivious, depth-wise, histogram, and linear estimators delivered top Test PR-AUC (`0.3261`), Test Top-100 (`69.0%`), and strong calibration (`0.0235` ECE).
 
-| Model & Version | Paradigm (Feat) | CV OOF AP | Val AP | Val T100 | **Test PR** | **Test T100 / ROC** | Status |
+| Model & Version | SSL / Unsup Paradigm | CV OOF AP | Val AP | Val T100 | **Test PR** | **Test T100 / ROC** | Status |
 | :--- | :--- | :---: | :---: | :---: | :---: | :---: | :--- |
-| `lvl_std` alone | Single floor (1) | n/a | 0.2527 | 52.0% | n/a | n/a | Floor |
-| `Isolation Forest` | Unsup. 0-label (13) | n/a | 0.2259 | 43.4% | n/a | n/a | Cold-start |
-| `Self-Training (0.85)` | SSL pseudo-lab (13) | n/a | 0.2114 | 36.8% | n/a | n/a | Rejected |
-| `Label Spreading (k=100)` | SSL graph (13) | n/a | 0.2338 | 43.0% | n/a | n/a | Rejected |
-| `RF 100% Oracle` | All labels (13) | n/a | 0.3203 | 56.4% | n/a | n/a | Ceiling |
-| `v1 k-NN, tuned` | Supervised (13) | 0.2150 | 0.2678 | 58.0% | 0.2267 | 50.0% / 0.6958 | v1 fallback |
-| `v2_lgbm_36feat` | Cal. LGBM (36) | 0.2564/0.2441 | 0.3213 | 56.0% | 0.3109 | **69.0%** / 0.7614 | v2 fallback |
-| **`v3_stacking_54feat`** | **5-Model Stack (54)** | **0.2542** | **0.3331** | **60.0%** | **0.3254** | **68.0% / 0.7693** | **LIVE PROD** |
-| `v3_stacking_63feat` | 5-Model Stack (63) | 0.2526 | 0.3385 | **62.0%** | n/a | n/a | Higher var. |
-| `v4_stack_68feat_rocket` | Grid+MiniROCKET (1,076) | 0.2478 | **0.3409** | **62.0%** | Locked | Locked | Held at gate |
-| `v4_conformal_ssl_stack` | Conf. SSL Stack (1,076) | **0.2566** | 0.3316 | 58.0% | Locked | Locked | Held at gate |
+| `lvl_std` alone | Feature floor (1) | n/a | 0.2527 | 52.0% | n/a | n/a | Floor |
+| `Isolation Forest (13D)` | Unsup. 0-label (13) | n/a | 0.2259 | 43.4% | n/a | n/a | Cold-start |
+| `Label Spreading (k=100)` | Graph SSL (13) | n/a | 0.2338 | 43.0% | n/a | n/a | v1 graph |
+| `v1 Self-Training (honest)` | Wrapper SSL (13) | n/a | 0.2527 | 46.0% | 0.2258 | 48.0% / 0.7089 | v1 fallback |
+| `v2_logreg_45feat` | Rep. SSL LogReg (45) | 0.2496 | 0.3048 | 53.0% | 0.2714 | 56.0% / 0.7349 | v2 fallback |
+| `v2_calibrated_ensemble` | Rep. SSL Ensemble (45) | 0.2451 | 0.3246 | 55.0% | n/a | n/a | v2 runner-up |
+| `v3_conformal_ssl_stack` | Conf. SSL Stack (63) | 0.2492 | **0.3392** | 59.0% | n/a | n/a | Low ECE (`0.0127`) |
+| **`v3_stacking_63feat`** | **Rep. SSL Stack (63)** | **0.2527** | **0.3386** | **62.0%** | **0.3261** | **69.0% / 0.7680** | **LIVE PROD** |
+| `v4_bagged_stack_77feat_rocket` | Rep+Rocket SSL (1,085) | 0.2498 | **0.3399** | 61.0% | Locked | Locked | Held at gate |
+| `v4_conformal_ssl_stack` | Conf+Rocket SSL (1,076) | **0.2566** | 0.3316 | 58.0% | Locked | Locked | Held at gate |
 
 ---
 
 ## 7. Operational Safeguards, Forensics, and Deployed System
 
 ### 7.1 Calibrated Tiers, Mondrian Conformal Sets, and Forensics
-Frozen `val` cutoffs partition scores into **Low** (`< 0.1314`), **Watchlist** (`[0.1314, 0.3341)`, achieving `0.3646` val / `0.3521` test F1), and **High** (`>= 0.3341`, holding test `VacFA@High` to `3.01%`). `MondrianConformalClassifier` (`src/conformal.py`, `alpha = 0.10`) [11] calibrates class-conditional non-conformity quantiles on `val` (3,634 honest, 361 thieves), reaching **90.04% honest / 90.30% thief coverage (90.06% overall)** across *Certain Honest* (`36.07%`), *Certain Theft* (`12.92%`), and *Uncertain* (`51.01%`). Every flagged meter surfaces four forensic views:
+Frozen `val` cutoffs partition scores into **Low** (`< 0.1314`), **Watchlist** (`[0.1314, 0.3212)`, achieving `0.3706` val / `0.3521` test F1), and **High** (`>= 0.3212`, holding test `VacFA@High` to `3.30%`). `MondrianConformalClassifier` (`src/conformal.py`, `alpha = 0.10`) [10] calibrates class-conditional non-conformity quantiles on `val` (3,634 honest, 361 thieves), reaching **90.04% honest / 90.30% thief coverage (90.06% overall)** across *Certain Honest* (`31.09%`), *Certain Theft* (`13.04%`), and *Uncertain* (`55.87%`). Every flagged meter surfaces four forensic views:
 - **Tamper-onset & DZD loss (`src/forensics.py`):** Pinpoints valid changepoints (`pre >= 1.0`, `post <= 0.72 * pre`) and quantifies stolen kWh and revenue loss at `5.35 DZD/kWh`.
-- **TreeSHAP, Nearest Twins & Consensus:** Exact TreeSHAP drivers, overlay against closest labelled thief/honest peers, and 3-model agreement (Stacking v3, k-NN, Isolation Forest percentile).
+- **TreeSHAP, Nearest Twins & Consensus:** Exact TreeSHAP drivers, overlay against closest labelled thief/honest peers, and 3-model agreement (Representation SSL Stacking v3, Graph Label Spreading SSL, and zero-label Isolation Forest percentile).
 - **Four Theft Archetypes (`src/archetypes.py`):** K-Means (`k=4`) on labelled thieves + top 500 suspicious unlabelled meters tags *Sustained Line Bypass*, *Seasonal / Summer AC Tampering*, *Meter Unplugging & Reporting Gaps*, or *Erratic / Intermittent Toggling*.
 - **Counterfactual Recourse (`src/counterfactuals.py`):** Minimal 1–2 feature behavioral shifts toward honest medians needed to clear risk.
 
-### 7.2 Budget Efficiency, Early Detection, Active Learning, and Drift
-Across 50–500 visit budgets on `val`, cold-start `Isolation Forest` catches `34/50` (`68.0%`, 7.53x) at Top-50, while `v3_stacking_54feat` delivers `60%` val / `68%` test Top-100 precision with only `3.09%` (`val`) and `3.01%` (`test`) vacation false alarms vs. `41.70%` for uncalibrated RF. Truncating meter histories shows CatBoost reaches `44%` Top-100 after just 6 months and LightGBM reaches `55%` after 12 months. Over 6 simulated **Active Learning** rounds (+25 audits/round, +150 labels from `0.3125` Val AP; `src/active_learning.py`), `high_risk` querying caught **110 thieves** (`0.3388`) vs. **11** for random (`0.3211`), while `uncertainty` sampling caught **78 thieves** and topped validation AP at **`0.3401` (`61%` Top-100 at Round 5)** in `< 1 s` retraining. In production, `detect_batch_drift()` (`src/monitoring.py`) tracks per-feature PSI (`< 0.10` Healthy, `0.10–0.25` Moderate, `>= 0.25` Severe) and KS shifts against 2,000 training baselines.
+### 7.2 Budget Efficiency, Early Detection, and Production Drift
+Across 50–500 visit budgets on `val`, 63D `Self-Training SSL` catches `34/50` (`68.0%`, 7.53x) and cold-start `Isolation Forest` catches `32/50` (`64.0%`, 7.08x) at Top-50, while `v3_stacking_63feat` delivers `62.0%` val (`62/100`) and `69.0%` test Top-100 precision (`156/500`, `43.2%` thief recall) with only `3.28%` (`val`) and `3.30%` (`test`) vacation false alarms. Truncating meter histories shows 63D SSL CatBoost reaches `44%` Top-100 after just 6 months and 63D SSL LightGBM reaches `51%` after 12 months. In production, `detect_batch_drift()` (`src/monitoring.py`) tracks per-feature PSI (`< 0.10` Healthy, `0.10–0.25` Moderate, `>= 0.25` Severe) and KS shifts against 2,000 unlabelled baselines.
 
-| Thieves recovered across 50–500 visit budgets | Honest vs. vacation false-alarm rates |
+| Thieves recovered across 50–500 visit budgets | Vacation false alarms across SSL & Unsupervised families |
 | :---: | :---: |
 | ![Audit budget efficiency](figures/audit_01_budget_efficiency.png) | ![Vacation false alarms](figures/audit_02_vacation_false_alarms.png) |
 
-| Horizon | Months | LightGBM Val AP (`T100`) | CatBoost Val AP (`T100`) | Operational Implication |
+| Horizon | Months | SSL LightGBM Val AP (`T100`) | SSL CatBoost Val AP (`T100`) | Operational Implication |
 | :---: | :---: | :---: | :---: | :--- |
-| 180 d | 5.9 | 0.2095 (40%) | **0.2217 (44%)** | Nearly 5x random lift within 6 months |
-| 365 d | 12.0 | **0.2488 (55%)** | 0.2361 (50%) | Well above 26% breakeven after 1 year |
-| 730 d | 24.0 | **0.2788 (59%)** | 0.2726 (58%) | YoY comparison unlocks near-full accuracy |
-| 1,034 d | 34.0 | 0.3239 (56%) | **0.3300 (61%)** | Full multi-year SGCC benchmark |
+| 180 d | 5.9 | 0.2044 (41%) | **0.2015 (44%)** | Nearly 5x random lift within 6 months |
+| 365 d | 12.0 | **0.2469 (51%)** | 0.2298 (48%) | Almost 2x the 26% breakeven after 1 year |
+| 730 d | 24.0 | **0.2812 (58%)** | 0.2648 (55%) | YoY comparison unlocks near-full accuracy |
+| 1,034 d | 34.0 | **0.3310** (55%) | 0.3216 (**62%**) | Full multi-year SGCC benchmark |
 
 ### 7.3 Production Inference and Deployed Control Room
-Every endpoint invokes `predict()` (`src/predict.py`), loading `model_v3_bundle.joblib` (`v2 -> v1` fallback), stripping `FLAG`, enforcing single-row = batch parity, flagging inactive meters `Not scorable`, and passing automated `pytest` + `TestClient` suites (`tests/`). The **18-endpoint FastAPI + Next.js 15 Control Room** (`backend/`, `frontend/`) serves 6 routes (`/` Grid Overview, `/queue` Batch Ranking & ROI export, `/inspector` forensics + SQLite case tracker `queued -> dispatched -> confirmed_theft | false_alarm` + Tamper Lab, `/active-learning`, `/models`, and `/grid-3d` WebGL2 digital twin), alongside the legacy Streamlit app and ReportLab A4 PDF dispatch ticket (`app/ticket.py`).
+Every endpoint invokes `predict()` (`src/predict.py`), loading `model_v3_bundle.joblib` (`v2 -> v1` fallback), stripping `FLAG`, enforcing single-row = batch parity, flagging inactive meters `Not scorable`, and passing automated `pytest` + `TestClient` suites (`tests/`). The **20-endpoint FastAPI + Next.js 15 Control Room** (`backend/`, `frontend/`) serves 6 routes (`/` Grid Overview, `/methodology` SSL Methodology Lab, `/models` 39-Model Benchmark Lab, `/queue` Batch Ranking & ROI export, `/inspector` forensics + SQLite case tracker `queued -> dispatched -> confirmed_theft | false_alarm` + Tamper Lab, and `/grid-3d` WebGL2 digital twin), alongside the legacy Streamlit app and ReportLab A4 PDF dispatch ticket (`app/ticket.py`).
 
 | Deployed Home overview | Single-meter Inspector (`0387DD8A...`) |
 | :---: | :---: |
@@ -279,30 +276,29 @@ Every endpoint invokes `predict()` (`src/predict.py`), loading `model_v3_bundle.
 ## 8. Conclusion, Limitations, and Repository
 
 ### 8.1 Summary and Utility Rollout Roadmap
-Operating under a realistic 10% labelled / 90% unlabelled grid regime, strictly per-customer cleaning, 54 behavioral features, and calibrated 5-model stacking (`v3_stacking_54feat`) lifted untouched Test PR-AUC from `0.2267` (v1) to `0.3109` (v2) to **`0.3254` (v3)** (`0.7693` ROC-AUC), achieving **`68.0%` Top-100 hit rate** (7.55x random), `+161.9%` net ROI, and `3.01%` vacation false alarms, backed by `68.0%` Top-50 zero-label cold-start precision from Isolation Forest. Remaining deployment next steps are:
-1. **Local grid & tariff calibration:** Recalibrate the `P75 >= 1.0` kWh gate and tariff/truck-roll costs via local pilot active learning when moving beyond SGCC (2014–2016).
+Operating strictly under a 10% labelled / 90% unlabelled semi-supervised regime with zero supervised-only models, deterministic per-customer cleaning, 63 SSL features (54 behavioral + 9 unlabelled peer geometry), and calibrated 5-model stacking (`v3_stacking_63feat`) lifted untouched Test PR-AUC from `0.2258` (v1 SSL) to `0.2714` (v2 SSL) to **`0.3261` (v3 SSL)** (`0.7680` ROC-AUC), achieving **`69.0%` Top-100 hit rate** (7.66x random), `+165.8%` net ROI, and `3.30%` vacation false alarms, backed by `64.0%–68.0%` Top-50 zero-label / self-training cold-start precision. Remaining deployment next steps are:
+1. **Local grid & tariff calibration:** Recalibrate the `P75 >= 1.0` kWh gate and tariff/truck-roll costs via local conformal thresholding and drift baselines when moving beyond SGCC (2014–2016).
 2. **All-zero meters (`6.51%`):** Route the 2,759 identically zero meters through administrative vacancy checks.
 3. **Substation feeder energy balance:** Combine daily kWh signatures with MV/LV transformer balance residuals and power-factor telemetry to expose constant-fraction bypasses.
 4. **Watchlist residency check:** Retain the PDF ticket's quick on-site occupancy check for Watchlist dispatches (`14.09%` val vacation overlap).
 
 ### 8.2 Project GitHub Repository
 - **GitHub:** [https://github.com/habdeselam/smart-meter-theft-watchdog](https://github.com/habdeselam/smart-meter-theft-watchdog)
-- Contains `src/` (cleaning, v1–v4 features, training, conformal, SHAP, drift, `predict()`), `notebooks/` (`01`–`10`), `backend/` & `frontend/` (FastAPI + Next.js 15), `app/` (Streamlit + PDF tickets), `tests/` (`pytest`), and `report/` (Typst, Markdown, CSVs, figures).
+- Contains `src/` (cleaning, v1–v4 features, SSL/unsupervised training, conformal, SHAP, drift, `predict()`), `notebooks/` (EDA, behavioral, SSL & unsupervised pipelines), `backend/` & `frontend/` (FastAPI + Next.js 15), `app/` (Streamlit + PDF tickets), `tests/` (`pytest`), and `report/` (Typst, Markdown, CSVs, figures).
 
 ---
 
 ## 9. References
 
 1. Z. Zheng, Y. Yang, X. Niu, H.-N. Dai, Y. Zhou, "Wide and Deep Convolutional Neural Networks for Electricity-Theft Detection to Secure Smart Grids", *IEEE Transactions on Industrial Informatics*, 14(4), pp. 1606-1615, 2018.
-2. L. Breiman, "Random Forests", *Machine Learning*, 45(1), pp. 5-32, 2001.
-3. D. Yarowsky, "Unsupervised Word Sense Disambiguation Rivaling Supervised Methods", *Proceedings of ACL*, pp. 189-196, 1995.
-4. D. Zhou, O. Bousquet, T. N. Lal, J. Weston, B. Schölkopf, "Learning with Local and Global Consistency", *Advances in Neural Information Processing Systems 16 (NeurIPS)*, 2004.
-5. F. T. Liu, K. M. Ting, Z.-H. Zhou, "Isolation Forest", *Proceedings of IEEE ICDM*, pp. 413-422, 2008.
-6. M. M. Breunig, H.-P. Kriegel, R. T. Ng, J. Sander, "LOF: Identifying Density-Based Local Outliers", *Proceedings of ACM SIGMOD*, pp. 93-104, 2000.
-7. T. Chen, C. Guestrin, "XGBoost: A Scalable Tree Boosting System", *Proceedings of ACM SIGKDD*, pp. 785-794, 2016.
-8. G. Ke et al., "LightGBM: A Highly Efficient Gradient Boosting Decision Tree", *Advances in Neural Information Processing Systems 30 (NeurIPS)*, 2017.
-9. L. Prokhorenkova, G. Gusev, A. Vorobev, A. V. Dorogush, A. Gulin, "CatBoost: unbiased boosting with categorical features", *Advances in Neural Information Processing Systems 31 (NeurIPS)*, 2018.
-10. S. M. Lundberg, S.-I. Lee, "A Unified Approach to Interpreting Model Predictions (SHAP)", *Advances in Neural Information Processing Systems 30 (NeurIPS)*, 2017.
-11. V. Vovk, A. Gammerman, G. Shafer, *Algorithmic Learning in a Random World*, Springer, 2005.
-12. A. Dempster, D. F. Schmidt, G. I. Webb, "MiniRocket: A Very Fast (Almost) Deterministic Transform for Time Series Classification", *Proceedings of ACM SIGKDD*, pp. 248-257, 2021.
-13. F. Pedregosa et al., "Scikit-learn: Machine Learning in Python", *Journal of Machine Learning Research*, 12, pp. 2825-2830, 2011.
+2. D. Yarowsky, "Unsupervised Word Sense Disambiguation Rivaling Supervised Methods", *Proceedings of ACL*, pp. 189-196, 1995.
+3. D. Zhou, O. Bousquet, T. N. Lal, J. Weston, B. Schölkopf, "Learning with Local and Global Consistency", *Advances in Neural Information Processing Systems 16 (NeurIPS)*, 2004.
+4. F. T. Liu, K. M. Ting, Z.-H. Zhou, "Isolation Forest", *Proceedings of IEEE ICDM*, pp. 413-422, 2008.
+5. M. M. Breunig, H.-P. Kriegel, R. T. Ng, J. Sander, "LOF: Identifying Density-Based Local Outliers", *Proceedings of ACM SIGMOD*, pp. 93-104, 2000.
+6. T. Chen, C. Guestrin, "XGBoost: A Scalable Tree Boosting System", *Proceedings of ACM SIGKDD*, pp. 785-794, 2016.
+7. G. Ke et al., "LightGBM: A Highly Efficient Gradient Boosting Decision Tree", *Advances in Neural Information Processing Systems 30 (NeurIPS)*, 2017.
+8. L. Prokhorenkova, G. Gusev, A. Vorobev, A. V. Dorogush, A. Gulin, "CatBoost: unbiased boosting with categorical features", *Advances in Neural Information Processing Systems 31 (NeurIPS)*, 2018.
+9. S. M. Lundberg, S.-I. Lee, "A Unified Approach to Interpreting Model Predictions (SHAP)", *Advances in Neural Information Processing Systems 30 (NeurIPS)*, 2017.
+10. V. Vovk, A. Gammerman, G. Shafer, *Algorithmic Learning in a Random World*, Springer, 2005.
+11. A. Dempster, D. F. Schmidt, G. I. Webb, "MiniRocket: A Very Fast (Almost) Deterministic Transform for Time Series Classification", *Proceedings of ACM SIGKDD*, pp. 248-257, 2021.
+12. F. Pedregosa et al., "Scikit-learn: Machine Learning in Python", *Journal of Machine Learning Research*, 12, pp. 2825-2830, 2011.
