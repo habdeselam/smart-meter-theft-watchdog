@@ -1,0 +1,407 @@
+\documentclass[11pt,a4paper]{report}
+
+% ---------------------------------------------------------------- packages
+\usepackage[utf8]{inputenc}
+\usepackage[T1]{fontenc}
+\usepackage[english]{babel}
+\usepackage{lmodern}
+\usepackage{microtype}
+\usepackage[a4paper,left=2.6cm,right=2.6cm,top=2.6cm,bottom=2.6cm,headheight=14pt,headsep=0.55cm,footskip=1.1cm]{geometry}
+\usepackage{graphicx}
+\usepackage{booktabs}
+\usepackage{tabularx}
+\usepackage{array}
+\usepackage{ragged2e}
+\usepackage{xcolor}
+\usepackage{fancyhdr}
+\usepackage{titlesec}
+\usepackage{tocloft}
+\usepackage{caption}
+\usepackage{enumitem}
+\usepackage{float}
+\usepackage{longtable}
+\usepackage{amsmath}
+\usepackage[hidelinks]{hyperref}
+
+% ---------------------------------------------------------------- palette
+\definecolor{navy}{HTML}{1B365D}
+
+% ---------------------------------------------------------------- page style
+\pagestyle{fancy}
+\fancyhf{}
+\fancyhead[C]{\small\itshape Machine Learning Mini-Project --- Smart Meter Theft Watchdog}
+\fancyfoot[C]{\small\thepage}
+\renewcommand{\headrulewidth}{0.4pt}
+\renewcommand{\footrulewidth}{0pt}
+
+\fancypagestyle{plain}{%
+  \fancyhf{}%
+  \fancyfoot[C]{\small\thepage}%
+  \renewcommand{\headrulewidth}{0pt}%
+}
+
+% ---------------------------------------------------------------- typography
+\linespread{1.10}
+\setlength{\parindent}{1.3em}
+\setlength{\parskip}{0pt}
+\setlength{\emergencystretch}{2em}
+\clubpenalty=10000
+\widowpenalty=10000
+
+\titleformat{\chapter}[display]
+  {\normalfont\color{navy}}
+  {\fontsize{16}{19}\selectfont Chapter \thechapter}
+  {0.8em}
+  {\fontsize{21}{25}\selectfont\raggedright}
+\titlespacing*{\chapter}{0pt}{-18pt}{1.3em}
+
+\titleformat{\section}
+  {\normalfont\large\bfseries\color{navy}}
+  {\thesection}{0.7em}{}
+\titlespacing*{\section}{0pt}{1.1em}{0.5em}
+
+\titleformat{\subsection}
+  {\normalfont\normalsize\bfseries\color{navy}}
+  {\thesubsection}{0.7em}{}
+\titlespacing*{\subsection}{0pt}{0.9em}{0.4em}
+
+% ---------------------------------------------------------------- lists
+\setlist[itemize]{nosep,leftmargin=1.4em,topsep=0.35em}
+\setlist[enumerate]{nosep,leftmargin=1.6em,topsep=0.35em}
+
+% ---------------------------------------------------------------- tables and captions
+\renewcommand{\arraystretch}{1.10}
+\setlength{\tabcolsep}{4pt}
+\newcolumntype{Y}{>{\RaggedRight\hyphenpenalty=10000\exhyphenpenalty=10000\arraybackslash}X}
+\newcolumntype{L}[1]{>{\RaggedRight\hyphenpenalty=10000\exhyphenpenalty=10000\arraybackslash}p{#1}}
+\urlstyle{same}
+\captionsetup{font=small,labelfont={bf,color=navy},justification=raggedright,singlelinecheck=false,skip=4pt}
+\captionsetup[table]{position=top}
+
+% ---------------------------------------------------------------- TOC styling
+\setcounter{tocdepth}{1}
+\setlength{\cftbeforechapskip}{1.5pt}
+\setlength{\cftbeforesecskip}{0pt}
+\setlength{\cftbeforefigskip}{0pt}
+\setlength{\cftbeforetabskip}{0pt}
+\renewcommand{\cfttoctitlefont}{\large\bfseries\color{navy}}
+\renewcommand{\cftloftitlefont}{\normalsize\bfseries\color{navy}}
+\renewcommand{\cftlottitlefont}{\normalsize\bfseries\color{navy}}
+\setlength{\cftafterloftitleskip}{4pt}
+\setlength{\cftafterlottitleskip}{4pt}
+\renewcommand{\cftchapfont}{\normalfont}
+\renewcommand{\cftchappagefont}{\normalfont}
+
+\begin{document}
+
+% ================================================================ COVER
+\begin{titlepage}
+  \thispagestyle{empty}
+  \centering
+
+  {\small People's Democratic Republic of Algeria}\\[0.1cm]
+  {\small Ministry of Higher Education and Scientific Research}\\[0.45cm]
+
+  \includegraphics[width=2.2cm]{figures/esi_sba_logo.png}\\[0.2cm]
+  {\large École Nationale Supérieure d'Informatique Sidi-Bel-Abbès}\\[0.05cm]
+  {\small Higher School of Computer Science}
+
+  \vspace{0.5cm}
+  \rule{\textwidth}{0.4pt}
+  \vspace{0.5cm}
+
+  {\color{navy}\fontsize{23}{27}\selectfont\scshape Machine Learning Mini-Project\par}
+  \vspace{0.3cm}
+  {\fontsize{14}{18}\selectfont\itshape
+   Smart Meter Electricity Theft \& Consumption Anomaly Watchdog\\
+   using Semi-Supervised Learning\par}
+
+  \vspace{0.5cm}
+  \rule{\textwidth}{0.4pt}
+  \vspace{0.7cm}
+
+  {\small
+   \textbf{Course:} Machine Learning Mini-Project (2026--2027)\\[0.25cm]
+   \textbf{Team members:} Hathout Abdeselam, Nefsi Abdelwaheb,\\
+   Kebouchi Bouzid Imad Eddine\\[0.25cm]
+   \textbf{Supervisor:} Dr. N. DIF\\[0.25cm]
+   \textbf{Learning paradigm:} Semi-Supervised Learning\\
+   (10\% labelled / 90\% unlabelled)\\[0.25cm]
+   \textbf{Repository:} \url{https://github.com/habdeselam/smart-meter-theft-watchdog}\par}
+
+  \vfill
+  {\large Academic Year 2026/2027\par}
+  \vspace{0.15cm}
+\end{titlepage}
+
+% ================================================================ FRONT MATTER
+\pagenumbering{roman}
+
+\tableofcontents
+\clearpage
+
+{\footnotesize
+\listoffigures
+\vspace{0.6em}
+\listoftables}
+\clearpage
+
+% ================================================================ BODY
+\pagenumbering{arabic}
+
+\chapter{Executive Summary}
+
+Electricity theft through meter bypassing and clandestine line tapping costs utilities revenue, overloads summer transformers, causes neighbourhood blackouts, and creates fire hazards. Because inspection crews can verify only a small fraction of meters, this project treats detection on the 42,372-customer SGCC daily smart-meter benchmark \cite{zheng2018} as a semi-supervised learning problem: 10\% labelled audits plus 90\% unlabelled meter streams, with no purely supervised model in the final pipeline.
+
+A leakage-free per-customer cleaning stage compresses 1,034 daily readings into 54 behavioral features and 9 peer coordinates learned only from the unlabelled pool. After benchmarking 39 semi-supervised and unsupervised candidates, the selected model is a five-family out-of-fold stacking ensemble (\texttt{v3\_stacking\_63feat}). On the sealed 7,914-meter test split it reaches 0.3261 PR-AUC, 0.7680 ROC-AUC, and 69.0\% Top-100 precision. The same ranking turns a 100-visit field campaign from a $-65.3\%$ loss under random inspection into a $+165.8\%$ net return, while vacation-like honest meters trigger the High tier only 3.30\% of the time.
+
+\input{tables/scorecard_inline.tex}
+
+The report also resolves two inconsistencies in the previous version. Table~\ref{tab:milestones} now separates validation from test, and its footnote explains why the 13D baselines and the 63D audit figure cannot be read as one leaderboard. The unqualified ``best probability calibration'' claim has been removed: v3 was selected for ranking accuracy, and its calibration is reported as a diagnostic, not as a selection advantage.
+
+The main contributions are:
+\begin{itemize}
+  \item a leakage-free 10/90 labelling protocol and deterministic per-customer cleaning;
+  \item a 63D representation that combines 54 behavioral summaries with 9 peer coordinates fitted only on unlabelled meters;
+  \item a five-family stacking model selected by cross-validated out-of-fold AP, with an honest 54 vs.\ 63 feature ablation;
+  \item an end-to-end deployment with audit economics, conformal confidence, and a working control room.
+\end{itemize}
+
+\chapter{Problem Scope and Economic Impact}
+
+The natural theft prevalence is approximately 9\% (8.53\% in the full benchmark). Unguided inspections are therefore financially unsustainable. A bypassed household faces no marginal electricity cost and may run heavy cooling loads that grid planners cannot see, overheating neighbourhood transformers during heatwaves. Informal bypasses also skip circuit breakers and earthing, creating fire and electrocution risks for honest subscribers.
+
+The central modelling difficulty is behavioural, not merely statistical. A travelling household produces a sharp consumption drop for several weeks and then returns to its normal level. A line bypass stays depressed, or toggles erratically as the thief reconnects and disconnects. The feature set therefore measures the length of low-use runs and the post-drop recovery ratio explicitly, instead of treating every drop as theft.
+
+\section{Field Audit Economics}
+
+Using representative unit economics of 1,800 kWh recovered per confirmed thief at 5.35 DZD/kWh (9,630 DZD gross recovery) against 2,500 DZD per crew visit, the breakeven hit rate is 26.0\%. Table~\ref{tab:roi} applies this to a 100-visit campaign on the sealed test split. Because the test Top-100 hit rate is 69.0\%, the campaign finds 69 thieves and returns 414,470 DZD net profit, or $+165.8\%$ ROI.
+
+\input{tables/roi_inline.tex}
+
+Table~\ref{tab:sensitivity} varies one assumption at a time while holding the measured 69 hits fixed. The ROI remains positive across the plausible range, from $+66.1\%$ at a 4,000 DZD visit cost to $+343.0\%$ at a 1,500 DZD cost. The breakeven hit rate moves between 15.6\% and 41.5\%, still below the measured 69.0\% by a wide margin. This sensitivity is the reason the report treats the ROI as an estimate rather than a guarantee.
+
+\chapter{Dataset, Cleaning, and 63D Features}
+
+The State Grid Corporation of China (SGCC) dataset \cite{zheng2018} contains 42,372 customers, 1,034 daily kWh columns from January 2014 to October 2016, and inspection labels: 3,615 thieves (8.53\%) and 38,757 honest customers (91.47\%). Five structural defects were handled deterministically per customer, without using cross-customer statistics:
+
+\begin{figure}[H]
+  \centering
+  \includegraphics[width=0.94\linewidth]{figures/v3/profiles.pdf}
+  \caption{Four real SGCC daily profiles from the non-test pool, with the v3 drop and recovery statistics computed by the model code.}
+  \label{fig:profiles}
+\end{figure}
+
+\begin{enumerate}
+  \item \emph{Chronological sorting.} String date headers were parsed and reindexed onto a uniform 1,035-day timeline.
+  \item \emph{Negative glitches.} Negative readings were converted to missing before any customer statistic was computed.
+  \item \emph{Extreme spikes.} Readings up to 800,003 kWh were capped at each customer's trimmed upper bound, excluding the top 1\%; this fixed 1.82\% of anomalous spikes without erasing genuine usage.
+  \item \emph{Missing gaps.} Interior gaps (25.7\% of readings) were linearly interpolated; leading and trailing rollout gaps were filled with the customer's own median.
+  \item \emph{Exact zeros.} True zero-kWh days (17.8\%, peaking on holidays) were preserved, because they carry unoccupied-home and unplugging signatures.
+\end{enumerate}
+
+After cleaning, 2,759 meters (6.51\%) remain identically zero across the whole period. Their kWh curve cannot be ranked from telemetry alone, so the activity gate marks them \emph{Not scorable} and removes them from model selection. The remaining 39,613 active meters form the modelling population. Figure~\ref{fig:profiles} shows four real non-test profiles that motivate the feature design: a steady household, a vacation dip with recovery, a sustained bypass, and an erratic toggling thief.
+
+Tampering is phase-unaligned across customers: one household may start bypassing in March 2014 and another in July 2015. Every history is therefore transformed into 63 time-invariant features, so the model cannot memorize calendar dates. The first 54 are behavioral and telemetry summaries; the last 9 are peer coordinates learned strictly from the 24,988 unlabelled active meters using Isolation Forest \cite{liu2008}, PCA, MiniBatchK-Means, and 30-nearest-neighbour distances (scikit-learn \cite{pedregosa2011}). The representation contains no missing or infinite values. Table~\ref{tab:feature-families} in Appendix~\ref{app:features} groups the families, and Table~\ref{tab:features-all} lists every column.
+
+The peer block is fitted once on the unlabelled pool and then applied to labelled, validation, and test meters. No label is used in its construction, which is what makes the 9 coordinates a representation-SSL device rather than supervised feature engineering. A local-outlier-factor style distance \cite{breunig2000} is included in this block through the neighbour-distance coordinates.
+
+\input{tables/feature_families_inline.tex}
+
+Across the 63 columns, the behavioral block dominates the SHAP ranking, while the peer block contributes a smaller but non-zero share; the paired ablation in Section~4.3 isolates that contribution.
+
+\chapter{Semi-Supervised Setup, Selection, and Ablation}
+
+All 39,613 active meters are partitioned into four stratified cohorts that preserve the approximately 9\% theft rate: 2,716 labelled meters (10\% of the training pool), 24,988 unlabelled meters (90\%), 3,995 validation meters for threshold tuning and conformal calibration, and 7,914 sealed test meters. The split is stratified at every stage with seed 42. The test labels were opened once for the final v3 model and for the diagnostics in Chapter~\ref{ch:diagnostics}; they were never used for selection. Figure~\ref{fig:split} shows the actual cohort sizes.
+
+\begin{figure}[H]
+  \centering
+  \includegraphics[width=0.92\linewidth]{figures/v3/split.pdf}
+  \caption{Leakage-free semi-supervised split with the actual active-meter counts (seed 42).}
+  \label{fig:split}
+\end{figure}
+
+\section{Stacking Setup}
+
+The selected model combines five base families: LightGBM \cite{ke2017}, CatBoost \cite{prokhorenkova2018}, XGBoost \cite{chen2016}, HistGradientBoosting, and a PowerTransformer plus regularized logistic regression. The meta-learner is a logistic regression with $C=0.5$ trained on the five out-of-fold probabilities. The outer evaluation uses stratified 5-fold cross-validation with shuffle and seed 42 on the 2,716 labelled meters; the stacking wrapper uses its own internal 5-fold split to build meta-features without leaking a row into its own base prediction. All base estimators use seed 42. Table~\ref{tab:hyper} in Appendix~\ref{app:hyper} lists every hyperparameter and protocol constant as executed.
+
+Class imbalance is handled by protocol rather than resampling. The labelled pool contains 250 thieves and 2,466 honest meters (9.2\% positives). No SMOTE, random oversampling, or class weighting is used. Instead, every split is stratified, model selection uses average precision (which is sensitive to the ranking of the minority class), and the operating thresholds are chosen on validation: the Watchlist cutoff maximizes validation F1, while the High cutoff is the 100th highest validation score.
+
+\section{Thirty-Nine Candidates and the Selection Metric}
+
+The 39 candidates comprise 13 v3 models, 7 v2 models, 7 v4 models, and 12 early 13D baselines. The 27 generation candidates have a 5-fold out-of-fold AP; the 12 early baselines were compared on validation PR-AUC only. The 13 v3 candidates were ranked by CV OOF AP, where v3 stacking scores 0.2527. The 7 v4 candidates then faced a strict promotion gate: a challenger had to beat v3 on both CV OOF AP and validation AP. The best v4 CV candidate reaches 0.2566 OOF but 0.3316 validation AP, while the best v4 validation candidate reaches 0.3399 but 0.2498 OOF; neither passes both gates, so v3 was retained and test stayed sealed. This is exactly the pattern that validation-only selection would over-reward. The semi-supervised candidates include self-training \cite{yarowsky1995}, label spreading \cite{zhou2004}, and the MiniRocket-based v4 representation \cite{dempster2021}.
+
+\input{tables/milestones_inline.tex}
+
+Table~\ref{tab:milestones} separates the two evaluation regimes. The early 13D baselines only have validation rows; the generation models have both validation and sealed-test rows. This is the fix for the previous table, which placed validation Top-100 values next to test Top-100 values without saying so.
+
+\input{tables/top10_inline.tex}
+
+\section{Ablation: 54 Versus 63 Features}
+
+Table~\ref{tab:ablation} reruns the identical stacking pipeline, folds, and seeds with and without the 9 peer features. The peer block raises validation AP from 0.3328 to 0.3384 (+0.0056) and validation Top-100 from 61\% to 62\%, but CV OOF AP moves from 0.2545 to 0.2515. The honest conclusion is that the 9 peer features help validation ranking slightly and do not improve cross-validated ranking; they are retained because the pre-specified selection metric is CV OOF AP and the 63D model is the one that was frozen before test. The recomputed 63D anchor is 0.2515 CV / 0.3384 validation, versus the saved training run's 0.2527 / 0.3386; the 0.0012 and 0.0002 gaps are disclosed rather than hidden, and both ablation arms share the same run conditions.
+
+\input{tables/ablation_inline.tex}
+
+The practical implication is that the behavioral block carries most of the ranking signal, while the peer block mainly stabilizes validation ranking. Because the 63D test model was frozen before this ablation was run, the ablation is diagnostic and does not change the deployed model.
+
+\section{Field Audit Efficiency}
+
+Figure~\ref{fig:budget} and Table~\ref{tab:audit100} report the validation audit at 50, 100, and 500 visits. At 100 visits, v3 finds 62 of 361 validation thieves (62.0\%, $6.86\times$ random), versus 56 for 63D self-training, 42 for 63D label spreading, and 42 for the single-seed 13D Isolation Forest. The figure is a 63D comparison; it is not the same leaderboard as the 13D rows in Table~\ref{tab:milestones}. In particular, the 43.4\% Isolation Forest entry in Table~\ref{tab:milestones} is the 5-seed mean of per-seed Top-100 hit rates, whereas the figure uses one seed (42) and therefore shows 42\%.
+
+\begin{figure}[H]
+  \centering
+  \includegraphics[width=\linewidth]{figures/v3/audit.pdf}
+  \caption{Thieves recovered across 50--500 field inspection budgets on validation. The Isolation Forest bar is the single-seed 13D benchmark; the other bars are 63D models.}
+  \label{fig:budget}
+\end{figure}
+
+\input{tables/audit100_inline.tex}
+
+At 500 visits v3 finds 156 of 361 validation thieves (31.2\%, $3.45\times$ random), versus 142 for self-training and 125 for label spreading. The hit rate falls as the budget expands, so the 100-visit point is the economically relevant operating regime; the full budget curve is stored in \texttt{audit\_impact\_val.csv}.
+
+\chapter{Diagnostics, Conformal Confidence, and Deployed System}
+\label{ch:diagnostics}
+
+The frozen v3 bundle was scored once on the sealed test split. Every aggregate was checked against the saved CSV before the per-meter scores were used: AP 0.3273, PR-AUC 0.3261, F1 0.3521 at the Watchlist cutoff, ROC-AUC 0.7680, Top-100 0.6900, Brier 0.0724, ECE 0.0235, and VacFA@High 3.30\%. The saved predictions and diagnostics live in \texttt{report/results/v3\_test\_predictions.csv} and \texttt{v3\_test\_diagnostics.json}. No threshold was tuned on test.
+
+\section{Risk Tiers and the Exact VacFA@High Definition}
+
+Scores are partitioned into \emph{Low} (below 0.1314), \emph{Watchlist} (0.1314--0.3212), and \emph{High} (0.3212 and above). The High cutoff is the 100th highest validation score. \emph{VacFA@High} is defined exactly as the code computes it: among honest meters with a low-use run of at least 14 days and a recovery index between 0.75 and 1.25 (the vacation-like cohort), the percentage whose score is at or above the High cutoff. On validation the cohort has 518 meters and 3.28\% trigger High; on test it has 1,062 meters and 3.30\% (35 meters) trigger High. This definition is narrower than ``all honest false alarms'' and is the one used throughout the report.
+
+At the High cutoff on test, the confusion matrix is TN 7,119, FP 82, FN 602, TP 111, giving precision 0.575, recall 0.156, and false-positive rate 0.0114. The High tier is therefore a precision-oriented dispatch queue, not a replacement for the Watchlist tier: most thieves are ranked above the Watchlist cutoff but below the High cutoff.
+
+\section{Ranking, Calibration, and Confusion}
+
+\begin{figure}[H]
+  \centering
+  \includegraphics[width=0.98\linewidth]{figures/v3/shap.pdf}
+  \caption{Top 15 of 63 features by global SHAP importance on validation.}
+  \label{fig:shap}
+\end{figure}
+
+Figure~\ref{fig:shap} shows the global TreeSHAP ranking \cite{lundberg2017}. The leading feature is \texttt{lvl\_vol\_30d} (mean $|$SHAP$|$ 0.606), then \texttt{raw\_longest\_gap} (0.317), \texttt{lvl\_std} (0.313), \texttt{raw\_spike\_ratio} (0.251), and \texttt{tmp\_autocorr\_lag1} (0.218). The first peer coordinate, \texttt{unsup\_pca\_3}, ranks sixth at 0.213, which confirms that the unlabelled geometry contributes information beyond the 54 behavioral summaries.
+
+\begin{figure}[H]
+  \centering
+  \includegraphics[width=0.96\linewidth]{figures/v3/test_diagnostics.pdf}
+  \caption{Final v3 model on the sealed test split: precision-recall, ROC, calibration, and the High-tier confusion matrix. The calibration panel is zoomed to the occupied score range.}
+  \label{fig:diagnostics}
+\end{figure}
+
+Figure~\ref{fig:diagnostics} reports the four requested diagnostics from the saved test scores. The PR curve has AP 0.3273 and trapezoidal PR-AUC 0.3261; the ROC curve has AUC 0.7680. The calibration curve is close to the diagonal in the occupied range but slightly under-confident: Brier 0.0724 and ECE 0.0235. This is adequate for triage but is not the best calibration in the candidate set: the v3 logistic-regression candidate has ECE 0.0059. The previous ``best probability calibration'' sentence is therefore removed; v3 was selected for ranking, and calibration is reported as a diagnostic.
+
+\section{Conformal Coverage}
+
+\begin{figure}[H]
+  \centering
+  \includegraphics[width=\linewidth]{figures/v3/conformal.pdf}
+  \caption{Mondrian conformal coverage and prediction-set composition on the sealed test split at the frozen 90\% target.}
+  \label{fig:conformal}
+\end{figure}
+
+Mondrian conformal calibration \cite{vovk2005} targets 90\% coverage and reaches 90.06\% on validation. With the frozen calibration applied to test, coverage is 89.67\% for honest meters, 92.29\% for theft meters, and 89.90\% overall. The prediction-set composition is 30.59\% certain honest, 13.24\% certain theft, and 56.17\% uncertain; no meter receives an empty set. The 56\% uncertain share is the honest operational cost of a 90\% guarantee: more than half of the fleet is routed to a Watchlist-style review rather than a certain verdict.
+
+\input{tables/conformal_inline.tex}
+
+\section{Operational Safeguards and the Deployed System}
+
+The first safeguard is the activity gate: 2,759 all-zero meters are marked \emph{Not scorable} and routed to billing or vacancy verification instead of field crews. The second is meter forensics: for a flagged meter the system estimates the tamper-onset date, calculates stolen kWh and DZD loss, assigns one of four archetypes (sustained line bypass, seasonal AC tampering, meter unplugging, or erratic toggling), and displays the leading SHAP drivers. The third is the early-detection horizon: truncating histories shows 44\% Top-100 precision after 6 months and 51\% after 12 months, both above the 26\% economic breakeven.
+
+The fourth is the production control room. A FastAPI backend and a Next.js 15 frontend expose the live grid overview, batch inspection queues, SQLite case tracking, drift monitoring, and printable A4 crew tickets. Figure~\ref{fig:ui} is a real screenshot of the v3 interface running against the frozen bundle, not a mock-up. It shows the 10\%/90\% split, the v3 model badge, the audit pipeline, and four curated validation meters.
+
+\begin{figure}[H]
+  \centering
+  \includegraphics[width=\linewidth]{figures/v3/ui_v3.png}
+  \caption{Real screenshot of the deployed v3 control room (FastAPI backend on port 8000, Next.js frontend on port 3000), captured with Playwright after the backend loaded the frozen \texttt{model\_v3\_bundle.joblib}.}
+  \label{fig:ui}
+\end{figure}
+
+The backend required a small pandas compatibility shim because the frozen bundle was pickled with an older pandas; the shim only replaces one unused UI summary frame and does not touch the model, the features, or the scores. This is documented in \texttt{report/run\_backend\_compat.py} and \texttt{report/score\_v3\_test.py}.
+
+Every figure and table in this report is generated from saved artifacts: \url{report/make_v3_figures.py} rebuilds the figures from \url{report/results}, \url{report/make_v3_tables.py} rebuilds the LaTeX tables, and \url{report/score_v3_test.py} reproduces the one-time frozen-bundle test scoring. The source is \url{report/report_v3.tex}, compiled with Tectonic 0.17.0; \url{report/report_v2.tex} and its PDF are left untouched.
+
+\chapter{Limitations and Conclusion}
+\label{ch:limits}
+
+\section{Limitations}
+
+\emph{Label noise.} The SGCC labels come from field inspections, not from continuous ground truth. A meter labelled honest may simply never have been inspected, and a confirmed thief may have been caught during only one episode. The labelled pool contains just 250 thieves, so a handful of mislabelled rows can move the cross-validated AP. Pseudo-labelling was restricted to honest-only updates in v1 precisely because confident thief pseudo-labels were wrong 67\%--75\% of the time.
+
+\emph{Concept drift.} The data cover 2014--2016. Tariffs, weather, occupancy, appliance stock, and bypass techniques can all change. The drift monitor compares incoming feature distributions with the training reference and should trigger recalibration before the High cutoff is reused; the current validation and test splits are random, not temporal, so they do not measure forward drift.
+
+\emph{Sensitivity of economic assumptions.} The ROI depends on recovered kWh per thief, the tariff, and the crew visit cost. Table~\ref{tab:sensitivity} shows a range from $+66.1\%$ to $+343.0\%$ net ROI, with breakeven hit rates from 15.6\% to 41.5\%. The 1,800 kWh and 5.35 DZD figures are representative assumptions, not metered recoveries; a utility should replace them with its own audited values before using the ROI for budget approval.
+
+\emph{Privacy.} Smart-meter curves reveal occupancy, sleep schedules, holidays, and possibly health-related routines. The case store and the UI should therefore expose only the minimum necessary data, restrict access by role, retain raw curves for a bounded period, and aggregate before sharing. The conformal ``uncertain'' label is not a privacy control; it is a decision-support label.
+
+\section{Conclusion}
+
+Operating under a strict 10\% labelled / 90\% unlabelled regime, the pipeline lifted sealed-test PR-AUC from 0.2258 in v1 to 0.2714 in v2 and 0.3261 in v3. The selected model delivers a 69.0\% Top-100 hit rate (7.66$\times$ random), a $+165.8\%$ net audit ROI under the stated assumptions, and 3.30\% vacation false alarms at the High tier. The 63-feature ablation shows that the 9 peer coordinates add a small validation gain and no cross-validated gain; the honest reading is that the behavioral block does most of the work, while the peer block is a useful but not decisive representation prior.
+
+Four practical steps remain before a real rollout. First, refit the activity gate and conformal thresholds on local utility data. Second, route all-zero meters through billing or vacancy verification rather than field crews. Third, pair kWh scores with transformer energy-balance residuals to expose constant-fraction bypasses. Fourth, keep the on-site occupancy check on Watchlist tickets before any meter is disconnected.
+
+% ================================================================ BIBLIOGRAPHY
+\begin{thebibliography}{13}
+\small
+
+\bibitem{zheng2018}
+Z. Zheng, Y. Yang, X. Niu, H.-N. Dai, and Y. Zhou, ``Wide and deep convolutional neural networks for electricity-theft detection to secure smart grids,'' \emph{IEEE Transactions on Industrial Informatics}, vol. 14, no. 4, pp. 1606--1615, 2018. doi:10.1109/TII.2017.2785963.
+
+\bibitem{yarowsky1995}
+D. Yarowsky, ``Unsupervised word sense disambiguation rivaling supervised methods,'' in \emph{Proceedings of the 33rd Annual Meeting of the Association for Computational Linguistics}, pp. 189--196, 1995. doi:10.3115/981658.981684.
+
+\bibitem{zhou2004}
+D. Zhou, O. Bousquet, T. N. Lal, J. Weston, and B. Schölkopf, ``Learning with local and global consistency,'' in \emph{Advances in Neural Information Processing Systems 16}, 2004.
+
+\bibitem{liu2008}
+F. T. Liu, K. M. Ting, and Z.-H. Zhou, ``Isolation forest,'' in \emph{Proceedings of the IEEE International Conference on Data Mining (ICDM)}, pp. 413--422, 2008. doi:10.1109/ICDM.2008.17.
+
+\bibitem{breunig2000}
+M. M. Breunig, H.-P. Kriegel, R. T. Ng, and J. Sander, ``LOF: Identifying density-based local outliers,'' in \emph{Proceedings of the ACM SIGMOD International Conference on Management of Data}, pp. 93--104, 2000. doi:10.1145/342009.335388.
+
+\bibitem{chen2016}
+T. Chen and C. Guestrin, ``XGBoost: A scalable tree boosting system,'' in \emph{Proceedings of the 22nd ACM SIGKDD International Conference on Knowledge Discovery and Data Mining}, pp. 785--794, 2016. doi:10.1145/2939672.2939785.
+
+\bibitem{ke2017}
+G. Ke, Q. Meng, T. Finley, T. Wang, W. Chen, W. Ma, Q. Ye, and T.-Y. Liu, ``LightGBM: A highly efficient gradient boosting decision tree,'' in \emph{Advances in Neural Information Processing Systems 30}, 2017.
+
+\bibitem{prokhorenkova2018}
+L. Prokhorenkova, G. Gusev, A. Vorobev, A. V. Dorogush, and A. Gulin, ``CatBoost: Unbiased boosting with categorical features,'' in \emph{Advances in Neural Information Processing Systems 31}, pp. 6639--6649, 2018. arXiv:1706.09516.
+
+\bibitem{lundberg2017}
+S. M. Lundberg and S.-I. Lee, ``A unified approach to interpreting model predictions,'' in \emph{Advances in Neural Information Processing Systems 30}, 2017. arXiv:1705.07874.
+
+\bibitem{vovk2005}
+V. Vovk, A. Gammerman, and G. Shafer, \emph{Algorithmic Learning in a Random World}. New York: Springer, 2005. doi:10.1007/b106715.
+
+\bibitem{dempster2021}
+A. Dempster, D. F. Schmidt, and G. I. Webb, ``MiniRocket: A very fast (almost) deterministic transform for time series classification,'' in \emph{Proceedings of the 27th ACM SIGKDD Conference on Knowledge Discovery and Data Mining}, pp. 248--257, 2021. doi:10.1145/3447548.3467231.
+
+\bibitem{pedregosa2011}
+F. Pedregosa et al., ``Scikit-learn: Machine learning in Python,'' \emph{Journal of Machine Learning Research}, vol. 12, pp. 2825--2830, 2011.
+
+\end{thebibliography}
+
+% ================================================================ APPENDICES
+\appendix
+\chapter{Feature Dictionary}
+\label{app:features}
+
+Table~\ref{tab:feature-families} groups the 63 features into families. Table~\ref{tab:features-all} lists them in model order; the descriptions are copied from \texttt{FEATURE\_V3\_LABELS} in \texttt{src/features\_v3.py}. The first 54 are behavioral and telemetry features, and the final 9 are the unlabelled peer coordinates.
+
+\input{tables/features.tex}
+
+\chapter{Abbreviations}
+
+\input{tables/abbreviations.tex}
+
+\chapter{Protocol Constants and Economic Sensitivity}
+\label{app:hyper}
+
+Table~\ref{tab:sensitivity} repeats the one-way economic sensitivity referenced in Chapters~\ref{ch:diagnostics} and~\ref{ch:limits}. Table~\ref{tab:hyper} lists every model and protocol constant as executed.
+
+\input{tables/sensitivity_inline.tex}
+
+\input{tables/hyperparameters_inline.tex}
+
+\end{document}

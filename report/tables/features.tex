@@ -1,0 +1,72 @@
+{\footnotesize
+\begin{longtable}{@{}r L{5.4cm} L{8.9cm}@{}}
+\caption{All 63 features used by the v3 models, with the one-line description stored in \texttt{src/features\_v3.py}.}\label{tab:features-all}\\
+\toprule
+\# & Feature & Description (verbatim from \texttt{FEATURE\_V3\_LABELS}) \\
+\midrule
+\endfirsthead
+\multicolumn{3}{@{}l}{\footnotesize\itshape Table~\ref{tab:features-all} continued from the previous page.}\\
+\toprule
+\# & Feature & Description \\
+\midrule
+\endhead
+\midrule \multicolumn{3}{r@{}}{\footnotesize\itshape Continued on the next page.}\\
+\endfoot
+\bottomrule
+\endlastfoot
+1 & \texttt{lvl\_mean} & Mean daily kWh \\
+2 & \texttt{lvl\_median} & Median daily kWh \\
+3 & \texttt{lvl\_std} & Spread of daily readings \\
+4 & \texttt{lvl\_iqr} & Interquartile spread (IQR) \\
+5 & \texttt{lvl\_cv} & Volatility relative to mean (CV) \\
+6 & \texttt{lvl\_vol\_7d} & Short-term jitter (7-day std) \\
+7 & \texttt{lvl\_vol\_30d} & Long-term swings (30-day std) \\
+8 & \texttt{drop\_longest\_low\_run} & Longest low-use streak (days) \\
+9 & \texttt{drop\_recovery\_index} & Post-drop recovery ratio \\
+10 & \texttt{drop\_low\_day\_ratio} & Share of low-use days \\
+11 & \texttt{drop\_zero\_ratio} & Share of near-zero days \\
+12 & \texttt{drop\_summer\_winter\_ratio} & Summer / winter usage ratio \\
+13 & \texttt{drop\_regime\_shift} & Half-to-half level shift \\
+14 & \texttt{raw\_missing\_ratio} & Missing or negative reading share \\
+15 & \texttt{raw\_longest\_gap} & Longest reporting gap (share of span) \\
+16 & \texttt{raw\_late\_start\_ratio} & Late reporting start (share of span) \\
+17 & \texttt{raw\_spike\_ratio} & Capped spike frequency \\
+18 & \texttt{raw\_zero\_ratio} & Raw exact-zero reading share \\
+19 & \texttt{raw\_missing\_trend} & Missingness trend (2nd vs 1st half) \\
+20 & \texttt{tmp\_weekend\_weekday\_ratio} & Weekend / weekday usage ratio \\
+21 & \texttt{tmp\_autocorr\_lag1} & Day-to-day autocorrelation (lag 1) \\
+22 & \texttt{tmp\_autocorr\_lag7} & Weekly rhythm autocorrelation (lag 7) \\
+23 & \texttt{tmp\_fft\_weekly\_ratio} & Weekly cycle spectral share (FFT) \\
+24 & \texttt{tmp\_flatline\_ratio} & Repeated/frozen reading share \\
+25 & \texttt{tmp\_skewness} & Daily usage skewness \\
+26 & \texttt{tmp\_kurtosis} & Daily usage excess kurtosis \\
+27 & \texttt{tmp\_p90\_p50\_ratio} & Peak-to-median ratio (P90 / P50) \\
+28 & \texttt{tmp\_max\_drop\_cusum} & Strongest step-down magnitude (CUSUM) \\
+29 & \texttt{tmp\_max\_drop\_pos} & Timing of strongest step-down \\
+30 & \texttt{tmp\_post\_drop\_ratio} & Post-step-down / pre-step-down ratio \\
+31 & \texttt{tmp\_yoy\_max\_drop} & Worst year-over-year month drop \\
+32 & \texttt{tmp\_yoy\_mean\_change} & Mean year-over-year log change \\
+33 & \texttt{tmp\_trend\_slope\_norm} & Normalized long-term slope \\
+34 & \texttt{tmp\_monthly\_cv} & Month-to-month variability (CV) \\
+35 & \texttt{tmp\_recent\_vs\_hist\_ratio} & Recent 90d vs historical ratio \\
+36 & \texttt{tmp\_half\_vol\_shift} & Volatility shift (2nd vs 1st half) \\
+37 & \texttt{v3\_n\_drop\_episodes} & Count of low-use episodes (>=5d) \\
+38 & \texttt{v3\_mean\_drop\_episode\_len} & Mean length of low-use episodes (d) \\
+39 & \texttt{v3\_zero\_run\_max} & Longest near-zero streak (share of span) \\
+40 & \texttt{v3\_n\_zero\_episodes} & Count of near-zero episodes (>=3d) \\
+41 & \texttt{v3\_worst\_month\_drop} & Worst consecutive month-to-month drop \\
+42 & \texttt{v3\_best\_month\_jump} & Largest consecutive month-to-month jump \\
+43 & \texttt{v3\_q1\_share} & Q1 (Jan--Mar) consumption share \\
+44 & \texttt{v3\_q2\_share} & Q2 (Apr--Jun) consumption share \\
+45 & \texttt{v3\_q3\_share} & Q3 (Jul--Sep) consumption share \\
+46 & \texttt{v3\_q4\_share} & Q4 (Oct--Dec) consumption share \\
+47 & \texttt{v3\_p05\_p50\_ratio} & Low-tail ratio (P05 / P50) \\
+48 & \texttt{v3\_p95\_p50\_ratio} & Peak-tail ratio (P95 / P50) \\
+49 & \texttt{v3\_p75\_p25\_ratio} & Quartile ratio (P75 / P25) \\
+50 & \texttt{v3\_weekend\_shift} & Weekend/weekday shift (2nd vs 1st half) \\
+51 & \texttt{v3\_rolling30\_min\_ratio} & Minimum 30-day average vs P75 \\
+52 & \texttt{v3\_rolling30\_max\_drop} & Steepest 30-day rolling drop \\
+53 & \texttt{v3\_below\_half\_ratio} & Share of days below 50\% of P75 \\
+54 & \texttt{v3\_day\_diff\_abs\_mean\_norm} & Normalized mean daily change \\
+\end{longtable}
+}

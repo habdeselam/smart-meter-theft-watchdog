@@ -1,0 +1,54 @@
+{
+  "source": "Frozen models/model_v3_bundle.joblib scored once on active test split; no tuning.",
+  "n_test": 7914,
+  "n_thieves": 713,
+  "base_rate": 0.09009350518069244,
+  "watch_threshold": 0.1314,
+  "high_threshold": 0.3212,
+  "metrics": {
+    "ap": 0.3273,
+    "pr_auc": 0.3261,
+    "f1": 0.3521,
+    "roc_auc": 0.768,
+    "top100_hits": 0.69,
+    "brier": 0.0724,
+    "ece": 0.0235,
+    "vac_fa_high_pct": 3.3
+  },
+  "saved_metrics_match": true,
+  "confusion_high": {
+    "tn": 7119,
+    "fp": 82,
+    "fn": 602,
+    "tp": 111,
+    "precision": 0.5751295336787565,
+    "recall": 0.15568022440392706,
+    "false_positive_rate": 0.011387307318427997,
+    "false_negative_rate": 0.844319775596073
+  },
+  "conformal_test": {
+    "alpha": 0.1,
+    "target_coverage": 0.9,
+    "honest_coverage": 0.8966810165254826,
+    "theft_coverage": 0.9228611500701263,
+    "overall_coverage": 0.8990396765226182,
+    "certain_honest_pct": 30.591357088703564,
+    "certain_theft_pct": 13.24235531968663,
+    "uncertain_pct": 56.16628759160981,
+    "empty_pct": 0.0,
+    "n_honest": 7201,
+    "n_theft": 713
+  },
+  "conformal_val_saved": {
+    "alpha": 0.1,
+    "target_coverage": 0.9,
+    "honest_coverage": 0.9004,
+    "theft_coverage": 0.903,
+    "overall_coverage": 0.9006,
+    "certain_honest_pct": 31.09,
+    "certain_theft_pct": 13.04,
+    "uncertain_pct": 55.87,
+    "n_honest": 3634,
+    "n_theft": 361
+  }
+}

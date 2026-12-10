@@ -1,0 +1,19 @@
+\begin{table}[htbp]
+\centering
+\caption{Validation audit at 100 visits (3,995 meters, 361 thieves).}
+\label{tab:audit100}
+\small
+\begin{tabularx}{\textwidth}{@{}L{6.1cm} *{4}{>{\centering\arraybackslash}X}@{}}
+\toprule
+Ranking & Thieves found & Hit rate & Lift & Recall of thieves \\
+\midrule
+Random door-to-door & 9 & 9.0\% & 1.00$\times$ & 2.5\% \\
+Isolation Forest (13D, single seed) & 42 & 42.0\% & 4.65$\times$ & 11.6\% \\
+Label Spreading (63D) & 42 & 42.0\% & 4.65$\times$ & 11.6\% \\
+Self-Training (63D) & 56 & 56.0\% & 6.20$\times$ & 15.5\% \\
+\textbf{v3 stacking (63D)} & 62 & 62.0\% & 6.86$\times$ & 17.2\% \\
+\bottomrule
+\end{tabularx}
+\vspace{2pt}
+\parbox{\textwidth}{\footnotesize Source: \texttt{audit\_impact\_val.csv}. The Isolation Forest row is the single-seed 13D benchmark used in Figure~\ref{fig:budget}; the 5-seed mean of its Top-100 hit rate is 43.4\% in Table~\ref{tab:milestones}.}
+\end{table}

@@ -1,0 +1,19 @@
+\begin{center}
+\captionof{table}{Summary of the 63-feature representation SSL space (zero missing or infinite values).}
+\label{tab:feature-families}
+\small
+\begin{tabularx}{\textwidth}{@{}L{3.7cm} c Y Y@{}}
+\toprule
+Feature family & Count & What it measures & Why it catches theft \\
+\midrule
+Level and volatility & 7 & Mean, median, spread, 7-day and 30-day rolling volatility. & Thieves show higher volatility and abrupt level shifts. \\
+Drop and recovery & 6 & Longest low-use run, post-drop recovery ratio, summer/winter ratio. & Separates vacations, which recover to 1.0, from sustained bypasses. \\
+Pre-clean telemetry & 6 & Raw missing rate, longest blackout gap, spike count, late starts. & Captures meter unplugging and reconnection glitches. \\
+Temporal and changepoint & 17 & Weekly rhythm, flatlines, step-down changepoints, year-over-year drops. & Locates tamper onset regardless of calendar date. \\
+Episodes and velocity & 18 & Repeated drop episodes, zero streaks, quarterly shares, monthly cliffs. & Catches partial (about 50\%) bypasses and summer AC tampering. \\
+Unlabelled peer geometry & 9 & Isolation score, PCA reconstruction error, cluster and neighbour distances. & Measures how far a meter deviates from 24,988 unlabelled peers. \\
+\midrule
+Total & 63 & 54 behavioral + 9 peer coordinates. & \\
+\bottomrule
+\end{tabularx}
+\end{center}

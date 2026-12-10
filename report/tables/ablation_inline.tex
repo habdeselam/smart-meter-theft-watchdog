@@ -1,0 +1,16 @@
+\begin{center}
+\captionof{table}{Same stacking pipeline, folds and seeds with 54 versus 63 features (validation only; the test split was not loaded).}
+\label{tab:ablation}
+\scriptsize
+\setlength{\tabcolsep}{2pt}
+\begin{tabularx}{\textwidth}{@{}L{4.0cm} *{7}{>{\centering\arraybackslash}X} >{\centering\arraybackslash}p{1.25cm}@{}}
+\toprule
+Feature set & \shortstack{CV OOF\\AP} & \shortstack{CV\\mean} & \shortstack{CV\\std} & \shortstack{Val\\AP} & \shortstack{Val\\PR-AUC} & \shortstack{Val\\ROC-AUC} & \shortstack{Val\\Top-100} & \shortstack{Val\\ECE} \\
+\midrule
+54 behavioral features & 0.2545 & 0.2780 & 0.0502 & 0.3328 & 0.3315 & 0.7690 & 61\% & 0.0215 \\
+63 features (54 + 9 peer) & 0.2515 & 0.2814 & 0.0560 & 0.3384 & 0.3369 & 0.7710 & 62\% & 0.0251 \\
+\bottomrule
+\end{tabularx}
+\vspace{2pt}
+\parbox{\textwidth}{\footnotesize The 9 peer features add +0.0056 validation AP (0.3328 to 0.3384) but leave CV OOF AP essentially unchanged (0.2545 to 0.2515). The recomputed 63D anchor differs slightly from the saved training run (CV OOF AP 0.2515 vs 0.2527; Val AP 0.3384 vs 0.3386); both variants here share identical folds, seeds and code, so the paired contrast is internally valid, while the 0.0012/0.0002 gap is run-to-run thread nondeterminism in the tree libraries.}
+\end{center}

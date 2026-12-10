@@ -1,0 +1,3 @@
+variant,n_features,cv_folds,cv_seed,base_seed,cv_ap_oof,cv_ap_mean,cv_ap_std,cv_roc_auc,val_ap,val_pr_auc,val_roc_auc,val_top100_hits,val_f1_opt,val_brier,val_ece,elapsed_s
+stacking_54feat,54,5,42,42,0.2545,0.278,0.0502,0.7266,0.3328,0.3315,0.769,0.61,0.3646,0.0722,0.0215,299.94
+stacking_63feat,63,5,42,42,0.2515,0.2814,0.056,0.7286,0.3384,0.3369,0.771,0.62,0.3695,0.072,0.0251,182.65

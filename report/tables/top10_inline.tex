@@ -1,0 +1,24 @@
+\begin{center}
+\captionof{table}{Top 10 of the 39 saved candidates, ranked by validation average precision.}
+\label{tab:top10}
+\scriptsize
+\setlength{\tabcolsep}{3pt}
+\begin{tabularx}{\textwidth}{@{}r L{5.1cm} L{1.85cm} *{4}{>{\centering\arraybackslash}X}@{}}
+\toprule
+Rank & Candidate & Family & \shortstack{CV OOF\\AP} & \shortstack{Val\\AP} & \shortstack{Val\\Top-100} & \shortstack{Val\\ROC-AUC} \\
+\midrule
+1 & v4 bagged stack + MiniRocket (77D) & v4 (77--1,085D) & 0.2498 & 0.3399 & 61.0\% & 0.7847 \\
+2 & v3 conformal SSL stack (63D) & v3 (63D) & 0.2492 & 0.3392 & 59.0\% & 0.7708 \\
+3 & \textbf{v3 stacking (63D)}$^\dagger$ & v3 (63D) & 0.2527 & 0.3386 & 62.0\% & 0.7704 \\
+4 & v3 conformal SSL LightGBM (63D) & v3 (63D) & 0.2474 & 0.3322 & 54.0\% & 0.7676 \\
+5 & v3 conformal SSL CatBoost (63D) & v3 (63D) & 0.2423 & 0.3321 & 62.0\% & 0.7664 \\
+6 & v4 conformal SSL stack (1,076D) & v4 (77--1,085D) & 0.2566 & 0.3316 & 58.0\% & 0.7731 \\
+7 & v3 LightGBM (63D) & v3 (63D) & 0.2387 & 0.3309 & 55.0\% & 0.7660 \\
+8 & v4 3-seed LightGBM (77D) & v4 (77--1,085D) & 0.2382 & 0.3286 & 54.0\% & 0.7763 \\
+9 & v2 LightGBM (45D) & v2 (45D) & 0.2411 & 0.3254 & 56.0\% & 0.7571 \\
+10 & v2 calibrated ensemble (45D) & v2 (45D) & 0.2451 & 0.3246 & 55.0\% & 0.7619 \\
+\bottomrule
+\end{tabularx}
+\vspace{2pt}
+\parbox{\textwidth}{\footnotesize $^\dagger$Ranks are ordered by validation AP, but final selection used 5-fold CV OOF AP: v3 stacking scores 0.2527, the best of the 13 v3 candidates. The best v4 CV row (0.2566) has only 0.3316 validation AP, and the best v4 validation row (0.3399) has 0.2498 CV OOF; the promotion gate required both and retained v3. The 12 early 13D baselines have validation PR-AUC only and all fall below 0.2493.}
+\end{center}

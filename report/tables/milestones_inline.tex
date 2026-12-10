@@ -1,0 +1,21 @@
+\begin{center}
+\captionof{table}{Generation milestones with validation and sealed-test metrics kept in separate columns.}
+\label{tab:milestones}
+\scriptsize
+\setlength{\tabcolsep}{3pt}
+\begin{tabularx}{\textwidth}{@{}L{4.15cm} *{2}{>{\centering\arraybackslash}X} *{4}{>{\centering\arraybackslash}X}@{}}
+\toprule
+ & \multicolumn{2}{c}{Validation (3,995)} & \multicolumn{4}{c}{Sealed test (7,914)} \\
+\cmidrule(lr){2-3}\cmidrule(lr){4-7}
+Model (features) & AP & Top-100 & PR-AUC & Top-100 & ROC-AUC & VacFA@High \\
+\midrule
+Isolation Forest (13D, 0 labels) & 0.2259 & 43.4\% & --- & --- & --- & --- \\
+Label Spreading (13D graph SSL) & 0.2338 & 43.0\% & --- & --- & --- & --- \\
+Self-Training v1 (13D, honest only) & 0.2527 & 46.0\% & 0.2258 & 48.0\% & 0.7089 & --- \\
+Representation LogReg v2 (45D) & 0.3048 & 53.0\% & 0.2714 & 56.0\% & 0.7349 & 2.82\% \\
+Stacking v3 (63D, selected) & 0.3386 & 62.0\% & 0.3261 & 69.0\% & 0.7680 & 3.30\% \\
+\bottomrule
+\end{tabularx}
+\vspace{2pt}
+\parbox{\textwidth}{\footnotesize Test PR-AUC is the saved trapezoidal area; validation AP is average precision. The 13D baselines were never re-scored on test: the vault was opened only for the final model of each generation, so their test cells are dashes rather than missing results. Figure~\ref{fig:budget} evaluates 63D models on the shared validation audit (plus a single-seed 13D Isolation Forest), which is why its 63D label-spreading (42) and self-training (56) bars do not coincide with the 13D rows above.}
+\end{center}

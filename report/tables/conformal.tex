@@ -1,0 +1,19 @@
+\begin{table}[htbp]
+\centering
+\caption{Mondrian conformal coverage at the frozen 90\% target, validation versus sealed test, with no tuning.}
+\label{tab:conformal}
+\small
+\begin{tabularx}{\textwidth}{@{}L{4.4cm} *{3}{>{\centering\arraybackslash}X}@{}}
+\toprule
+Cohort & Validation coverage & Test coverage & Test n \\
+\midrule
+Honest meters & 90.04\% & 89.67\% & 7,201 \\
+Theft meters & 90.30\% & 92.29\% & 713 \\
+Overall & 90.06\% & 89.90\% & 7,914 \\
+\midrule
+Target & 90.00\% & 90.00\% & --- \\
+\bottomrule
+\end{tabularx}
+\vspace{2pt}
+\parbox{\textwidth}{\footnotesize Test prediction-set composition: certain honest 30.59\%, certain theft 13.24\%, uncertain 56.17\%, empty sets 0.00\%. Validation composition: 31.09\%, 13.04\%, 55.87\%.}
+\end{table}

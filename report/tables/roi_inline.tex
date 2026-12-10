@@ -1,0 +1,17 @@
+\begin{center}
+\captionof{table}{Field audit economic return per 100 crew visits (test split, 250,000 DZD dispatch cost).}
+\label{tab:roi}
+\footnotesize
+\begin{tabularx}{\textwidth}{@{}L{5.0cm} *{4}{>{\centering\arraybackslash}X}@{}}
+\toprule
+Inspection strategy & Test hit rate & Thieves caught & Net profit (DZD) & Net ROI \\
+\midrule
+Random door-to-door & 9.0\% (1.00$\times$) & 9 & $-163,330$ & $-65.3\%$ \\
+Watchdog v1 (Self-Training SSL, 13 feat.) & 48.0\% (5.33$\times$) & 48 & $+212,240$ & $+84.9\%$ \\
+Watchdog v2 (Rep. SSL LogReg, 45 feat.) & 56.0\% (6.22$\times$) & 56 & $+289,280$ & $+115.7\%$ \\
+Watchdog v3 (Rep. SSL Stack, 63 feat.) & 69.0\% (7.66$\times$) & 69 & $+414,470$ & $+165.8\%$ \\
+\bottomrule
+\end{tabularx}
+\vspace{2pt}
+\parbox{\textwidth}{\footnotesize Gross recovery is 9,630 DZD per confirmed thief (1,800 kWh at 5.35 DZD/kWh); the breakeven hit rate is 2,500/9,630 = 26.0\%.}
+\end{center}
