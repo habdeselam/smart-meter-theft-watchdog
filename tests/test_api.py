@@ -41,6 +41,9 @@ def test_meter_search_forensics_and_pdf_ticket() -> None:
     data = r_for.json()
     assert data["cons_no"] == cid
     assert data["active"] is True
+    assert data["risk_tier"] == "High"
+    assert data["tamper_impact"]["detected"] is True
+    assert data["tamper_impact"]["estimated_loss_dzd"] > 0
     assert 0.0 <= float(data["predicted_probability"]) <= 1.0
     assert len(data["daily"]) > 100
     assert len(data["explanation"]["drivers"]) > 0

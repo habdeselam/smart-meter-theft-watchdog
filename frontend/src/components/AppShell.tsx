@@ -26,11 +26,11 @@ import { ToastProvider } from "@/components/ToastProvider";
 import { MeterQuickJumpModal } from "@/components/MeterQuickJumpModal";
 
 const NAV_ITEMS = [
-  { href: "/", label: "Overview", icon: LayoutDashboard, badge: null },
+  { href: "/", label: "Meter Inspector", icon: Search, badge: "Live" },
+  { href: "/overview", label: "Grid Overview", icon: LayoutDashboard, badge: null },
   { href: "/methodology", label: "Data & SSL Study", icon: BookOpen, badge: "SSL" },
   { href: "/models", label: "Drift & Model Lab", icon: FlaskConical, badge: "39" },
   { href: "/queue", label: "Audit Queue & ROI", icon: ListOrdered, badge: null },
-  { href: "/inspector", label: "Meter Inspector", icon: Search, badge: null },
   { href: "/grid-3d", label: "3D Grid Twin", icon: Box, badge: "3D" },
 ];
 
@@ -92,7 +92,10 @@ export function AppShell({ children }: { children: React.ReactNode }) {
     window.localStorage.setItem("smw-theme", next ? "dark" : "light");
   };
 
-  const currentNav = NAV_ITEMS.find((n) => (n.href === "/" ? pathname === "/" : pathname.startsWith(n.href)));
+  const isNavActive = (href: string) =>
+    href === "/" ? pathname === "/" || pathname === "/inspector" : pathname.startsWith(href);
+
+  const currentNav = NAV_ITEMS.find((n) => isNavActive(n.href));
 
   return (
     <ToastProvider>
@@ -181,7 +184,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
 
               <nav className="mt-6 space-y-1" aria-label="Primary navigation">
                 {NAV_ITEMS.map((item) => {
-                  const active = item.href === "/" ? pathname === "/" : pathname.startsWith(item.href);
+                  const active = isNavActive(item.href);
                   const Icon = item.icon;
                   return (
                     <Link

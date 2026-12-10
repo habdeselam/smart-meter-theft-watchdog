@@ -281,10 +281,10 @@ export default function ModelAndDriftLabPage() {
     <div className="space-y-6">
       <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-3">
         <div>
-          <h1 className="text-2xl font-bold">Drift Monitor &amp; 4-Generation SSL &amp; Unsupervised Lab (39 Models)</h1>
+          <h1 className="text-2xl font-bold">Model Evaluation, Test Results &amp; Live Drift Monitor (39 Models)</h1>
           <p className="text-sm" style={{ color: "var(--text-secondary)" }}>
-            Compare Semi-Supervised and Unsupervised tracks across v1 (12), v2 (7), v3 (13), and v4 (7),
-            audit calibration/statistical tests, and simulate live PSI / KS drift.
+            Compare all 39 Unsupervised &amp; Semi-Supervised models across our 3 approaches, see why Two-Stage SSL
+            Stacking won, and test live data drift.
           </p>
         </div>
         <Link
@@ -528,10 +528,10 @@ export default function ModelAndDriftLabPage() {
       <section className="panel p-5 space-y-5">
         <div className="flex flex-col xl:flex-row xl:items-center justify-between gap-3">
           <div>
-            <h2 className="text-base font-semibold">4-Generation Comparative Study &amp; Winner Selection</h2>
+            <h2 className="text-base font-semibold">Model Comparison, Test Results &amp; Winner Selection</h2>
             <p className="text-xs" style={{ color: "var(--text-secondary)" }}>
-              All candidate algorithms evaluated on identical stratified splits (`2,716 labelled` + `24,988 unlabelled`,
-              checked on `3,995 val`, verified once on `7,914 locked test`).
+              All 39 candidates evaluated on identical splits (2,716 known + 24,988 unknown meters, verified on 3,995 val,
+              tested once on 7,914 locked meters).
             </p>
           </div>
 
@@ -543,11 +543,11 @@ export default function ModelAndDriftLabPage() {
           >
             {(
               [
-                ["master", "Master (v1-v4)"],
-                ["v1", "v1 SSL & Unsup (12)"],
-                ["v2", "v2 SSL (7)"],
-                ["v3", "v3 SSL & Unsup (13)"],
-                ["v4", "v4 Conformal SSL (7)"],
+                ["master", "Summary & Winner"],
+                ["v1", "13-Feat Classic (12)"],
+                ["v2", "45-Feat Grid SSL (7)"],
+                ["v3", "63-Feat Stacking (13)"],
+                ["v4", "MiniROCKET Gate (7)"],
               ] as const
             ).map(([key, label]) => (
               <button
@@ -589,6 +589,30 @@ export default function ModelAndDriftLabPage() {
           </div>
         ) : genTab === "master" ? (
           <div className="space-y-5">
+            <div
+              className="panel-subtle p-4 border space-y-1.5"
+              style={{ backgroundColor: "var(--accent-soft)", borderColor: "var(--accent)" }}
+            >
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <div className="text-sm font-semibold" style={{ color: "var(--accent)" }}>
+                  Chosen Production Winner: Two-Stage SSL Stacking (v3_stacking_63feat)
+                </div>
+                <span
+                  className="px-2 py-0.5 rounded-full text-[10px] font-semibold"
+                  style={{ backgroundColor: "var(--accent)", color: "#ffffff" }}
+                >
+                  69.0% Test Top-100 · +165.8% ROI
+                </span>
+              </div>
+              <p className="text-xs leading-relaxed" style={{ color: "var(--text-secondary)" }}>
+                Stage 1 learns 9 grid clues (PCA, K-Means, Isolation Forest, 30-NN) from the 24,988 unknown meters and
+                adds them to 54 customer behaviors (63 clues total). Stage 2 trains 5 specialist models (LightGBM,
+                CatBoost, XGBoost, HistGradientBoosting, Logistic Regression) and combines them with a Logistic
+                Regression judge — catching <strong>69 thieves per 100 visits</strong> with only{" "}
+                <strong>3.30% vacation false alarms</strong> on the untouched 7,914-meter test set.
+              </p>
+            </div>
+
             <div className="panel-subtle p-4">
               <div className="text-xs font-semibold mb-2">
                 Cross-Generation PR-AUC Progression (Validation vs. Locked Test Holdout)
@@ -625,16 +649,16 @@ export default function ModelAndDriftLabPage() {
               <table className="w-full text-left text-xs">
                 <thead className="border-b" style={{ borderColor: "var(--border-subtle)", color: "var(--text-secondary)" }}>
                   <tr>
-                    <th className="py-2 pr-3 font-medium">Model &amp; Version</th>
-                    <th className="py-2 pr-3 font-medium">Paradigm</th>
+                    <th className="py-2 pr-3 font-medium">Model</th>
+                    <th className="py-2 pr-3 font-medium">Approach (3 Ways)</th>
                     <th className="py-2 pr-3 font-medium">Feats</th>
-                    <th className="py-2 pr-3 font-medium">CV OOF AP</th>
+                    <th className="py-2 pr-3 font-medium">5-Fold CV AP</th>
                     <th className="py-2 pr-3 font-medium">Val PR-AUC</th>
                     <th className="py-2 pr-3 font-medium">Val Top-100</th>
                     <th className="py-2 pr-3 font-medium">Test PR-AUC</th>
                     <th className="py-2 pr-3 font-medium">Test Top-100</th>
                     <th className="py-2 pr-3 font-medium">Test ROC</th>
-                    <th className="py-2 font-medium">Status</th>
+                    <th className="py-2 font-medium">Outcome</th>
                   </tr>
                 </thead>
                 <tbody className="divide-y" style={{ borderColor: "var(--border-subtle)" }}>
@@ -829,17 +853,18 @@ export default function ModelAndDriftLabPage() {
                 <ShieldAlert className="w-4 h-4 shrink-0 mt-0.5" style={{ color: "var(--accent)" }} aria-hidden="true" />
                 <div className="space-y-1">
                   <div className="font-semibold text-sm">
-                    Dual Promotion-Gate Verdict: Kept <code className="font-mono-code">{research.v4_promotion_gate.ref_model}</code> Live
+                    Why We Kept <code className="font-mono-code">{research.v4_promotion_gate.ref_model}</code> Instead of MiniROCKET Challengers
                   </div>
                   <p style={{ color: "var(--text-secondary)" }}>
-                    {research.v4_promotion_gate.decision} Reference:{" "}
+                    {research.v4_promotion_gate.decision} Winner baseline:{" "}
                     <strong className="font-mono-code">
-                      CV OOF AP {research.v4_promotion_gate.ref_cv_ap_oof} / Val AP {research.v4_promotion_gate.ref_val_ap}
+                      5-Fold CV {research.v4_promotion_gate.ref_cv_ap_oof} / Val {research.v4_promotion_gate.ref_val_ap}
                     </strong>
-                    . Best CV challenger: <strong className="font-mono-code">{research.v4_promotion_gate.best_cv_challenger}</strong>{" "}
-                    ({research.v4_promotion_gate.best_cv_ap_oof} CV AP, ECE 0.0110). Best Val challenger:{" "}
+                    . Best CV challenger (Conformal SSL):{" "}
+                    <strong className="font-mono-code">{research.v4_promotion_gate.best_cv_challenger}</strong> (
+                    {research.v4_promotion_gate.best_cv_ap_oof} CV, slipped on Val). Best Val challenger:{" "}
                     <strong className="font-mono-code">{research.v4_promotion_gate.best_val_challenger}</strong> (
-                    {research.v4_promotion_gate.best_val_ap} Val AP, 3.09% VacFA).
+                    {research.v4_promotion_gate.best_val_ap} Val, slipped on CV).
                   </p>
                 </div>
               </div>
@@ -848,10 +873,10 @@ export default function ModelAndDriftLabPage() {
             <div className="flex flex-wrap items-center justify-between gap-2">
               <div className="text-xs" style={{ color: "var(--text-secondary)" }}>
                 {genTab === "v2"
-                  ? "v2 expanded from 13 to 45 SSL features (36 behavioral + 9 unlabelled unsup_*) and conservative pseudo-labelling (v2 winner: v2_logreg_45feat, Test PR-AUC 0.2714)."
+                  ? "Approach 3 (45 clues): combined 36 customer behaviors + 9 unlabelled grid clues (45-feat winner: v2_logreg_45feat, Test PR-AUC 0.2714, 56% Top-100)."
                   : genTab === "v3"
-                    ? "v3 evaluated 13 SSL & Unsupervised models on 63 features (54 behavioral + 9 unlabelled) plus Conformal SSL (Live Winner: v3_stacking_63feat, Test PR-AUC 0.3261)."
-                    : "v4 evaluated 7 SSL challengers combining 14 grid-residual + 9 unlabelled (77D), 1,008 deterministic MiniROCKET PPV kernels, and alpha=0.05 Conformal SSL."}
+                    ? "Approach 3 + Conformal SSL (63 clues): added 18 episode/drop-streak clues + 9 unlabelled grid clues (Chosen Winner: v3_stacking_63feat, 69% Test Top-100)."
+                    : "High-dimensional challengers: tested adding 1,008 MiniROCKET curve patterns + 14 grid residuals + Conformal filtering (neither beat our winner on both CV & Val)."}
               </div>
               <div className="flex flex-wrap items-center gap-1.5">
                 {CHART_METRICS.map((m) => (

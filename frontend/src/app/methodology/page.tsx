@@ -169,15 +169,15 @@ export default function MethodologyPage() {
               }}
             >
               <Sparkles className="w-3.5 h-3.5" aria-hidden="true" />
-              <span>Semi-Supervised Learning · 10% Labelled / 90% Unlabelled</span>
+              <span>Plain Project Guide · 10% Known / 90% Unknown Meters</span>
             </div>
             <h1 className="text-2xl font-bold leading-tight">
-              Data Audit, Preprocessing &amp; Semi-Supervised Methodology
+              Data Cleaning, 3 SSL Approaches &amp; How We Picked Our Model
             </h1>
             <p className="text-sm" style={{ color: "var(--text-secondary)" }}>
-              Complete dataset forensics before and after <code className="font-mono-code">clean()</code>, stratified
-              10%/90% semi-supervised data splitting, 63 engineered SSL features (54 behavioral + 9 unlabelled-pool
-              peer geometry), algorithm theory, and winner selection criteria.
+              Clear walkthrough of how we clean raw smart meters (<code className="font-mono-code">clean()</code>), split
+              known vs. unknown meters, use the 3 Unsupervised &amp; Semi-Supervised approaches, engineer 63 clues, and
+              select the final Stacking winner.
             </p>
           </div>
 
@@ -204,7 +204,7 @@ export default function MethodologyPage() {
               href="/models"
               className="inline-flex items-center gap-1.5 px-4 py-2 rounded-lg text-xs font-semibold btn-primary"
             >
-              <span>Explore 39-Model SSL Lab</span>
+              <span>Compare All 39 Models</span>
               <ArrowRight className="w-3.5 h-3.5" aria-hidden="true" />
             </Link>
           </div>
@@ -219,10 +219,10 @@ export default function MethodologyPage() {
         >
           {(
             [
-              ["cleaning", "1. Dataset & Cleaning (Before/After)", Database],
-              ["ssl", "2. Semi-Supervised Setup (10%/90%)", GitBranch],
-              ["features", "3. 54 + 9 Engineered Features", Layers],
-              ["theory", "4. Algorithm Theory & Selection Criteria", BookOpen],
+              ["cleaning", "1. Data Cleaning (Before/After)", Database],
+              ["ssl", "2. Data Split & 3 Approaches", GitBranch],
+              ["features", "3. 63 Features (54 + 9 Grid Clues)", Layers],
+              ["theory", "4. How Models Work & Selection Rule", BookOpen],
             ] as const
           ).map(([key, label, Icon]) => {
             const active = tab === key;
@@ -576,16 +576,16 @@ export default function MethodologyPage() {
             </div>
           </section>
 
-          {/* Five SSL Mechanisms */}
+          {/* Three SSL & Unsupervised Approaches */}
           <section className="panel p-5 space-y-4">
             <div>
-              <h2 className="text-base font-semibold">Four Semi-Supervised &amp; Unlabelled-Pool Mechanisms Evaluated</h2>
+              <h2 className="text-base font-semibold">Three Clear Approaches to Using the 24,988 Unknown Meters</h2>
               <p className="text-xs" style={{ color: "var(--text-secondary)" }}>
-                How our pipeline tests and utilizes the 24,988 unlabelled meters across classical SSL, conformal
-                pseudo-label filtering, unlabelled peer geometry, and zero-label anomaly detection.
+                Instead of ignoring unknown meters, our pipeline tests zero-label anomaly detection, label guessing /
+                spreading, and extracting 9 normal-grid clues for Stacking.
               </p>
             </div>
-            <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
+            <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
               {data.ssl_mechanisms.map((m) => (
                 <div key={m.name} className="panel-subtle p-4 space-y-2">
                   <div className="flex items-start justify-between gap-2">
@@ -601,45 +601,45 @@ export default function MethodologyPage() {
                     {m.summary}
                   </p>
                   <div className="pt-2 border-t text-xs font-medium" style={{ borderColor: "var(--border-subtle)" }}>
-                    Key finding: <span style={{ color: "var(--text-secondary)", fontWeight: 400 }}>{m.finding}</span>
+                    Key result: <span style={{ color: "var(--text-secondary)", fontWeight: 400 }}>{m.finding}</span>
                   </div>
                 </div>
               ))}
             </div>
           </section>
 
-          {/* Empirical SSL Diagnostic Plots */}
+          {/* Diagnostic Plots */}
           <section className="panel p-5 space-y-4">
             <div>
-              <h2 className="text-base font-semibold">Empirical Semi-Supervised &amp; Feature-Representation Diagnostics</h2>
+              <h2 className="text-base font-semibold">Why Basic Pseudo-Labels Needed Filtering &amp; Grid Clues Won</h2>
               <p className="text-xs" style={{ color: "var(--text-secondary)" }}>
-                Direct diagnostics showing why naive bidirectional pseudo-labelling fails under 13D class overlap while
-                honest-only self-training, conformal SSL filtering, and 9D unlabelled representations succeed.
+                Visual diagnostics showing why Approach 2 false-thief guesses snowballed in 13 clues while honest-only
+                guesses, Conformal filtering, and Approach 3&apos;s 9 unlabelled grid clues succeeded.
               </p>
             </div>
             <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
               <FigureCard
                 filename="st_01_pseudo_labels_per_round.png"
-                title="Self-Training Confirmation Bias Audit"
-                caption="Auditing hidden unlabelled ground truth showed 67-75% false pseudo-thieves; by Round 9, 89% of added pseudo-thieves were honest."
+                title="Self-Training False-Thief Snowball"
+                caption="Auditing hidden unknown labels showed 67-89% of guessed thieves were honest meters (confirmation bias)."
                 onZoom={setLightbox}
               />
               <FigureCard
                 filename="ls_01_grid_heatmap.png"
-                title="Label Spreading Graph Sweep (k x alpha)"
-                caption="Affinity diffusion across 27,704 graph nodes peaked at k=100, alpha=0.5 (0.2338 PR-AUC)."
+                title="Label Spreading Neighbor Graph (k x alpha)"
+                caption="Spreading known labels across 27,704 meter links peaked at k=100, alpha=0.5 (0.2338 PR-AUC)."
                 onZoom={setLightbox}
               />
               <FigureCard
                 filename="ls_02_transduction_analysis.png"
-                title="Laplacian Prior Dilution in Sparse 13D Graph"
-                caption="Only 0.90% of graph nodes start with label 1, pulling transduced probabilities toward the 91% honest prior."
+                title="Why Rare Thieves Get Diluted in 13 Clues"
+                caption="Because only 0.90% of nodes start labelled Thief, graph diffusion dilutes scores toward the 91% honest majority."
                 onZoom={setLightbox}
               />
               <FigureCard
                 filename="diag_02_shap_global.png"
-                title="Global SHAP Attribution Across 63 SSL Features"
-                caption="TreeSHAP importance balances per-customer consumption ratios, seasonal collapses, and unlabelled peer-geometry features."
+                title="Top Drivers Across All 63 Clues (TreeSHAP)"
+                caption="Predictions rely on both per-customer behaviors (volatility, gaps) and unlabelled grid clues (PCA & peer distance)."
                 onZoom={setLightbox}
               />
             </div>
@@ -779,10 +779,11 @@ export default function MethodologyPage() {
         <div className="space-y-6">
           <section className="panel p-5 space-y-4">
             <div>
-              <h2 className="text-base font-semibold">Winner Selection Criteria &amp; Anti-Leakage Protocol</h2>
+              <h2 className="text-base font-semibold">How We Picked the Winner (Simple Rules)</h2>
               <p className="text-xs" style={{ color: "var(--text-secondary)" }}>
-                Pre-registered rules governing how `v3_stacking_63feat` was selected and why v4 challengers were held at
-                the promotion gate.
+                Five straightforward fairness rules explaining why Two-Stage SSL Stacking (
+                <code className="font-mono-code">v3_stacking_63feat</code>) won and why MiniROCKET challengers stayed
+                out of production.
               </p>
             </div>
             <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
@@ -799,10 +800,10 @@ export default function MethodologyPage() {
 
           <section className="panel p-5 space-y-4">
             <div>
-              <h2 className="text-base font-semibold">Theory Behind Algorithms &amp; Safeguards</h2>
+              <h2 className="text-base font-semibold">How Each Algorithm Works (Plain Guide)</h2>
               <p className="text-xs" style={{ color: "var(--text-secondary)" }}>
-                Core mathematical formulations across Semi-Supervised Learning, Unsupervised Cold-Start, Ensembles,
-                MiniROCKET, Conformal Guarantees, Explainability, and Monitoring.
+                Step-by-step formulations and roles across Approach 1 (Unsupervised), Approach 2 (Guessing/Spreading
+                Labels), Approach 3 (Grid Clues + Stacking), Conformal Confidence, TreeSHAP, and Drift Monitoring.
               </p>
             </div>
             <div className="grid grid-cols-1 md:grid-cols-2 gap-4">

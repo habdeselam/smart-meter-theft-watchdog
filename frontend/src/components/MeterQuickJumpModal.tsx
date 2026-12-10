@@ -18,11 +18,11 @@ import { api, type SearchMeterItem } from "@/lib/api";
 import { RiskBadge } from "@/components/RiskBadge";
 
 const ROUTE_COMMANDS = [
-  { href: "/", label: "Overview", description: "Executive ML telemetry, test metrics & conformal summary", keywords: "overview home dashboard metrics", icon: LayoutDashboard },
+  { href: "/", label: "Meter Inspector", description: "TreeSHAP drivers, tamper onset, counterfactuals & 3D meter", keywords: "inspector forensics shap meter simulation drag drop", icon: Search },
+  { href: "/overview", label: "Grid Overview", description: "Executive ML telemetry, test metrics & conformal summary", keywords: "overview home dashboard metrics", icon: LayoutDashboard },
   { href: "/methodology", label: "Data & SSL Study", description: "SGCC preprocessing before/after, 10%/90% SSL split, 54+9 features & theory", keywords: "data cleaning preprocessing before after semi supervised ssl features theory", icon: BookOpen },
   { href: "/models", label: "Drift & Model Lab", description: "PSI / KS batch drift simulator & 4-generation 39-model SSL & Unsupervised lab", keywords: "drift psi ks models leaderboard ssl unsupervised v1 v2 v3 v4", icon: FlaskConical },
   { href: "/queue", label: "Audit Queue & ROI", description: "Prioritized inspection queue, filters & DZD budget optimizer", keywords: "queue roi audit table batch csv", icon: ListOrdered },
-  { href: "/inspector", label: "Meter Inspector", description: "TreeSHAP drivers, tamper onset, counterfactuals & 3D meter", keywords: "inspector forensics shap meter simulation", icon: Search },
   { href: "/grid-3d", label: "3D Grid Twin", description: "Interactive WebGL2 urban feeder sector & crew route", keywords: "3d grid twin feeder map building", icon: Box },
 ];
 
@@ -139,7 +139,7 @@ export function MeterQuickJumpModal({
     if (item.kind === "route") {
       router.push(item.href);
     } else {
-      router.push(`/inspector?id=${encodeURIComponent(item.meter.cons_no)}`);
+      router.push(`/?id=${encodeURIComponent(item.meter.cons_no)}`);
     }
   };
 
@@ -157,7 +157,7 @@ export function MeterQuickJumpModal({
       if (target) selectItem(target);
       else if (query.trim()) {
         onClose();
-        router.push(`/inspector?id=${encodeURIComponent(query.trim())}`);
+        router.push(`/?id=${encodeURIComponent(query.trim())}`);
       }
     }
   };

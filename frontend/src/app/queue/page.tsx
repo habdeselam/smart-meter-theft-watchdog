@@ -993,7 +993,7 @@ export default function BatchQueuePage() {
                           </td>
                           <td className="py-2 text-right">
                             <Link
-                              href={`/inspector?id=${encodeURIComponent(row.cons_no)}`}
+                              href={`/?id=${encodeURIComponent(row.cons_no)}`}
                               className="font-semibold hover:underline"
                               style={{ color: "var(--accent)" }}
                             >
